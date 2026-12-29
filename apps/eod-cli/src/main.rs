@@ -1,10 +1,11 @@
 //! Headless CLI proving 100% of `StudioCommand`s execute with zero GUI/GPU dependencies.
 
 use anyhow::{bail, Context, Result};
-use eod_core::{StudioCommand, StudioState};
+use eod_core::{execute_query, StudioCommand, StudioQuery, StudioState};
 use eod_formats::{
-    default_kit_cache_dir, detect_retail_install, load_catalog_cache, query_catalog, AssetQuery,
-    AssetTab, GameMode, InitialGroundPlanePreset, TrackOrigin, WeatherPreset,
+    compose_affine_mat4, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
+    query_catalog, AssetQuery, AssetTab, EntityKind, EntityLayer, GameMode,
+    InitialGroundPlanePreset, TrackOrigin, WeatherPreset,
 };
 use std::path::PathBuf;
 
@@ -26,6 +27,8 @@ fn main() -> Result<()> {
         "index-retail" => cmd_index_retail(&args[1..]),
         "list-templates" => cmd_list_templates(&args[1..]),
         "search-assets" => cmd_search_assets(&args[1..]),
+        "spawn" => cmd_spawn(&args[1..]),
+        "scene-status" => cmd_scene_status(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
             Ok(())
@@ -209,6 +212,52 @@ fn cmd_search_assets(args: &[String]) -> Result<()> {
         },
     );
     println!("{}", serde_json::to_string_pretty(&res)?);
+    Ok(())
+}
+
+fn cmd_spawn(args: &[String]) -> Result<()> {
+    let bundle = PathBuf::from(require_flag(args, "--bundle")?);
+    let name = require_flag(args, "--name")?;
+    let kind = match opt_flag(args, "--kind").as_deref().unwrap_or("prop") {
+        "prop" => EntityKind::AssetProp,
+        "track-barrier" => EntityKind::InvisibleTrackBarrier,
+        "height-barrier" => EntityKind::InvisibleHeightBarrier,
+        "group" => EntityKind::Group,
+        other => bail!("invalid --kind `{other}`"),
+    };
+    let layer = match opt_flag(args, "--layer").as_deref().unwrap_or("permanent") {
+        "permanent" => EntityLayer::Permanent,
+        "chaos" => EntityLayer::Chaos,
+        other => bail!("invalid --layer `{other}`"),
+    };
+    let asset_key = opt_flag(args, "--asset-key");
+    let x: f32 = opt_flag(args, "--x").unwrap_or_else(|| "0".into()).parse()?;
+    let y: f32 = opt_flag(args, "--y").unwrap_or_else(|| "0".into()).parse()?;
+    let z: f32 = opt_flag(args, "--z").unwrap_or_else(|| "0".into()).parse()?;
+    let skew_xy: f32 = opt_flag(args, "--skew-xy").unwrap_or_else(|| "0".into()).parse()?;
+
+    let mut studio = StudioState::new();
+    studio.dispatch(StudioCommand::OpenProject { bundle_dir: bundle })?;
+    let transform = compose_affine_mat4([x, y, z], [0.0; 3], [1.0; 3], [skew_xy, 0.0, 0.0]);
+    studio.dispatch(StudioCommand::SpawnEntity {
+        name,
+        kind,
+        layer,
+        asset_key,
+        transform,
+    })?;
+    let saved = studio.dispatch(StudioCommand::SaveAll)?;
+    println!("{}", serde_json::to_string_pretty(&saved)?);
+    Ok(())
+}
+
+fn cmd_scene_status(args: &[String]) -> Result<()> {
+    let bundle = PathBuf::from(require_flag(args, "--bundle")?);
+    let mut studio = StudioState::new();
+    studio.dispatch(StudioCommand::OpenProject { bundle_dir: bundle })?;
+    let snap = execute_query(&studio, StudioQuery::ActiveSceneSnapshot)
+        .map_err(|e| anyhow::anyhow!(e))?;
+    println!("{}", serde_json::to_string_pretty(&snap)?);
     Ok(())
 }
 

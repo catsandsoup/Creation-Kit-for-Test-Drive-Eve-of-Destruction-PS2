@@ -3,9 +3,22 @@
 //! Every enum variant added here MUST carry a `/// ledger: <ID>` doc-comment tag
 //! referencing `reference/PARITY_LEDGER.toml` (enforced by `cargo xtask harness-check`).
 
-use eod_formats::{AssetQuery, GameMode, TrackOrigin, WeatherPreset};
+use eod_formats::{
+    AssetQuery, EntityKind, EntityLayer, GameMode, Mat4, TrackOrigin, WeatherPreset,
+};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+
+/// WF2-parity 5 Track-Edit Modes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrackEditMode {
+    SceneEdit,
+    TerrainPaint,
+    TerrainDecals,
+    FoliagePaint,
+    Navigation,
+}
 
 /// Typed, JSON-serializable mutations for `eod-core`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -68,11 +81,49 @@ pub enum StudioCommand {
         cache_dir: Option<PathBuf>,
     },
     /// ledger: EOD-RETAIL-01
-    QueryAssetCatalog {
-        query: AssetQuery,
+    QueryAssetCatalog { query: AssetQuery },
+    /// ledger: WF2-EDIT-01
+    SetTrackEditMode { mode: TrackEditMode },
+    /// ledger: WF2-EDIT-01
+    SpawnEntity {
+        name: String,
+        kind: EntityKind,
+        layer: EntityLayer,
+        #[serde(default)]
+        asset_key: Option<String>,
+        #[serde(default = "default_mat4")]
+        transform: Mat4,
     },
+    /// ledger: WF2-EDIT-01
+    SetEntityTransform { entity_id: u64, transform: Mat4 },
+    /// ledger: WF2-EDIT-01
+    UpdateEntityMeta {
+        entity_id: u64,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        visible: Option<bool>,
+        #[serde(default)]
+        frozen: Option<bool>,
+        #[serde(default)]
+        layer: Option<EntityLayer>,
+    },
+    /// ledger: WF2-EDIT-01
+    DuplicateEntity { entity_id: u64 },
+    /// ledger: WF2-EDIT-01
+    DeleteEntity { entity_id: u64 },
+    /// ledger: WF2-EDIT-01
+    CleanChaos,
+    /// ledger: WF2-EDIT-01
+    SaveCurrentMode,
+    /// ledger: WF2-EDIT-01
+    SaveAll,
 }
 
 fn default_version() -> String {
     "1.0.0".to_string()
+}
+
+fn default_mat4() -> Mat4 {
+    eod_formats::MAT4_IDENTITY
 }

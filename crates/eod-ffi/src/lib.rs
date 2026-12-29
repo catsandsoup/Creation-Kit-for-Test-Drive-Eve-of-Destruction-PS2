@@ -90,7 +90,7 @@ pub unsafe extern "C" fn eod_studio_query_json(
     let Ok(guard) = h.state.lock() else {
         return to_c_json(err_envelope("studio mutex poisoned"));
     };
-    match execute_query(guard.catalog(), query) {
+    match execute_query(&guard, query) {
         Ok(resp) => to_c_json(FfiEnvelope {
             ok: true,
             data: Some(resp),

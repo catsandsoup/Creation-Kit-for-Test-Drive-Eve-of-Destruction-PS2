@@ -52,6 +52,17 @@ final class StudioAppModel {
     var selectedAsset: AssetSearchItem?
     var selectedProject: ProjectCardSummary?
 
+    var activeScene: ActiveSceneSnapshot?
+    var selectedEntityId: UInt64?
+    var placementLayer: EntityLayer = .permanent
+    var showAssetDrawer: Bool = true
+    var isEditingTrack: Bool { activeScene != nil }
+
+    var selectedEntity: SceneEntity? {
+        guard let id = selectedEntityId else { return nil }
+        return activeScene?.entities.first { $0.id == id }
+    }
+
     var showNewProjectSheet: Bool = false
     var newProjectMode: NewProjectInitialMode = .blank
     var projectPendingTrash: ProjectCardSummary?
@@ -184,7 +195,8 @@ final class StudioAppModel {
             projectsDir = projData.projectsDir
             projects = projData.projects
             selectedProject = projects.first { $0.bundleDir == outcome.bundleDir }
-            selectedSection = .myProjects
+            activeScene = try await client.activeSceneSnapshot()
+            selectedEntityId = activeScene?.entities.first?.id
             return true
         } catch {
             errorBanner = error.localizedDescription
@@ -196,8 +208,185 @@ final class StudioAppModel {
         do {
             _ = try await client.openProject(bundleDir: project.bundleDir)
             selectedProject = project
+            activeScene = try await client.activeSceneSnapshot()
+            selectedEntityId = activeScene?.entities.first?.id
             showStatusToast("Opened \(project.name)")
             errorBanner = nil
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func returnToStartScreen() {
+        activeScene = nil
+        selectedEntityId = nil
+        inspectorPresented = false
+    }
+
+    func refreshActiveScene() async {
+        do {
+            let snap = try await client.activeSceneSnapshot()
+            activeScene = snap
+            if let sel = selectedEntityId, !snap.entities.contains(where: { $0.id == sel }) {
+                selectedEntityId = snap.entities.last?.id
+            }
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func setTrackEditMode(_ mode: TrackEditMode) async {
+        do {
+            _ = try await client.setTrackEditMode(mode)
+            await refreshActiveScene()
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func spawnRetailAsset(_ item: AssetSearchItem) async {
+        do {
+            let count = activeScene?.entities.count ?? 0
+            let trs = AffineTRS(posX: Float(count % 6) * 4.0, posY: 0, posZ: Float(count / 6) * 4.0)
+            let outcome = try await client.spawnEntity(
+                name: item.name,
+                kind: .assetProp,
+                layer: placementLayer,
+                assetKey: item.key,
+                transform: trs.toMat4()
+            )
+            await refreshActiveScene()
+            selectedEntityId = activeScene?.entities.last?.id
+            inspectorPresented = true
+            showStatusToast(outcome.message)
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func spawnBarrier(kind: EntityKind) async {
+        do {
+            let isHeight = kind == .invisibleHeightBarrier
+            let trs = AffineTRS(
+                posX: 0,
+                posY: isHeight ? 18 : 2,
+                posZ: 0,
+                scaleX: isHeight ? 40 : 12,
+                scaleY: isHeight ? 1 : 4,
+                scaleZ: isHeight ? 40 : 1
+            )
+            let outcome = try await client.spawnEntity(
+                name: isHeight ? "Height Barrier" : "Track Barrier",
+                kind: kind,
+                layer: .permanent,
+                assetKey: nil,
+                transform: trs.toMat4()
+            )
+            await refreshActiveScene()
+            selectedEntityId = activeScene?.entities.last?.id
+            inspectorPresented = true
+            showStatusToast(outcome.message)
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func applyTransform(entityId: UInt64, trs: AffineTRS) async {
+        do {
+            _ = try await client.setEntityTransform(entityId: entityId, transform: trs.toMat4())
+            await refreshActiveScene()
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func updateEntityMeta(
+        entityId: UInt64,
+        name: String? = nil,
+        visible: Bool? = nil,
+        frozen: Bool? = nil,
+        layer: EntityLayer? = nil
+    ) async {
+        do {
+            _ = try await client.updateEntityMeta(
+                entityId: entityId,
+                name: name,
+                visible: visible,
+                frozen: frozen,
+                layer: layer
+            )
+            await refreshActiveScene()
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func duplicateEntity(_ entityId: UInt64) async {
+        do {
+            let outcome = try await client.duplicateEntity(entityId: entityId)
+            await refreshActiveScene()
+            selectedEntityId = activeScene?.entities.last?.id
+            showStatusToast(outcome.message)
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func deleteEntity(_ entityId: UInt64) async {
+        do {
+            let outcome = try await client.deleteEntity(entityId: entityId)
+            await refreshActiveScene()
+            showStatusToast(outcome.message)
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func cleanChaos() async {
+        do {
+            let outcome = try await client.cleanChaos()
+            await refreshActiveScene()
+            showStatusToast(outcome.message)
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func saveCurrentMode() async {
+        do {
+            let outcome = try await client.saveCurrentMode()
+            await refreshActiveScene()
+            showStatusToast(outcome.message)
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func saveAll() async {
+        do {
+            let outcome = try await client.saveAll()
+            await refreshActiveScene()
+            showStatusToast(outcome.message)
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func undo() async {
+        do {
+            let outcome = try await client.undo()
+            await refreshActiveScene()
+            showStatusToast(outcome.message)
+        } catch {
+            errorBanner = error.localizedDescription
+        }
+    }
+
+    func redo() async {
+        do {
+            let outcome = try await client.redo()
+            await refreshActiveScene()
+            showStatusToast(outcome.message)
         } catch {
             errorBanner = error.localizedDescription
         }

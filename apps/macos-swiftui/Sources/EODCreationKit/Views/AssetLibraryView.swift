@@ -4,9 +4,10 @@ import SwiftUI
 /// ledger: EOD-RETAIL-01
 struct AssetLibraryView: View {
     @Bindable var model: StudioAppModel
+    var onPlaceObject: ((AssetSearchItem) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let columns = [GridItem(.adaptive(minimum: 148, maximum: 190), spacing: 12)]
+    private let columns = [GridItem(.adaptive(minimum: 144, maximum: 184), spacing: 10)]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,86 +28,119 @@ struct AssetLibraryView: View {
     }
 
     private var headerBar: some View {
-        HStack(spacing: 12) {
-            Picker("Tab", selection: $model.activeTab) {
-                ForEach(AssetTab.allCases) { tab in
-                    Text("\(tab.title) (\(model.countForTab(tab)))")
-                        .monospacedDigit()
-                        .tag(tab)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                tabPicker
+                categoryFilter
+                Spacer(minLength: 6)
+                searchField
+                matchCounter
             }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 520)
-
-            if model.activeTab == .objects, let cats = model.catalogSummary?.objectCategories, !cats.isEmpty {
-                Menu {
-                    Button("All Categories") { model.selectedCategory = nil }
-                    Divider()
-                    ForEach(cats, id: \.self) { cat in
-                        Button(cat) { model.selectedCategory = cat }
-                    }
-                } label: {
-                    Label(model.selectedCategory ?? "All Categories", systemImage: "line.3.horizontal.decrease.circle")
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    tabPicker
+                    Spacer(minLength: 4)
+                    matchCounter
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-            }
-
-            Spacer(minLength: 8)
-
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("Search retail assets...", text: $model.assetSearchText)
-                    .textFieldStyle(.plain)
-                    .frame(width: 190)
-                if !model.assetSearchText.isEmpty {
-                    Button {
-                        model.assetSearchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
+                HStack(spacing: 8) {
+                    categoryFilter
+                    Spacer(minLength: 4)
+                    searchField
                 }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
-
-            if let res = model.assetResult {
-                Text("\(res.matchedCount) / \(res.totalInTab)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
         .background(.bar)
+    }
+
+    private var tabPicker: some View {
+        Picker("Tab", selection: $model.activeTab) {
+            ForEach(AssetTab.allCases) { tab in
+                Text("\(tab.title) (\(model.countForTab(tab)))")
+                    .monospacedDigit()
+                    .tag(tab)
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private var categoryFilter: some View {
+        if model.activeTab == .objects, let cats = model.catalogSummary?.objectCategories, !cats.isEmpty {
+            Menu {
+                Button("All Categories") { model.selectedCategory = nil }
+                Divider()
+                ForEach(cats, id: \.self) { cat in
+                    Button(cat) { model.selectedCategory = cat }
+                }
+            } label: {
+                Label(model.selectedCategory ?? "All Categories", systemImage: "line.3.horizontal.decrease.circle")
+                    .font(.caption)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Search retail assets...", text: $model.assetSearchText)
+                .textFieldStyle(.plain)
+                .frame(minWidth: 130, maxWidth: 190)
+            if !model.assetSearchText.isEmpty {
+                Button {
+                    model.assetSearchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private var matchCounter: some View {
+        if let res = model.assetResult {
+            Text("\(res.matchedCount) / \(res.totalInTab)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .fixedSize()
+        }
     }
 
     @ViewBuilder
     private var gridContent: some View {
         if let res = model.assetResult, !res.items.isEmpty {
             ScrollView {
-                LazyVGrid(columns: columns, spacing: 12) {
+                LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(res.items) { item in
                         AssetCardTile(
                             item: item,
                             isSelected: model.selectedAsset == item,
-                            model: model
+                            model: model,
+                            onPlace: item.tab == .objects ? onPlaceObject : nil
                         )
                         .onTapGesture {
                             withAnimation(reduceMotion ? nil : .snappy(duration: 0.16)) {
                                 model.selectedAsset = item
-                                model.inspectorPresented = true
+                                if !model.isEditingTrack {
+                                    model.inspectorPresented = true
+                                }
                             }
                         }
                     }
                 }
-                .padding(16)
+                .padding(14)
             }
         } else if model.isIndexing {
             ContentUnavailableView(
@@ -128,11 +162,12 @@ private struct AssetCardTile: View {
     let item: AssetSearchItem
     let isSelected: Bool
     let model: StudioAppModel
+    let onPlace: ((AssetSearchItem) -> Void)?
     @State private var thumbnail: NSImage?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack {
+        VStack(alignment: .leading, spacing: 7) {
+            ZStack(alignment: .topTrailing) {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color.black.opacity(0.28))
 
@@ -141,13 +176,29 @@ private struct AssetCardTile: View {
                         .resizable()
                         .scaledToFit()
                         .padding(6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     Image(systemName: iconForCategory(item.category, tab: item.tab))
-                        .font(.system(size: 28, weight: .light))
+                        .font(.system(size: 26, weight: .light))
                         .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+
+                if let onPlace {
+                    Button {
+                        onPlace(item)
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.callout)
+                            .symbolRenderingMode(.hierarchical)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.orange)
+                    .padding(6)
+                    .help("Place \(item.name) in active scene")
                 }
             }
-            .frame(height: 92)
+            .frame(height: 86)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
@@ -159,7 +210,7 @@ private struct AssetCardTile: View {
                     .lineLimit(1)
             }
         }
-        .padding(10)
+        .padding(9)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 13, style: .continuous)

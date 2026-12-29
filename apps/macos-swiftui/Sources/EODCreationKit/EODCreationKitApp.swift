@@ -7,13 +7,19 @@ struct EODCreationKitApp: App {
 
     var body: some Scene {
         WindowGroup("EOD Creation Kit") {
-            StartScreenView(model: model)
-                .preferredColorScheme(.dark)
-                .tint(.orange)
-                .accentColor(.orange)
-                .task {
-                    await model.bootstrap()
+            Group {
+                if let scene = model.activeScene {
+                    TrackEditorView(model: model, scene: scene)
+                } else {
+                    StartScreenView(model: model)
                 }
+            }
+            .preferredColorScheme(.dark)
+            .tint(.orange)
+            .accentColor(.orange)
+            .task {
+                await model.bootstrap()
+            }
         }
         .defaultSize(width: 1380, height: 860)
         .windowToolbarStyle(.unified)
@@ -28,6 +34,34 @@ struct EODCreationKitApp: App {
                     model.openNewProject(mode: .template(model.templates.first))
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+
+            CommandGroup(replacing: .saveItem) {
+                Button("Save Current Mode") {
+                    Task { await model.saveCurrentMode() }
+                }
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(!model.isEditingTrack)
+
+                Button("Save All") {
+                    Task { await model.saveAll() }
+                }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(!model.isEditingTrack)
+            }
+
+            CommandGroup(replacing: .undoRedo) {
+                Button("Undo") {
+                    Task { await model.undo() }
+                }
+                .keyboardShortcut("z", modifiers: .command)
+                .disabled(!(model.activeScene?.canUndo ?? false))
+
+                Button("Redo") {
+                    Task { await model.redo() }
+                }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+                .disabled(!(model.activeScene?.canRedo ?? false))
             }
         }
     }

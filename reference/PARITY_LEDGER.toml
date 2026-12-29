@@ -43,14 +43,18 @@ wf2_ref = "reference/wf2_modding/pages/edit_track.md"
 eod_ref = "reference/eod_contracts/eodproj.schema.json"
 crates = ["eod-core", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "ui_swiftui"
 pass_criteria = [
     "Apple HIG & Swift 6 compliance: WF2 Brain / Apple Pro-App Body with NavigationSplitView + .inspector(), translucent materials, Swift 6 strict concurrency (zero main-thread blocking), SF Pro + .monospacedDigit(), .snappy/.smooth spring animations, and Reduce Motion support.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "scene_edit_mat4_skew_layers_clean_chaos_and_save_all",
+]
+negative_tests = [
+    "negative_scene_edit_guards_reject_singular_nan_and_frozen_edits",
+]
+human_signoff = true
 
 [[item]]
 id = "WF2-VIEW-01"

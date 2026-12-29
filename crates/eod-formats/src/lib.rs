@@ -9,6 +9,7 @@ pub mod retail_query;
 pub mod retail_tex;
 mod retail_vif;
 pub mod rst0;
+pub mod scene;
 
 pub use bundle::{
     create_project_bundle, load_project_bundle, move_bundle_to_trash, save_project_bundle,
@@ -30,3 +31,8 @@ pub use retail_query::{
 };
 pub use retail_tex::{decode_texture, downsample_rgba_box, write_png_thumbnail, DecodedTexture};
 pub use rst0::{archive_crc32, Rst0Archive, Rst0Entry, Rst0Error};
+pub use scene::{
+    compose_affine_mat4, is_valid_affine_mat4, load_track_scene, save_track_scene, EntityKind,
+    Mat4, SceneEntity, SceneError, TrackSceneFile, MAT4_IDENTITY, SCENE_FILENAME,
+    SCENE_SCHEMA_VERSION,
+};

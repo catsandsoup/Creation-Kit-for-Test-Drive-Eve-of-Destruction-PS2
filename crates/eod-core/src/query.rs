@@ -1,9 +1,13 @@
-//! Read-only studio queries exposed to `eod-ffi` (projects, retail templates, asset search, thumbnails).
+//! Read-only studio queries exposed to `eod-ffi` (projects, retail templates, asset search,
+//! thumbnails, and active track scene snapshot).
 
+use crate::commands::TrackEditMode;
+use crate::state::StudioState;
 use eod_formats::{
     decode_texture, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
     load_project_bundle, query_catalog, write_png_thumbnail, AssetQuery, AssetSearchResult,
-    EodProjectFile, RetailInstallStatus, RetailTrackTemplate, Rst0Archive, UniversalCatalog,
+    EntityLayer, EodProjectFile, RetailInstallStatus, RetailTrackTemplate, Rst0Archive,
+    SceneEntity, UniversalCatalog,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -42,6 +46,7 @@ pub enum StudioQuery {
         archive_rel: String,
         member: String,
     },
+    ActiveSceneSnapshot,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,6 +75,21 @@ pub struct ProjectCardSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActiveSceneSnapshot {
+    pub bundle_dir: PathBuf,
+    pub project_name: String,
+    pub active_track_id: String,
+    pub mode: TrackEditMode,
+    pub dirty: bool,
+    pub dirty_modes: Vec<TrackEditMode>,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub permanent_count: usize,
+    pub chaos_count: usize,
+    pub entities: Vec<SceneEntity>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum StudioQueryResponse {
     RetailStatus { status: RetailInstallStatus },
@@ -79,6 +99,7 @@ pub enum StudioQueryResponse {
     Projects { projects_dir: PathBuf, projects: Vec<ProjectCardSummary> },
     Thumbnail { png_path: PathBuf },
     Project { project: EodProjectFile },
+    SceneSnapshot { snapshot: ActiveSceneSnapshot },
 }
 
 pub fn default_projects_dir() -> PathBuf {
@@ -92,17 +113,14 @@ pub fn default_projects_dir() -> PathBuf {
     PathBuf::from("Projects")
 }
 
-pub fn execute_query(
-    cached_catalog: Option<&UniversalCatalog>,
-    query: StudioQuery,
-) -> Result<StudioQueryResponse, String> {
+pub fn execute_query(state: &StudioState, query: StudioQuery) -> Result<StudioQueryResponse, String> {
     match query {
         StudioQuery::DetectRetail { disc_dir } => Ok(StudioQueryResponse::RetailStatus {
             status: detect_retail_install(disc_dir.as_deref()),
         }),
         StudioQuery::CatalogSummary { cache_dir } => {
             let loaded;
-            let cat = match cached_catalog {
+            let cat = match state.catalog() {
                 Some(c) => Some(c),
                 None => {
                     let dir = cache_dir.unwrap_or_else(default_kit_cache_dir);
@@ -127,7 +145,7 @@ pub fn execute_query(
             Ok(StudioQueryResponse::CatalogSummary { summary })
         }
         StudioQuery::ListTemplates { cache_dir } => {
-            let cat = resolve_catalog(cached_catalog, cache_dir)?;
+            let cat = resolve_catalog(state.catalog(), cache_dir)?;
             Ok(StudioQueryResponse::Templates {
                 templates: cat.track_templates.clone(),
             })
@@ -136,7 +154,7 @@ pub fn execute_query(
             cache_dir,
             asset_query,
         } => {
-            let cat = resolve_catalog(cached_catalog, cache_dir)?;
+            let cat = resolve_catalog(state.catalog(), cache_dir)?;
             Ok(StudioQueryResponse::Assets {
                 result: query_catalog(&cat, &asset_query),
             })
@@ -162,6 +180,43 @@ pub fn execute_query(
             let cache = cache_dir.unwrap_or_else(default_kit_cache_dir);
             let png_path = export_texture_thumb(&disc, &cache, &archive_rel, &member)?;
             Ok(StudioQueryResponse::Thumbnail { png_path })
+        }
+        StudioQuery::ActiveSceneSnapshot => {
+            let bundle_dir = state
+                .bundle_dir()
+                .ok_or_else(|| "no project is currently open".to_string())?
+                .to_path_buf();
+            let proj = state
+                .project()
+                .ok_or_else(|| "no project is currently open".to_string())?;
+            let scene = state
+                .scene()
+                .ok_or_else(|| "no active track scene loaded".to_string())?;
+            let permanent_count = scene
+                .entities
+                .iter()
+                .filter(|e| e.layer == EntityLayer::Permanent)
+                .count();
+            let chaos_count = scene
+                .entities
+                .iter()
+                .filter(|e| e.layer == EntityLayer::Chaos)
+                .count();
+            Ok(StudioQueryResponse::SceneSnapshot {
+                snapshot: ActiveSceneSnapshot {
+                    bundle_dir,
+                    project_name: proj.settings.name.clone(),
+                    active_track_id: scene.track_id.clone(),
+                    mode: state.active_mode(),
+                    dirty: state.is_dirty(),
+                    dirty_modes: state.dirty_modes().iter().copied().collect(),
+                    can_undo: state.can_undo(),
+                    can_redo: state.can_redo(),
+                    permanent_count,
+                    chaos_count,
+                    entities: scene.entities.clone(),
+                },
+            })
         }
     }
 }

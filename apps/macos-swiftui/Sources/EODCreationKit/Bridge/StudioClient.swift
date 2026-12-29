@@ -120,6 +120,84 @@ actor StudioClient {
         ])
     }
 
+    func activeSceneSnapshot() throws -> ActiveSceneSnapshot {
+        let payload: SceneSnapshotPayload = try callQuery(["query": "active_scene_snapshot"])
+        return payload.snapshot
+    }
+
+    func setTrackEditMode(_ mode: TrackEditMode) throws -> CommandOutcome {
+        try callDispatch(["cmd": "set_track_edit_mode", "mode": mode.rawValue])
+    }
+
+    func spawnEntity(
+        name: String,
+        kind: EntityKind,
+        layer: EntityLayer,
+        assetKey: String?,
+        transform: [Float]
+    ) throws -> CommandOutcome {
+        var body: [String: Any] = [
+            "cmd": "spawn_entity",
+            "name": name,
+            "kind": kind.rawValue,
+            "layer": layer.rawValue,
+            "transform": transform
+        ]
+        if let assetKey { body["asset_key"] = assetKey }
+        return try callDispatch(body)
+    }
+
+    func setEntityTransform(entityId: UInt64, transform: [Float]) throws -> CommandOutcome {
+        try callDispatch([
+            "cmd": "set_entity_transform",
+            "entity_id": entityId,
+            "transform": transform
+        ])
+    }
+
+    func updateEntityMeta(
+        entityId: UInt64,
+        name: String? = nil,
+        visible: Bool? = nil,
+        frozen: Bool? = nil,
+        layer: EntityLayer? = nil
+    ) throws -> CommandOutcome {
+        var body: [String: Any] = ["cmd": "update_entity_meta", "entity_id": entityId]
+        if let name { body["name"] = name }
+        if let visible { body["visible"] = visible }
+        if let frozen { body["frozen"] = frozen }
+        if let layer { body["layer"] = layer.rawValue }
+        return try callDispatch(body)
+    }
+
+    func duplicateEntity(entityId: UInt64) throws -> CommandOutcome {
+        try callDispatch(["cmd": "duplicate_entity", "entity_id": entityId])
+    }
+
+    func deleteEntity(entityId: UInt64) throws -> CommandOutcome {
+        try callDispatch(["cmd": "delete_entity", "entity_id": entityId])
+    }
+
+    func cleanChaos() throws -> CommandOutcome {
+        try callDispatch(["cmd": "clean_chaos"])
+    }
+
+    func saveCurrentMode() throws -> CommandOutcome {
+        try callDispatch(["cmd": "save_current_mode"])
+    }
+
+    func saveAll() throws -> CommandOutcome {
+        try callDispatch(["cmd": "save_all"])
+    }
+
+    func undo() throws -> CommandOutcome {
+        try callDispatch(["cmd": "undo"])
+    }
+
+    func redo() throws -> CommandOutcome {
+        try callDispatch(["cmd": "redo"])
+    }
+
     private func callQuery<T: Decodable & Sendable>(_ body: [String: Any]) throws -> T {
         let data = try JSONSerialization.data(withJSONObject: body)
         let jsonStr = String(decoding: data, as: UTF8.self)
