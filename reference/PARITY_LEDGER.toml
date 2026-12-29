@@ -69,7 +69,7 @@ wf2_ref = "reference/wf2_modding/pages/scene_view.md"
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
 crates = ["eod-core", "eod-viewport", "eod-bridge", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "bridge_sync"
 pass_criteria = [
     "Latency/frame-rate budget: >=60 FPS Metal overlay gizmo & ruler rendering with 60 Hz freecam streaming and 33-byte EOD_EDITOR_INPUT_SOCKET drive forwarding.",
@@ -81,6 +81,9 @@ verify_tests = [
     "freecam_fly_orbit_pan_dolly_and_overlay_projection",
     "cursor_drop_raycast_ground_and_sky_fallback_and_visible_entity_gizmo",
     "loopback_freecam_stream_and_unix_drive_input_socket",
+    "one_drag_is_one_undo_step_and_cancel_leaves_nothing",
+    "cursor_hits_a_turned_and_skewed_barrier_only_where_it_is",
+    "cursor_pick_reads_the_games_own_camera_lens",
 ]
 negative_tests = [
     "negative_scene_view_rejects_invalid_snapping_ruler_and_frozen_drops",
@@ -91,7 +94,7 @@ qa_probes = [
     "wf2_view_tools_drop_forge_and_ruler",
     "wf2_view_live_freecam_and_input_socket",
 ]
-human_signoff = true
+human_signoff = false
 
 [[item]]
 id = "WF2-TERRAIN-01"
@@ -100,7 +103,7 @@ wf2_ref = "reference/wf2_modding/pages/tutorial_terrain_paint.md"
 eod_ref = "reference/eod_contracts/open_world.h"
 crates = ["eod-core", "eod-cooker", "eod-formats", "macos-swiftui"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "port_cooker"
 pass_criteria = [
     "Outcome parity: EODTDLT1 height delta, surface override, and backward-compatible 1-bit tunnel hole mask match eod-recomp open_world.h contract.",
@@ -117,7 +120,7 @@ negative_tests = [
 qa_probes = [
     "wf2_terrain_paint_sculpt_holes_and_eodtdlt1",
 ]
-human_signoff = true
+human_signoff = false
 
 [[item]]
 id = "WF2-DECALS-01"
@@ -126,7 +129,7 @@ wf2_ref = "reference/wf2_modding/pages/edit_track.md#terrain-decals"
 eod_ref = "reference/eod_contracts/custom_map.h"
 crates = ["eod-formats", "eod-core", "eod-cooker", "macos-swiftui"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "port_cooker"
 pass_criteria = [
     "Outcome parity: priority-ordered decals and bend ribbon geometry match golden contract.",
@@ -142,7 +145,7 @@ negative_tests = [
 qa_probes = [
     "wf2_decals_and_foliage_persistence",
 ]
-human_signoff = true
+human_signoff = false
 
 [[item]]
 id = "WF2-FOLIAGE-01"
@@ -151,7 +154,7 @@ wf2_ref = "reference/wf2_modding/pages/edit_track.md#foliage-paint"
 eod_ref = "reference/eod_contracts/custom_map.h"
 crates = ["eod-formats", "eod-core", "eod-cooker", "macos-swiftui"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "port_cooker"
 pass_criteria = [
     "Outcome parity: deterministic scatter respects slope limits and road-avoidance mask.",
@@ -167,7 +170,7 @@ negative_tests = [
 qa_probes = [
     "wf2_decals_and_foliage_persistence",
 ]
-human_signoff = true
+human_signoff = false
 
 [[item]]
 id = "WF2-NAV-01"
@@ -176,7 +179,7 @@ wf2_ref = "reference/wf2_modding/pages/navigation.md"
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
 crates = ["eod-formats", "eod-core", "eod-cooker", "macos-swiftui"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "port_cooker"
 pass_criteria = [
     "Outcome parity: sector widths (yellow race / orange outer), alt routes, and Track Check diagnostics match contract.",
@@ -192,7 +195,7 @@ negative_tests = [
 qa_probes = [
     "wf2_nav_and_spline_conformation",
 ]
-human_signoff = true
+human_signoff = false
 
 [[item]]
 id = "WF2-SPLINE-01"
@@ -201,7 +204,7 @@ wf2_ref = "reference/wf2_modding/pages/splines.md"
 eod_ref = "reference/eod_contracts/custom_map.h"
 crates = ["eod-formats", "eod-core", "eod-cooker"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "port_cooker"
 pass_criteria = [
     "Outcome parity: road ribbon mesh, terrain conformation (CutAndFill/Embankment/Bridge/Tunnel holes), Object Placer, and Object Bend match contract.",
@@ -217,7 +220,7 @@ negative_tests = [
 qa_probes = [
     "wf2_nav_and_spline_conformation",
 ]
-human_signoff = true
+human_signoff = false
 
 [[item]]
 id = "WF2-IMPORT-01"
@@ -279,7 +282,7 @@ title = "Zero-Copy Shared GPU Viewport (IOSurface Metal / DXGI) + F4 Instant Edi
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
 crates = ["eod-bridge", "eod-viewport", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "bridge_sync"
 pass_criteria = [
     "Latency/frame-rate budget: >=60 FPS zero-copy IOSurface Metal viewport on Apple Silicon.",
@@ -296,7 +299,7 @@ negative_tests = [
 qa_probes = [
     "eod_live_stripped_env_eodf_and_f4",
 ]
-human_signoff = true
+human_signoff = false
 
 [[item]]
 id = "EOD-LIVE-02"
@@ -304,7 +307,7 @@ title = "Real-Time Delta Live Link: Gizmo Physics Drop, 3,000-Prop Batch Spawn, 
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
 crates = ["eod-core", "eod-cooker", "eod-bridge", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "bridge_sync"
 pass_criteria = [
     "Latency/frame-rate budget: <2ms local BVH patch, <30ms gizmo delta round-trip, and <150ms 3,000-prop EODB binary batch sync with zero frame stalls.",
@@ -323,7 +326,7 @@ negative_tests = [
 qa_probes = [
     "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",
 ]
-human_signoff = true
+human_signoff = false
 
 [[item]]
 id = "EOD-LIVE-MP-01"

@@ -1,7 +1,8 @@
+use crate::wf2_markdown::render_page_markdown;
 use crate::wf2_media;
 use anyhow::{Context, Result};
 use reqwest::blocking::Client;
-use scraper::{ElementRef, Html, Node, Selector};
+use scraper::{Html, Selector};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashSet, VecDeque};
@@ -230,7 +231,7 @@ fn normalize_page_url(url: &Url) -> String {
     }
 }
 
-fn page_slug(url: &Url) -> String {
+pub(crate) fn page_slug(url: &Url) -> String {
     let path = url.path().trim_matches('/');
     if path.is_empty() || path == "index.html" {
         return "index".to_string();
@@ -239,7 +240,7 @@ fn page_slug(url: &Url) -> String {
     stripped.replace('/', "_")
 }
 
-fn media_filename(url: &Url) -> String {
+pub(crate) fn media_filename(url: &Url) -> String {
     let segs: Vec<&str> = url.path().trim_matches('/').split('/').collect();
     if segs.len() <= 2 {
         segs.last().copied().unwrap_or("asset").to_string()
@@ -248,7 +249,7 @@ fn media_filename(url: &Url) -> String {
     }
 }
 
-fn is_video_ext(path_lower: &str) -> bool {
+pub(crate) fn is_video_ext(path_lower: &str) -> bool {
     path_lower.ends_with(".mp4")
         || path_lower.ends_with(".webm")
         || path_lower.ends_with(".gif")
@@ -267,155 +268,4 @@ fn sha256_bytes(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     hex::encode(hasher.finalize())
-}
-
-fn render_page_markdown(page_url: &Url, doc: &Html) -> String {
-    let mut out = String::new();
-    let title_sel = Selector::parse("title").unwrap();
-    let title = doc
-        .select(&title_sel)
-        .next()
-        .map(|el| clean_text(&el.text().collect::<String>()))
-        .unwrap_or_else(|| page_slug(page_url));
-
-    out.push_str(&format!("# {title}\n\n"));
-    out.push_str(&format!("<!-- source: {page_url} -->\n\n"));
-
-    let main_sel = Selector::parse("main").unwrap();
-    let body_sel = Selector::parse("body").unwrap();
-    let root_el = doc
-        .select(&main_sel)
-        .next()
-        .or_else(|| doc.select(&body_sel).next());
-
-    if let Some(el) = root_el {
-        walk_node(page_url, el, &mut out);
-    }
-    out
-}
-
-fn walk_node(page_url: &Url, el: ElementRef<'_>, out: &mut String) {
-    let tag = el.value().name();
-    match tag {
-        "script" | "style" | "nav" | "footer" => return,
-        "h1" | "h2" | "h3" | "h4" => {
-            let level = tag[1..].parse::<usize>().unwrap_or(2);
-            let text = clean_text(&el.text().collect::<String>());
-            if !text.is_empty() {
-                out.push_str(&format!("\n{} {text}\n\n", "#".repeat(level)));
-            }
-            return;
-        }
-        "p" | "div" if tag == "p" => {
-            let mut buf = String::new();
-            collect_inline(page_url, el, &mut buf);
-            let trimmed = buf.trim();
-            if !trimmed.is_empty() {
-                out.push_str(trimmed);
-                out.push_str("\n\n");
-            }
-            return;
-        }
-        "li" => {
-            let mut buf = String::new();
-            collect_inline(page_url, el, &mut buf);
-            let trimmed = buf.trim();
-            if !trimmed.is_empty() {
-                out.push_str(&format!("- {trimmed}\n"));
-            }
-            return;
-        }
-        "img" => {
-            if let Some(md) = format_img_md(page_url, el) {
-                out.push_str(&md);
-                out.push_str("\n\n");
-            }
-            return;
-        }
-        "video" => {
-            let src = el.value().attr("src").or_else(|| {
-                let s = Selector::parse("source[src]").unwrap();
-                el.select(&s).next().and_then(|c| c.value().attr("src"))
-            });
-            if let Some(src) = src {
-                if let Ok(u) = page_url.join(src) {
-                    let fname = media_filename(&u);
-                    let stem = Path::new(&fname)
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or(&fname);
-                    out.push_str(&format!(
-                        "[Video: {fname}](../media/videos/{fname})\n\n![Contact sheet: {stem}](../media/video_frames/{stem}/contact_sheet.png)\n\n"
-                    ));
-                }
-            }
-            return;
-        }
-        _ => {}
-    }
-
-    for child in el.children() {
-        if let Some(child_el) = ElementRef::wrap(child) {
-            walk_node(page_url, child_el, out);
-        }
-    }
-}
-
-fn collect_inline(page_url: &Url, el: ElementRef<'_>, out: &mut String) {
-    for child in el.children() {
-        match child.value() {
-            Node::Text(t) => out.push_str(&t.text),
-            Node::Element(_) => {
-                if let Some(child_el) = ElementRef::wrap(child) {
-                    match child_el.value().name() {
-                        "img" => {
-                            if let Some(md) = format_img_md(page_url, child_el) {
-                                out.push_str(&md);
-                            }
-                        }
-                        "code" | "kbd" => {
-                            let t = clean_text(&child_el.text().collect::<String>());
-                            out.push_str(&format!("`{t}`"));
-                        }
-                        "strong" | "b" => {
-                            let t = clean_text(&child_el.text().collect::<String>());
-                            out.push_str(&format!("**{t}**"));
-                        }
-                        "a" => {
-                            let t = clean_text(&child_el.text().collect::<String>());
-                            if let Some(href) = child_el.value().attr("href") {
-                                out.push_str(&format!("[{t}]({href})"));
-                            } else {
-                                out.push_str(&t);
-                            }
-                        }
-                        _ => collect_inline(page_url, child_el, out),
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-fn format_img_md(page_url: &Url, el: ElementRef<'_>) -> Option<String> {
-    let src = el.value().attr("src")?;
-    let u = page_url.join(src).ok()?;
-    let fname = media_filename(&u);
-    let alt = el.value().attr("alt").unwrap_or("").trim();
-    if is_video_ext(&fname.to_ascii_lowercase()) {
-        let stem = Path::new(&fname)
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or(&fname);
-        Some(format!(
-            "[Animated clip: {fname}](../media/videos/{fname}) ![Contact sheet: {stem}](../media/video_frames/{stem}/contact_sheet.png)"
-        ))
-    } else {
-        Some(format!("![{alt}](../media/images/{fname})"))
-    }
-}
-
-fn clean_text(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
 }

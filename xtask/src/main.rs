@@ -4,6 +4,7 @@ mod harness_dag;
 mod harness_ledger;
 mod qa_gate;
 mod sync_wf2;
+mod wf2_markdown;
 mod wf2_media;
 
 use anyhow::{bail, Result};
