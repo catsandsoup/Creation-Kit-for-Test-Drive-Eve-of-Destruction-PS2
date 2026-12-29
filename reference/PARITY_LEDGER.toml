@@ -16,6 +16,7 @@ pass_criteria = [
     "Golden round-trip: blank_track_v1.eodproj.json deserializes and serializes losslessly with schema_version = 1, single-bundle layout (project.json, source/, importers/, cooked/, build/), .bak forward-migration, and unbounded ground-plane preset.",
     "Atomic Undo/Redo: StudioState tracks dirty state (*) and cleanly undoes/redoes project settings and track mutations.",
     "Headless eod-cli parity: new, add-track, settings, status, exec-json, and Trash soft-delete execute with zero GUI/GPU.",
+    "Apple HIG & Swift 6 compliance: WF2 Brain, Apple Pro-App Body (NavigationSplitView + native inspector, translucent materials, grouped forms, monospacedDigit, Swift 6 strict concurrency with zero main-thread blocking, human visual/feel sign-off).",
 ]
 verify_tests = [
     "slug_and_track_id_match_wf2_rules",
