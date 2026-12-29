@@ -287,6 +287,10 @@ struct TrackEditorView: View {
     private var inspectorPane: some View {
         if scene.mode == .terrainPaint, let terrain = scene.terrain {
             TerrainPaintPanelView(model: model, terrain: terrain)
+        } else if scene.mode == .terrainDecals {
+            TerrainDecalsPanelView(model: model, decalCount: scene.decalCount ?? 0)
+        } else if scene.mode == .foliagePaint {
+            FoliagePaintPanelView(model: model, foliageCount: scene.foliageCount ?? 0)
         } else if let entity = model.selectedEntity {
             EntityInspectorView(model: model, entity: entity)
         } else {

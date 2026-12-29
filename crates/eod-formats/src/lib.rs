@@ -1,6 +1,8 @@
 //! Pure-Rust parsers, writers, and retail asset indexers for EOD Creation Kit.
 
 pub mod bundle;
+pub mod decals;
+pub mod foliage;
 pub mod project;
 pub mod retail_detect;
 pub mod retail_index;
@@ -16,6 +18,14 @@ pub mod terrain;
 pub use bundle::{
     create_project_bundle, load_project_bundle, move_bundle_to_trash, save_project_bundle,
     BundleError, BUNDLE_SUBDIRS, PROJECT_MANIFEST_FILENAME,
+};
+pub use decals::{
+    load_decal_container, save_decal_container, DecalContainerFile, DecalError, TerrainDecal,
+    DECALS_FILENAME, DECALS_SCHEMA_VERSION,
+};
+pub use foliage::{
+    load_foliage_painter, save_foliage_painter, FoliageError, FoliageInstance, FoliagePainterFile,
+    FOLIAGE_FILENAME, FOLIAGE_SCHEMA_VERSION,
 };
 pub use project::{
     slugify, track_id, EntityLayer, EodProjectFile, GameMode, InitialGroundPlanePreset,

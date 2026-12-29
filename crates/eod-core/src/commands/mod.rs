@@ -214,6 +214,72 @@ pub enum StudioCommand {
         #[serde(default = "default_true")]
         punch_hole: bool,
     },
+    /// ledger: WF2-DECALS-01
+    AddTerrainDecal {
+        name: String,
+        #[serde(default)]
+        group: Option<String>,
+        #[serde(default)]
+        material_key: Option<String>,
+        position: [f32; 3],
+        #[serde(default = "default_decal_width")]
+        width_m: f32,
+        #[serde(default)]
+        bend_points: Vec<[f32; 3]>,
+    },
+    /// ledger: WF2-DECALS-01
+    UpdateTerrainDecal {
+        decal_id: u64,
+        #[serde(default)]
+        priority: Option<i32>,
+        #[serde(default)]
+        material_key: Option<String>,
+        #[serde(default)]
+        width_m: Option<f32>,
+        #[serde(default)]
+        visible: Option<bool>,
+    },
+    /// ledger: WF2-DECALS-01
+    DeleteTerrainDecal { decal_id: u64 },
+    /// ledger: WF2-DECALS-01
+    AddDecalGroup { name: String },
+    /// ledger: WF2-FOLIAGE-01
+    PaintFoliageStroke {
+        asset_key: String,
+        x: f32,
+        z: f32,
+        radius_m: f32,
+        #[serde(default = "default_one")]
+        density: f32,
+        #[serde(default = "default_seed")]
+        seed: u64,
+        #[serde(default = "default_slope")]
+        max_slope_deg: f32,
+        #[serde(default = "default_min_scale")]
+        min_scale: f32,
+        #[serde(default = "default_max_scale")]
+        max_scale: f32,
+    },
+    /// ledger: WF2-FOLIAGE-01
+    EraseFoliageStroke { x: f32, z: f32, radius_m: f32 },
+    /// ledger: WF2-FOLIAGE-01
+    ClearFoliage,
+}
+
+fn default_decal_width() -> f32 {
+    3.0
+}
+fn default_seed() -> u64 {
+    42
+}
+fn default_slope() -> f32 {
+    35.0
+}
+fn default_min_scale() -> f32 {
+    0.8
+}
+fn default_max_scale() -> f32 {
+    1.3
 }
 
 fn default_one() -> f32 {

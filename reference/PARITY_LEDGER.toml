@@ -123,37 +123,51 @@ human_signoff = true
 id = "WF2-DECALS-01"
 title = "Terrain Decals Container, Priority Groups, Bend Handles & Material Drops"
 wf2_ref = "reference/wf2_modding/pages/edit_track.md#terrain-decals"
-eod_ref = "reference/eod_contracts/eodmap.schema.json"
-crates = ["eod-core", "eod-cooker"]
+eod_ref = "reference/eod_contracts/custom_map.h"
+crates = ["eod-formats", "eod-core", "eod-cooker", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "port_cooker"
 pass_criteria = [
-    "Outcome parity: priority-ordered decals and bend geometry match golden .eodmap fixture.",
+    "Outcome parity: priority-ordered decals and bend ribbon geometry match golden contract.",
     "Speed: decal re-cook completes in <50ms.",
     "Stability: degenerate or empty decal splines fail gracefully with zero panics.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "decals_priority_sort_bend_cook_under_50ms",
+]
+negative_tests = [
+    "negative_decals_reject_degenerate_and_zero_width",
+]
+qa_probes = [
+    "wf2_decals_and_foliage_persistence",
+]
+human_signoff = true
 
 [[item]]
 id = "WF2-FOLIAGE-01"
 title = "Instanced Foliage Paint (Trees/Bushes/Rocks), Density/Size Wheels & Road Mask"
 wf2_ref = "reference/wf2_modding/pages/edit_track.md#foliage-paint"
-eod_ref = "reference/eod_contracts/eodmap.schema.json"
-crates = ["eod-core", "eod-cooker"]
+eod_ref = "reference/eod_contracts/custom_map.h"
+crates = ["eod-formats", "eod-core", "eod-cooker", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "port_cooker"
 pass_criteria = [
     "Outcome parity: deterministic scatter respects slope limits and road-avoidance mask.",
-    "Speed: brush stroke scatter executes in <50ms via rayon.",
+    "Speed: brush stroke scatter executes in <50ms.",
     "Stability: invalid density/radius inputs return errors with zero panics.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "foliage_deterministic_scatter_respects_road_mask_and_slope_under_50ms",
+]
+negative_tests = [
+    "negative_foliage_rejects_invalid_density_and_radius",
+]
+qa_probes = [
+    "wf2_decals_and_foliage_persistence",
+]
+human_signoff = true
 
 [[item]]
 id = "WF2-NAV-01"

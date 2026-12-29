@@ -5,8 +5,8 @@ use crate::live_delta::LiveDeltaOp;
 use crate::viewport_state::ViewportToolState;
 use eod_formats::{
     detect_retail_install, query_catalog, scan_universal_library, AssetSearchResult, BundleError,
-    EodProjectFile, IndexError, SceneError, TerrainDeltaFile, TerrainError, TrackSceneFile,
-    UniversalCatalog,
+    DecalContainerFile, DecalError, EodProjectFile, FoliageError, FoliagePainterFile, IndexError,
+    SceneError, TerrainDeltaFile, TerrainError, TrackSceneFile, UniversalCatalog,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -47,6 +47,10 @@ pub enum StudioError {
     Scene(#[from] SceneError),
     #[error("terrain error: {0}")]
     Terrain(#[from] TerrainError),
+    #[error("decal error: {0}")]
+    Decal(#[from] DecalError),
+    #[error("foliage error: {0}")]
+    Foliage(#[from] FoliageError),
     #[error("retail index error: {0}")]
     RetailIndex(#[from] IndexError),
 }
@@ -67,6 +71,8 @@ struct UndoSnapshot {
     project: EodProjectFile,
     scene: Option<TrackSceneFile>,
     terrain: Option<TerrainDeltaFile>,
+    decals: DecalContainerFile,
+    foliage: FoliagePainterFile,
 }
 
 /// Single-owner document state for EOD Creation Kit.
@@ -76,6 +82,8 @@ pub struct StudioState {
     pub(crate) project: Option<EodProjectFile>,
     pub(crate) scene: Option<TrackSceneFile>,
     pub(crate) terrain: Option<TerrainDeltaFile>,
+    pub(crate) decals: DecalContainerFile,
+    pub(crate) foliage: FoliagePainterFile,
     pub(crate) catalog: Option<UniversalCatalog>,
     pub(crate) active_mode: TrackEditMode,
     pub(crate) dirty_modes: BTreeSet<TrackEditMode>,
@@ -94,6 +102,8 @@ impl Default for StudioState {
             project: None,
             scene: None,
             terrain: None,
+            decals: DecalContainerFile::default(),
+            foliage: FoliagePainterFile::default(),
             catalog: None,
             active_mode: TrackEditMode::SceneEdit,
             dirty_modes: BTreeSet::new(),
@@ -126,6 +136,14 @@ impl StudioState {
 
     pub fn terrain(&self) -> Option<&TerrainDeltaFile> {
         self.terrain.as_ref()
+    }
+
+    pub fn decals(&self) -> &DecalContainerFile {
+        &self.decals
+    }
+
+    pub fn foliage(&self) -> &FoliagePainterFile {
+        &self.foliage
     }
 
     pub fn catalog(&self) -> Option<&UniversalCatalog> {
@@ -176,6 +194,8 @@ impl StudioState {
             project,
             scene: self.scene.clone(),
             terrain: self.terrain.clone(),
+            decals: self.decals.clone(),
+            foliage: self.foliage.clone(),
         });
         self.redo_stack.clear();
         Ok(())
@@ -245,10 +265,14 @@ impl StudioState {
                         project: curr_proj,
                         scene: self.scene.take(),
                         terrain: self.terrain.take(),
+                        decals: std::mem::take(&mut self.decals),
+                        foliage: std::mem::take(&mut self.foliage),
                     });
                 }
                 self.scene = prev.scene;
                 self.terrain = prev.terrain;
+                self.decals = prev.decals;
+                self.foliage = prev.foliage;
                 self.mark_mode_dirty(self.active_mode);
                 self.record_full_resync();
                 Ok(self.outcome("Undid last change".to_string()))
@@ -260,10 +284,14 @@ impl StudioState {
                         project: curr_proj,
                         scene: self.scene.take(),
                         terrain: self.terrain.take(),
+                        decals: std::mem::take(&mut self.decals),
+                        foliage: std::mem::take(&mut self.foliage),
                     });
                 }
                 self.scene = next.scene;
                 self.terrain = next.terrain;
+                self.decals = next.decals;
+                self.foliage = next.foliage;
                 self.mark_mode_dirty(self.active_mode);
                 self.record_full_resync();
                 Ok(self.outcome("Redid change".to_string()))
@@ -354,6 +382,19 @@ impl StudioState {
             StudioCommand::SetTerrainHole { x, z, radius_m, punch_hole } => {
                 self.exec_set_terrain_hole(x, z, radius_m, punch_hole)
             }
+            StudioCommand::AddTerrainDecal { name, group, material_key, position, width_m, bend_points } => {
+                self.exec_add_terrain_decal(name, group, material_key, position, width_m, bend_points)
+            }
+            StudioCommand::UpdateTerrainDecal { decal_id, priority, material_key, width_m, visible } => {
+                self.exec_update_terrain_decal(decal_id, priority, material_key, width_m, visible)
+            }
+            StudioCommand::DeleteTerrainDecal { decal_id } => self.exec_delete_terrain_decal(decal_id),
+            StudioCommand::AddDecalGroup { name } => self.exec_add_decal_group(name),
+            StudioCommand::PaintFoliageStroke { asset_key, x, z, radius_m, density, seed, max_slope_deg, min_scale, max_scale } => {
+                self.exec_paint_foliage_stroke(asset_key, x, z, radius_m, density, seed, max_slope_deg, min_scale, max_scale)
+            }
+            StudioCommand::EraseFoliageStroke { x, z, radius_m } => self.exec_erase_foliage_stroke(x, z, radius_m),
+            StudioCommand::ClearFoliage => self.exec_clear_foliage(),
         }
     }
 }

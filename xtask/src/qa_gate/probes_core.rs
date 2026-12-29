@@ -199,6 +199,30 @@ pub fn run_cli_authoring_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResul
             },
         );
         results.push(p4);
+
+        // Probe 5: WF2-DECALS-01 & WF2-FOLIAGE-01 (decals + instanced foliage persistence)
+        let p5 = run_timed(
+            "wf2_decals_and_foliage_persistence",
+            "cli_authoring",
+            "WF2-DECALS-01",
+            || {
+                let _ = run_cli_json(
+                    cli,
+                    &["exec-json", "--bundle", &bundle, r#"{"cmd":"add_terrain_decal","name":"Skid1","position":[0.0,0.0,0.0],"width_m":2.5}"#],
+                )?;
+                let _ = run_cli_json(
+                    cli,
+                    &["exec-json", "--bundle", &bundle, r#"{"cmd":"paint_foliage_stroke","asset_key":"obj::pine","x":20.0,"z":20.0,"radius_m":25.0,"density":1.5,"seed":77}"#],
+                )?;
+                let snap = run_cli_json(cli, &["scene-status", "--bundle", &bundle])?;
+                let d_cnt = snap["snapshot"]["decal_count"].as_u64().unwrap_or(0);
+                let f_cnt = snap["snapshot"]["foliage_count"].as_u64().unwrap_or(0);
+                ensure!(d_cnt >= 1, "expected decal_count >= 1, got {d_cnt}");
+                ensure!(f_cnt >= 1, "expected foliage_count >= 1, got {f_cnt}");
+                Ok(format!("Persisted {d_cnt} terrain decals and {f_cnt} foliage instances"))
+            },
+        );
+        results.push(p5);
     }
 
     results

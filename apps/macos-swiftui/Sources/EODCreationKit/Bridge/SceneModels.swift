@@ -133,9 +133,13 @@ struct ActiveSceneSnapshot: Decodable, Sendable, Equatable {
     let entities: [SceneEntity]
     let viewport: ViewportToolState
     let terrain: TerrainSummary?
+    let decalCount: Int?
+    let foliageCount: Int?
 
     enum CodingKeys: String, CodingKey {
         case mode, dirty, entities, viewport, terrain
+        case decalCount = "decal_count"
+        case foliageCount = "foliage_count"
         case bundleDir = "bundle_dir"
         case projectName = "project_name"
         case activeTrackId = "active_track_id"

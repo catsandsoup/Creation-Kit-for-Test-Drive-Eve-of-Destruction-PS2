@@ -4,10 +4,12 @@ use crate::commands::TrackEditMode;
 use crate::scene_ops::{active_track_folder, initial_scene_for_project};
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use eod_formats::{
-    create_project_bundle, load_project_bundle, load_terrain_delta, load_track_scene,
-    move_bundle_to_trash, save_project_bundle, save_terrain_delta, save_track_scene, slugify,
-    track_id, EodProjectFile, GameMode, MenuPictures, TerrainDeltaFile, TrackEntry, TrackOrigin,
-    TrackSceneFile, WeatherPreset, DEFAULT_TERRAIN_GRID_N,
+    create_project_bundle, load_decal_container, load_foliage_painter, load_project_bundle,
+    load_terrain_delta, load_track_scene, move_bundle_to_trash, save_decal_container,
+    save_foliage_painter, save_project_bundle, save_terrain_delta, save_track_scene, slugify,
+    track_id, DecalContainerFile, EodProjectFile, FoliagePainterFile, GameMode, MenuPictures,
+    TerrainDeltaFile, TrackEntry, TrackOrigin, TrackSceneFile, WeatherPreset,
+    DEFAULT_TERRAIN_GRID_N,
 };
 use std::path::PathBuf;
 
@@ -62,7 +64,11 @@ impl StudioState {
             }
         }
         let terrain = load_terrain_delta(&bundle_dir, &folder)?;
+        let decals = load_decal_container(&bundle_dir, &folder)?;
+        let foliage = load_foliage_painter(&bundle_dir, &folder)?;
         self.reset_open_project(bundle_dir.clone(), project, scene, terrain);
+        self.decals = decals;
+        self.foliage = foliage;
         Ok(self.outcome(format!("Opened project bundle at {}", bundle_dir.display())))
     }
 
@@ -171,6 +177,8 @@ impl StudioState {
             if let Some(terrain) = &self.terrain {
                 save_terrain_delta(&bundle_dir, &folder, terrain)?;
             }
+            save_decal_container(&bundle_dir, &folder, &self.decals)?;
+            save_foliage_painter(&bundle_dir, &folder, &self.foliage)?;
         }
         self.dirty_modes.clear();
         self.dirty = false;
@@ -205,6 +213,8 @@ impl StudioState {
         self.project = Some(project);
         self.scene = Some(scene);
         self.terrain = Some(terrain);
+        self.decals = DecalContainerFile::default();
+        self.foliage = FoliagePainterFile::default();
         self.active_mode = TrackEditMode::SceneEdit;
         self.dirty_modes.clear();
         self.dirty = false;

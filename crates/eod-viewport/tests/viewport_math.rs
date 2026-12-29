@@ -22,6 +22,8 @@ fn sample_snapshot(tool: ViewportTool) -> ActiveSceneSnapshot {
         entities: Vec::new(),
         viewport,
         terrain: None,
+        decal_count: 0,
+        foliage_count: 0,
     }
 }
 

@@ -92,6 +92,10 @@ pub struct ActiveSceneSnapshot {
     pub viewport: ViewportToolState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terrain: Option<TerrainSummary>,
+    #[serde(default)]
+    pub decal_count: usize,
+    #[serde(default)]
+    pub foliage_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -222,6 +226,8 @@ pub fn execute_query(state: &StudioState, query: StudioQuery) -> Result<StudioQu
                     entities: scene.entities.clone(),
                     viewport: state.viewport().clone(),
                     terrain: state.terrain().map(TerrainSummary::from_delta),
+                    decal_count: state.decals().decals.len(),
+                    foliage_count: state.foliage().instances.len(),
                 },
             })
         }
