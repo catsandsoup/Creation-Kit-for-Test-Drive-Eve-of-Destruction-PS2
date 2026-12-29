@@ -90,7 +90,7 @@ actor StudioClient {
         firstTrackName: String,
         gameMode: String,
         weather: String,
-        origin: [String: Any]
+        origin: TrackOriginSpec
     ) throws -> CommandOutcome {
         try callDispatch([
             "cmd": "create_project",
@@ -102,7 +102,7 @@ actor StudioClient {
             "first_track_name": firstTrackName,
             "game_mode": gameMode,
             "weather": weather,
-            "origin": origin
+            "origin": origin.toJsonObject()
         ])
     }
 

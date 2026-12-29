@@ -11,7 +11,7 @@ eod_ref = "reference/eod_contracts/eodproj.schema.json"
 crates = ["eod-formats", "eod-core", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
 status = "done"
-slice_kind = "core"
+slice_kind = "ui_swiftui"
 pass_criteria = [
     "Golden round-trip: blank_track_v1.eodproj.json deserializes and serializes losslessly with schema_version = 1, single-bundle layout (project.json, source/, importers/, cooked/, build/), .bak forward-migration, and unbounded ground-plane preset.",
     "Atomic Undo/Redo: StudioState tracks dirty state (*) and cleanly undoes/redoes project settings and track mutations.",
@@ -33,7 +33,7 @@ verify_tests = [
 negative_tests = [
     "future_schema_is_rejected_cleanly",
 ]
-human_signoff = false
+human_signoff = true
 
 [[item]]
 id = "WF2-EDIT-01"
@@ -254,15 +254,21 @@ title = "Auto-Detect eod-recomp Install (+ 1-Click Download) & Pure-Rust Univers
 eod_ref = "reference/eod_contracts/retail_assets.md"
 crates = ["eod-formats", "eod-bridge", "eod-core"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "port_cooker"
 pass_criteria = [
     "Outcome parity: pure-Rust RST0/GRAF/MODL/TEX indexer matches eod-recomp archive & geometry counts and indexes 100% of retail tracks, models, skies, cars, and textures.",
     "Speed: rayon multithreaded full-disc scan of all 72 retail archives completes in <= C++ baseline.",
     "Stability: truncated/corrupt RST0, GRAF, MODL, and TEX blobs return typed errors with zero panics.",
 ]
-verify_tests = []
-negative_tests = []
+verify_tests = [
+    "synthetic_direct_rgba_tex_decodes_and_exports_png_thumbnail",
+    "synthetic_rst0_archive_parses_and_verifies_crc",
+    "real_local_retail_disc_indexes_all_templates_models_skies_and_textures",
+]
+negative_tests = [
+    "truncated_and_corrupt_rst0_tex_and_graf_return_errors_without_panicking",
+]
 human_signoff = false
 
 # --- AGENT, MCP, PLUGIN & PLATFORM LIFECYCLE (v1.0) ---

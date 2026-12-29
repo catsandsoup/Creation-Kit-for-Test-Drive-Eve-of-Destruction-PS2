@@ -106,3 +106,13 @@ fn real_local_retail_disc_indexes_all_templates_models_skies_and_textures() {
     );
     assert!(res.matched_count > 0, "expected sky search hits");
 }
+
+#[test]
+fn truncated_and_corrupt_rst0_tex_and_graf_return_errors_without_panicking() {
+    assert!(Rst0Archive::from_bytes(vec![0, 1, 2], false).is_err());
+    assert!(Rst0Archive::from_bytes(b"NOPE0000000000000000000000000000000000000000".to_vec(), false).is_err());
+    assert!(decode_texture(&[0u8; 8], true).is_err());
+    assert!(decode_texture(&[0xFFu8; 64], true).is_err());
+    assert!(eod_formats::retail_mesh::decode_model_file(&[0u8; 16]).is_none());
+    assert!(eod_formats::retail_mesh::parse_scene_graph(&[0u8; 4], false).is_none());
+}

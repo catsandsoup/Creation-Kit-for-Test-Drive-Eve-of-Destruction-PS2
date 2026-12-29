@@ -313,6 +313,8 @@ dependencies = [
  "eod-telemetry",
  "eod-updater",
  "eod-viewport",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

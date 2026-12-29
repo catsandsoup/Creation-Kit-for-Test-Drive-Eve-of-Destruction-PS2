@@ -1,0 +1,81 @@
+use anyhow::{bail, Context, Result};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+/// Builds `eod-ffi` (release) + Swift 6 `EODCreationKit` (release) and packages
+/// `target/macos/EOD Creation Kit.app` in pure Rust.
+pub fn run(root: &Path) -> Result<()> {
+    println!("Building eod-ffi (release)...");
+    let rust_status = Command::new("cargo")
+        .args(["build", "--release", "-p", "eod-ffi"])
+        .current_dir(root)
+        .status()
+        .context("running cargo build --release -p eod-ffi")?;
+    if !rust_status.success() {
+        bail!("cargo build --release -p eod-ffi failed");
+    }
+
+    let swift_pkg_dir = root.join("apps/macos-swiftui");
+    println!("Building Swift 6 macOS app (release)...");
+    let swift_status = Command::new("swift")
+        .args(["build", "-c", "release"])
+        .current_dir(&swift_pkg_dir)
+        .status()
+        .context("running swift build -c release")?;
+    if !swift_status.success() {
+        bail!("swift build -c release failed");
+    }
+
+    let bin_src = swift_pkg_dir.join(".build/release/EODCreationKit");
+    if !bin_src.is_file() {
+        bail!("expected built Swift executable at {}", bin_src.display());
+    }
+
+    let app_dir = root.join("target/macos/EOD Creation Kit.app");
+    let contents_dir = app_dir.join("Contents");
+    let macos_dir = contents_dir.join("MacOS");
+    let resources_dir = contents_dir.join("Resources");
+    fs::create_dir_all(&macos_dir)?;
+    fs::create_dir_all(&resources_dir)?;
+
+    let bin_dst = macos_dir.join("EODCreationKit");
+    fs::copy(&bin_src, &bin_dst)
+        .with_context(|| format!("copying {} -> {}", bin_src.display(), bin_dst.display()))?;
+
+    let plist = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>EOD Creation Kit</string>
+    <key>CFBundleExecutable</key>
+    <string>EODCreationKit</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.eod.creation-kit</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>EOD Creation Kit</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>
+"#;
+    fs::write(contents_dir.join("Info.plist"), plist)?;
+
+    println!("Bundled macOS app at: {}", app_dir.display());
+    Ok(())
+}

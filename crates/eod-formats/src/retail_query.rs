@@ -1,7 +1,8 @@
 //! Fast Rust-side search, filtering, and category classification for `UniversalCatalog`.
 
-use crate::retail_index::UniversalCatalog;
+use crate::retail_index::{CatalogTextureEntry, UniversalCatalog};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -29,6 +30,10 @@ pub struct AssetSearchItem {
     pub category: String,
     pub archive_rel: String,
     pub detail: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumb_archive_rel: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumb_member: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,10 +58,47 @@ pub fn query_catalog(catalog: &UniversalCatalog, query: &AssetQuery) -> AssetSea
         .map(|s| s.trim().to_ascii_lowercase())
         .filter(|s| !s.is_empty());
 
+    // Build fast lookup tables so Objects, Materials, Textures, and Decals all carry real thumbnails.
+    let mut tex_by_key: HashMap<&str, &CatalogTextureEntry> =
+        HashMap::with_capacity(catalog.textures.len());
+    let mut tex_by_name: HashMap<String, &CatalogTextureEntry> =
+        HashMap::with_capacity(catalog.textures.len());
+    let mut tex_by_arc_and_name: HashMap<(String, String), &CatalogTextureEntry> =
+        HashMap::with_capacity(catalog.textures.len());
+    for t in &catalog.textures {
+        tex_by_key.insert(t.key.as_str(), t);
+        let m_low = t.member.to_ascii_lowercase();
+        let n_low = t.name.to_ascii_lowercase();
+        tex_by_arc_and_name.insert((t.archive_rel.clone(), m_low.clone()), t);
+        tex_by_arc_and_name.insert((t.archive_rel.clone(), n_low.clone()), t);
+        tex_by_name.entry(m_low).or_insert(t);
+        tex_by_name.entry(n_low).or_insert(t);
+    }
+
+    let resolve_object_thumb = |archive_rel: &str, textures: &[String]| -> (Option<String>, Option<String>) {
+        for raw in textures {
+            let low = raw.to_ascii_lowercase();
+            if low.is_empty() || low == "shadow" || low == "white" {
+                continue;
+            }
+            let stem = low.trim_end_matches(".tex").to_string();
+            if let Some(t) = tex_by_arc_and_name
+                .get(&(archive_rel.to_string(), low.clone()))
+                .or_else(|| tex_by_arc_and_name.get(&(archive_rel.to_string(), stem.clone())))
+                .or_else(|| tex_by_name.get(&low))
+                .or_else(|| tex_by_name.get(&stem))
+            {
+                return (Some(t.archive_rel.clone()), Some(t.member.clone()));
+            }
+        }
+        (None, None)
+    };
+
     let mut all_items = Vec::new();
     let total_in_tab = match tab {
         AssetTab::Objects => {
             for o in &catalog.objects {
+                let (ta, tm) = resolve_object_thumb(&o.archive_rel, &o.textures);
                 all_items.push(AssetSearchItem {
                     tab: AssetTab::Objects,
                     key: o.key.clone(),
@@ -64,12 +106,18 @@ pub fn query_catalog(catalog: &UniversalCatalog, query: &AssetQuery) -> AssetSea
                     category: o.category.clone(),
                     archive_rel: o.archive_rel.clone(),
                     detail: format!("{} tris · {}", o.tri_count, o.archive_kind),
+                    thumb_archive_rel: ta,
+                    thumb_member: tm,
                 });
             }
             catalog.objects.len()
         }
         AssetTab::Materials => {
             for m in &catalog.materials {
+                let (ta, tm) = tex_by_key
+                    .get(m.texture_key.as_str())
+                    .map(|t| (Some(t.archive_rel.clone()), Some(t.member.clone())))
+                    .unwrap_or((None, None));
                 all_items.push(AssetSearchItem {
                     tab: AssetTab::Materials,
                     key: m.key.clone(),
@@ -77,6 +125,8 @@ pub fn query_catalog(catalog: &UniversalCatalog, query: &AssetQuery) -> AssetSea
                     category: m.surface_hint.clone(),
                     archive_rel: m.texture_key.clone(),
                     detail: format!("{} · {}", m.alpha_kind, m.surface_hint),
+                    thumb_archive_rel: ta,
+                    thumb_member: tm,
                 });
             }
             catalog.materials.len()
@@ -90,6 +140,8 @@ pub fn query_catalog(catalog: &UniversalCatalog, query: &AssetQuery) -> AssetSea
                     category: t.alpha_kind.clone(),
                     archive_rel: t.archive_rel.clone(),
                     detail: format!("{}x{} · {}bpp", t.width, t.height, t.bits_per_pixel),
+                    thumb_archive_rel: Some(t.archive_rel.clone()),
+                    thumb_member: Some(t.member.clone()),
                 });
             }
             catalog.textures.len()
@@ -104,12 +156,15 @@ pub fn query_catalog(catalog: &UniversalCatalog, query: &AssetQuery) -> AssetSea
                     category: "Decals".to_string(),
                     archive_rel: t.archive_rel.clone(),
                     detail: format!("{}x{} · {}", t.width, t.height, t.alpha_kind),
+                    thumb_archive_rel: Some(t.archive_rel.clone()),
+                    thumb_member: Some(t.member.clone()),
                 });
             }
             decals.len()
         }
         AssetTab::All => {
             for o in &catalog.objects {
+                let (ta, tm) = resolve_object_thumb(&o.archive_rel, &o.textures);
                 all_items.push(AssetSearchItem {
                     tab: AssetTab::Objects,
                     key: o.key.clone(),
@@ -117,6 +172,8 @@ pub fn query_catalog(catalog: &UniversalCatalog, query: &AssetQuery) -> AssetSea
                     category: o.category.clone(),
                     archive_rel: o.archive_rel.clone(),
                     detail: format!("{} tris", o.tri_count),
+                    thumb_archive_rel: ta,
+                    thumb_member: tm,
                 });
             }
             for t in &catalog.textures {
@@ -127,6 +184,8 @@ pub fn query_catalog(catalog: &UniversalCatalog, query: &AssetQuery) -> AssetSea
                     category: t.alpha_kind.clone(),
                     archive_rel: t.archive_rel.clone(),
                     detail: format!("{}x{}", t.width, t.height),
+                    thumb_archive_rel: Some(t.archive_rel.clone()),
+                    thumb_member: Some(t.member.clone()),
                 });
             }
             catalog.objects.len() + catalog.textures.len()

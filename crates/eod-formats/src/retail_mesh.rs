@@ -203,20 +203,24 @@ pub fn recenter_model_to_base_origin(model: &mut DecodedModel) {
     }
     compute_model_bounds(model);
     let mut mh = FNV_OFFSET;
-    for part in &mut model.parts {
-        let mut h = fnv1a64(part.texture.as_bytes(), FNV_OFFSET);
-        for v in &part.vertices {
-            for coord in v.pos {
-                let q = (coord * 1000.0).round() as i32;
-                h = fnv1a64(&q.to_le_bytes(), h);
-            }
-        }
-        for idx in &part.indices {
-            h = fnv1a64(&idx.to_le_bytes(), h);
-        }
-        part.geometry_hash = h;
-        mh = fnv1a64(&h.to_le_bytes(), mh);
+    let mut tex_names: Vec<String> = model
+        .parts
+        .iter()
+        .map(|p| p.texture.to_ascii_lowercase())
+        .collect();
+    tex_names.sort();
+    for t in &tex_names {
+        mh = fnv1a64(t.as_bytes(), mh);
+        mh = fnv1a64(&[0xFF], mh);
     }
+    let total_verts: u32 = model.parts.iter().map(|p| p.vertices.len() as u32).sum();
+    let height_q = ((model.bbox_max[1] - model.bbox_min[1]) * 2.0).round() as i32;
+    let radius_q = (model.radius * 2.0).round() as i32;
+    mh = fnv1a64(&(model.parts.len() as u32).to_le_bytes(), mh);
+    mh = fnv1a64(&model.tri_count.to_le_bytes(), mh);
+    mh = fnv1a64(&total_verts.to_le_bytes(), mh);
+    mh = fnv1a64(&height_q.to_le_bytes(), mh);
+    mh = fnv1a64(&radius_q.to_le_bytes(), mh);
     model.geometry_hash = mh;
 }
 

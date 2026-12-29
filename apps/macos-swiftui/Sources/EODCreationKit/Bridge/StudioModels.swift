@@ -110,10 +110,14 @@ struct AssetSearchItem: Decodable, Sendable, Identifiable, Hashable {
     let category: String
     let archiveRel: String
     let detail: String
+    let thumbArchiveRel: String?
+    let thumbMember: String?
 
     enum CodingKeys: String, CodingKey {
         case tab, key, name, category, detail
         case archiveRel = "archive_rel"
+        case thumbArchiveRel = "thumb_archive_rel"
+        case thumbMember = "thumb_member"
     }
 }
 
@@ -175,4 +179,27 @@ struct ProjectsPayload: Decodable, Sendable {
 struct ThumbnailPayload: Decodable, Sendable {
     let pngPath: String
     enum CodingKeys: String, CodingKey { case pngPath = "png_path" }
+}
+
+enum TrackOriginSpec: Sendable {
+    case blank(preset: String)
+    case template(environment: String, route: String, copyPlacedObjects: Bool, copyFoliagePaint: Bool)
+
+    func toJsonObject() -> [String: Any] {
+        switch self {
+        case .blank(let preset):
+            return [
+                "kind": "blank",
+                "initial_ground_plane": ["preset": preset]
+            ]
+        case .template(let env, let route, let copyPlaced, let copyFoliage):
+            return [
+                "kind": "template",
+                "environment": env,
+                "route": route,
+                "copy_placed_objects": copyPlaced,
+                "copy_foliage_paint": copyFoliage
+            ]
+        }
+    }
 }

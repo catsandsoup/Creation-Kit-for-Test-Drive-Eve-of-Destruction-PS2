@@ -291,20 +291,21 @@ fn process_archive(task: &ArchiveTask) -> ArchiveScan {
         if entry.fourcc == "TEX " || nl.ends_with(".tex") {
             if let Ok(tex) = decode_texture(bytes, true) {
                 let stem = entry.name.trim_end_matches(".tex").trim_end_matches(".TEX");
-                scan.textures.push(CatalogTextureEntry {
-                    key: format!("tex/{}/{}/{}", task.kind, task.stem, entry.name),
-                    name: stem.to_string(),
-                    archive_rel: task.rel_path.clone(),
-                    archive_kind: task.kind.clone(),
-                    member: entry.name.clone(),
-                    width: tex.width,
-                    height: tex.height,
-                    bits_per_pixel: tex.bits_per_pixel,
-                    alpha_kind: tex.alpha_kind.clone(),
-                    average_rgb: tex.average_rgb,
-                    content_sha256: sha256_hex(bytes),
-                    is_decal: is_decal_texture(&nl, &tex.alpha_kind),
-                });
+                    let is_vehicle_pack = task.kind == "CAR" || task.stem == "CT";
+                    scan.textures.push(CatalogTextureEntry {
+                        key: format!("tex/{}/{}/{}", task.kind, task.stem, entry.name),
+                        name: stem.to_string(),
+                        archive_rel: task.rel_path.clone(),
+                        archive_kind: task.kind.clone(),
+                        member: entry.name.clone(),
+                        width: tex.width,
+                        height: tex.height,
+                        bits_per_pixel: tex.bits_per_pixel,
+                        alpha_kind: tex.alpha_kind.clone(),
+                        average_rgb: tex.average_rgb,
+                        content_sha256: sha256_hex(bytes),
+                        is_decal: !is_vehicle_pack && is_decal_texture(&nl, &tex.alpha_kind),
+                    });
             }
             continue;
         }
@@ -319,7 +320,7 @@ fn process_archive(task: &ArchiveTask) -> ArchiveScan {
                     let dz = dm.bbox_max[2] - dm.bbox_min[2];
                     let is_sky = dm.subtype == 4;
                     let is_large_terrain = !is_sky && dx > 280.0 && dz > 280.0;
-                    if !is_sky && !is_large_terrain && dm.subtype != 3 {
+                    if !is_sky && !is_large_terrain {
                         recenter_model_to_base_origin(&mut dm);
                     }
                     scan.raw_models += 1;
