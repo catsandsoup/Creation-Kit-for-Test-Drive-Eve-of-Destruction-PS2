@@ -288,6 +288,39 @@ qa_probes = [
 human_signoff = false
 
 [[item]]
+id = "WF2-BLENDER-LIVE-01"
+title = "Live Blender 3.1 Sync: Creation Kit, Running Game and Blender Edit the Same Track Together (requires WF2-BLENDER-01)"
+wf2_ref = "reference/wf2_modding/pages/fbx_import.md"
+eod_ref = "reference/eod_contracts/eodproj.schema.json"
+platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#live-blender-sync-wf2-blender-live-01"
+crates = ["eod-bridge", "eod-core", "eod-formats", "eod-cooker"]
+release = "v1.0"
+status = "planned"
+slice_kind = "bridge_sync"
+pass_criteria = [
+    "Latency: moving, turning or scaling an object in Blender or the Kit shows on the other side in <100ms (p95), and a mesh edit of up to 50,000 triangles in <500ms (p95), with the running game holding >=60 FPS.",
+    "Zero reload: Blender edits reach the running game as live deltas with zero PIE reload and no manual export or import.",
+    "State parity: after a two-way editing session and after a dropped connection, both sides hold identical object names, transforms, triangles and textures, with zero missing assets.",
+    "Safety: AI splines, checkpoints and .eodmode data are never changed by Blender; two edits to one object never merge into a broken result; each finished edit is one Undo step.",
+]
+verify_tests = [
+    "blender_live_edit_reaches_the_kit_and_the_game",
+    "kit_edit_reaches_blender_without_echoing_back",
+    "blender_live_edits_keep_splines_checkpoints_and_modes",
+    "blender_live_reconnect_brings_both_sides_to_the_same_state",
+    "blender_live_drag_is_one_undo_step",
+]
+negative_tests = [
+    "negative_blender_live_rejects_unauthenticated_connection",
+    "negative_blender_live_rejects_nan_truncated_and_oversized_updates",
+    "negative_blender_live_crash_mid_edit_leaves_project_intact",
+]
+qa_probes = [
+    "wf2_blender31_live_two_way_sync",
+]
+human_signoff = false
+
+[[item]]
 id = "WF2-PUBLISH-01"
 title = "Share Mod Packager (.eodmod Schema 2 with SHA-256 retail_refs, Preview Capture & GitHub OAuth Maintainer-Reviewed eod-mods Submission)"
 wf2_ref = "reference/wf2_modding/pages/test_publish.md"

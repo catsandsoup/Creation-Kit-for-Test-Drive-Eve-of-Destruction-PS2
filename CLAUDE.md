@@ -16,7 +16,7 @@ This repository builds **EOD Creation Kit**: a standalone, multithreaded **100% 
 9. **Never invent features, tabs, or generic engine idioms.** If a proposed button, panel, or abstraction cannot cite an exact `wf2_ref`, `eod_ref`, or `platform_ref` in `reference/PARITY_LEDGER.toml`, STOP and ask the owner.
 
 ## 2. Hard Structural Rules (Enforced by `cargo xtask harness-check`)
-- **ZERO Python anywhere in the repository:** No `.py` files anywhere—not in `crates/`, not in `apps/`, not in `xtask/`, not in root. Every crawler, indexer, cooker, validator, and build script is **pure Rust**.
+- **ZERO Python anywhere in the repository:** No `.py` files anywhere—not in `crates/`, not in `apps/`, not in `xtask/`, not in root. Every crawler, indexer, cooker, validator, and build script is **pure Rust**. **Single owner-approved exception:** code that must run inside Blender may be Python, only under `apps/blender-addon/` (`WF2-BLENDER-01`, `WF2-BLENDER-LIVE-01`), kept to registering the add-on and calling Blender; prefer Rust or C++ for all heavy work.
 - **Zero root clutter:** Only `Cargo.toml`, `Cargo.lock`, `README.md`, `CLAUDE.md`, `.gitignore`, `.gitattributes`, and approved top-level directories (`crates/`, `apps/`, `reference/`, `docs/`, `xtask/`) may exist at root.
 - **No Raylib or loose scripts:** Never add Raylib or script plugins (no `roads.py`). All authoring logic lives as compiled Rust inside `crates/`.
 - **450-LOC file cap:** No `.rs` or `.swift` source file may exceed 450 non-blank lines. Split cohesive submodules inside the crate instead of growing god-files.

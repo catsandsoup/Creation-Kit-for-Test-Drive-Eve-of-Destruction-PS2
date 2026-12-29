@@ -40,7 +40,7 @@ Implement `cargo xtask harness-check` in pure Rust inside `xtask/` and run it on
 
 ### Check 2: Global Zero-Python & Loose-Script Ban
 
-* **Rule:** Walk the **entire repository** (excluding `.git/` and `target/`) and **fail immediately if any `.py` file exists anywhere**. Also ban `.sh` / `.bat` / `.command` scripts inside `crates/` and `apps/`. All tooling, crawlers, indexers, cookers, and plugins must be compiled Rust or sandboxed WASM.
+* **Rule:** Walk the **entire repository** (excluding `.git/` and `target/`) and **fail immediately if any `.py` file exists anywhere**. Also ban `.sh` / `.bat` / `.command` scripts inside `crates/` and `apps/`. All tooling, crawlers, indexers, cookers, and plugins must be compiled Rust or sandboxed WASM. **Exception to add with the Blender add-on:** `.py` files under `apps/blender-addon/` only.
 
 ### Check 3: File Size Cap (Anti-Monolith Enforcer)
 

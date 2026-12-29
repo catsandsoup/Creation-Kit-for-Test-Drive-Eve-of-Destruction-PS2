@@ -30,7 +30,7 @@ Coding agents **must not** invent editor paradigms, generic Unity/Unreal/Blender
 4. **Production Delivery & Lifecycle:** Sealed native `.app`/`.dmg`/`.pkg` (macOS) and MSI/MSIX (Windows) with clean uninstaller, Ed25519-signed GitHub Releases auto-updater with 10-second crash rollback, and out-of-process crash minidump + Supabase telemetry (`k >= 3` privacy).
 
 ### Explicit Non-Goals
-- **Zero Python anywhere** (no `.py` tools, crawlers, converters, or script plugins; no `roads.py`).
+- **Zero Python in the Kit** (single owner-approved exception: the Blender add-on and commands under `apps/blender-addon/`; no other `.py` tools, crawlers, converters, or script plugins; no `roads.py`).
 - No Raylib, no built-in 3D mesh modeling or Photoshop-style image editing (users import `.obj`/`.gltf`/`.fbx` and textures).
 - No bundling a copy of `eod` inside the Creation Kit installer.
 - No Potemkin UI: never render unimplemented tabs, greyed-out future buttons, or stub menus.
@@ -50,7 +50,7 @@ Every user-facing workflow maps directly to an official guide on `modding.wreckf
 | **Navigation** (`navigation.html`, `tutorial_spline.html`) | Road spline & AI sectors, yellow race edges / orange outer edges, Curve tool, Optimize, Alt routes (pink diamonds), AI obstacles, Start line, Checkpoints, Starting grid, Track Check (Track Doctor) with click-to-jump, **live mid-race editing without reload**. | `eod-core`, `eod-cooker`, `eod-bridge` | v1.0 |
 | **Splines, Object Placer & Object Bend** | Generic splines + 4 road conformation modes (Mountain Cut-and-Fill, Embankment, Bridge/Viaduct, Tunnel portals) + place cones/tires/fences along splines + bend walls/curbs along curves. | `eod-core`, `eod-cooker` | v1.0 |
 | **Bring In Your Own Models & Surfaces** | Drag-drop `.obj` / `.gltf` / `.fbx` & custom materials → auto-collision BVH + EOD surface physics mapping (Asphalt, Dirt, Mud, Grass, Rock, Sand, Ice, Metal) + Day/Night lighting track. | `eod-formats`, `eod-cooker` | v1.0 |
-| **Blender 3.1 Round-Trip** (extends Bring In Your Own Models; `WF2-BLENDER-01`) | 1-click Export Track Scene to `.glb` (optional `.blend`) with named meshes, packed textures and guides for AI splines, start grid and barriers → edit in Blender → clean Re-Import that keeps AI splines, checkpoints and `.eodmode` data. See Section 3. | `eod-formats`, `eod-cooker`, `eod-core` | v1.0 |
+| **Blender 3.1 Round-Trip** (extends Bring In Your Own Models; `WF2-BLENDER-01`) | 1-click Export Track Scene to `.glb` (optional `.blend`) with named meshes, packed textures and guides for AI splines, start grid and barriers → edit in Blender → clean Re-Import that keeps AI splines, checkpoints and `.eodmode` data. Then **live two-way sync** with Blender (`WF2-BLENDER-LIVE-01`). See Section 3. | `eod-formats`, `eod-cooker`, `eod-core` | v1.0 |
 | **Test, Live Director-vs-Driver Lobby & Publish** | Instant `F4` live drive + **v1.0 Live Synchronous "Director vs. Driver" Online Lobby** (host edits roads/AI/objects live while friends drive in `eod` with zero downloads, AI backfill, 1-click Clean Chaos, instant respawn) + Track Check + `.eodmod` Schema 2 export. | `eod-formats`, `eod-bridge` | v1.0 |
 | **Modes, Career & Rules Tweaker** | Visual clone/edit of Wrangling & event scoring curves, 2-car targets, New Game+, Hardcore toggle, upgrade stat trade-offs, class mixing, planned Eve announcer queues, internal vehicle stats, Advanced `VALT`/`ILIN`/`SETU` tables. | `eod-core`, `eod-formats` | v1.1 |
 | **Simultaneous Multi-Builder Team Create** | **v2.0** Multiple Creation Kit users build the same track simultaneously, switch to driving (`F4`) or back to dropping rocks on friends at any instant, with Garry's Mod / UEFN roles (`Director`, `Co-Builder`, `Driver`, `Spectator`) and per-object colored soft locking. | `eod-core`, `eod-bridge`, `eod-viewport` | v2.0 |
@@ -86,7 +86,7 @@ Neither repository imports source files from the other. Both validate against fr
 - **`FR-BLENDER-01` Export Track Scene:** 1 click (and `eod-cli export-blender`) writes `.eodproj/source/tracks/<slug>/blender/<slug>.glb`, with separate named meshes, materials and packed textures.
 - **`FR-BLENDER-02` Optional `.blend`:** When Blender 3.1 is installed, its command line can also save `<slug>.blend` beside the `.glb`. Without Blender, `.glb` export still works.
 - **`FR-BLENDER-03` Guides:** AI splines, start grid and barriers are exported as named, non-renderable guides. They are reference only: re-import never turns them into track geometry.
-- **`FR-BLENDER-04` Clean Re-Import:** Matches objects by a stable id and updates geometry, textures and auto-BVH collision. Shows added, changed and removed objects before applying.
+- **`FR-BLENDER-04` Clean Re-Import:** Matches objects by a stable id, then by name when Blender's export dropped the id (it does unless Custom Properties is ticked), and asks when unsure. It updates geometry, textures and auto-BVH collision. Shows added, changed and removed objects before applying.
 - **`FR-BLENDER-05` Preserve Authoring Data:** Re-import never changes AI splines, checkpoints or `.eodmode` data.
 - **`FR-BLENDER-06` Command First:** Export and re-import are commands in `eod-core`, tested through `eod-cli` before any button exists. Re-import is 1 atomic Undo step.
 
@@ -95,7 +95,7 @@ Neither repository imports source files from the other. Both validate against fr
 - **`NFR-BLENDER-02` Accuracy:** An unedited round trip keeps names, triangle counts and textures, and positions within 1 mm. Axis and handedness conversion is undone exactly.
 - **`NFR-BLENDER-03` Safety:** A bad file changes nothing in the project and gives a plain-English reason. No panics.
 - **`NFR-BLENDER-04` Retail content stays local:** Exports may contain retail models and textures, so the `blender/` folder is never packed into a `.eodmod`, uploaded or synced to other players.
-- **`NFR-BLENDER-05` Pure Rust:** The `.glb` reader and writer are Rust, with no `.py` files in the repo. Blender is an optional outside program, never bundled.
+- **`NFR-BLENDER-05` Rust first:** The `.glb` reader and writer are Rust. Python is used only to drive Blender (tests and `.blend` saving). Blender is an optional outside program, never bundled.
 
 **QA Testing**
 | Check | Proves | Where |
@@ -106,6 +106,39 @@ Neither repository imports source files from the other. Both validate against fr
 | Real Blender | `wf2_blender31_roundtrip_export_and_reimport` opens the export in `/Applications/Blender 3.1.app --background`, edits it, saves it, and re-imports the result; also saves and reopens the `.blend` | `cargo xtask qa-gate` |
 | Fresh machine | The probe reports `precondition_missing` (exit code 2) only when Blender 3.1 is not installed; any other problem is a failure | `cargo xtask qa-gate` |
 | By eye | The exported track looks right in Blender and the re-import looks right in the running game | Owner, before `done` |
+
+### Live Blender Sync (`WF2-BLENDER-LIVE-01`)
+*Status: planned for v1.0, after `WF2-BLENDER-01`; not built yet. The speed figures are targets, not measurements.*
+
+**Jobs To Be Done (JTBD)**
+1. **Shape and drive at the same time:** *"When I reshape a ramp in Blender, let me see it in the running game straight away and drive over it, with no export or import."*
+2. **Work from either side:** *"When I move something in the Kit, show it in Blender too, so I never wonder which copy is right."*
+3. **Not lose work:** *"If Blender or the Kit closes or crashes, let me reconnect and carry on with nothing lost."*
+
+**Functional Requirements (`FR-BLIVE-01` – `FR-BLIVE-07`)**
+- **`FR-BLIVE-01` Start in 1 click:** **Edit Live in Blender** asks once to install the add-on, opens Blender with the track and connects. Both sides show Connected, Reconnecting or Disconnected.
+- **`FR-BLIVE-02` Blender → Kit and game:** Move, rotate, scale, mesh, material, texture, add, duplicate and delete appear live, with collision rebuilt.
+- **`FR-BLIVE-03` Kit → Blender:** The same edits made in the Kit appear in Blender. AI splines, start grid and barriers update as guides and cannot be edited from Blender.
+- **`FR-BLIVE-04` One editor per object:** While one side is changing an object it is locked on the other. If both changed it while disconnected, the user chooses which to keep.
+- **`FR-BLIVE-05` Undo:** One finished drag or mesh edit is 1 Undo step in the Kit. Undo on either side updates the other, and updates never echo back.
+- **`FR-BLIVE-06` Reconnect:** After a drop or crash, the two sides compare and send only the differences.
+- **`FR-BLIVE-07` Fallback:** Export and Re-Import (`WF2-BLENDER-01`) keep working without the add-on.
+
+**Non-Functional Requirements (`NFR-BLIVE-01` – `NFR-BLIVE-05`)**
+- **`NFR-BLIVE-01` Speed:** Object moves in `<100ms` and mesh edits up to 50,000 triangles in `<500ms` (p95), with the game at `>=60 FPS` and no freezing in Blender.
+- **`NFR-BLIVE-02` Rust first:** Python only registers the add-on and calls Blender's own functions. Comparing, packing, sending and checking data is Rust, handed over in bulk and never vertex by vertex in Python. If Blender refuses to load the Rust library, a separate Rust helper process does that work.
+- **`NFR-BLIVE-03` Private:** Only this computer can connect, using a one-time key. Nothing goes online.
+- **`NFR-BLIVE-04` Safe:** Bad data is refused with a plain-English reason and changes nothing.
+- **`NFR-BLIVE-05` Nothing to install but Blender:** The add-on uses Blender's built-in Python. The Kit carries the small add-on file but never runs Python itself.
+
+**QA Testing**
+| Check | Proves | Where |
+| :--- | :--- | :--- |
+| Two-way edits | Each kind of edit arrives both ways without echo; splines, checkpoints and modes are identical | `cargo test` |
+| Bad input | Wrong key, NaN, truncated or oversized updates are refused; a crash mid-edit keeps the project intact | paired negative tests |
+| Real Blender and game | `wf2_blender31_live_two_way_sync` runs real Blender 3.1, the Kit core and the real game together, edits from both sides, drops the connection, reconnects, compares state and measures speed | `cargo xtask qa-gate` |
+| Fresh machine | `precondition_missing` (exit code 2) only when Blender 3.1 is not installed | `cargo xtask qa-gate` |
+| By eye | Drag, sculpt and drive feels immediate, with no jumps or flicker | Owner, before `done` |
 
 ## 4. Anti-Monolith Pure-Rust Core, Threading & Native UI Architecture
 
@@ -208,4 +241,4 @@ Mirrors `eod-recomp`'s storage circuit breakers, daily-salted IP-hash rate limit
 - **Complete EOD Asset & Template Coverage:** 100% of retail EOD tracks load as editable templates and 100% of retail EOD assets are indexed with thumbnails and auto-collision in pure Rust.
 - **Live Chaos & Director-vs-Driver Proof:** End-to-end test verifies dragging/dropping a haybale onto a moving AI car, batch-spawning 3,000 physics props, dropping a shed in front of an AI car, dragging a road node mid-race with live AI re-routing, broadcasting deltas to an online `eod` driver with zero reload, 1-click **Clean Chaos**, and 1-step Undo.
 - **Headless Agent Parity:** `eod-cli` and `eod-kit-mcp` run Blank Track → Road → Props → Track Check → `.eodmod` Export with zero GUI.
-- **Harness Compliance:** `cargo xtask harness-check` passes with **zero `.py` files anywhere in the repo**, zero root clutter, zero `.rs`/`.swift` files over 450 LOC, zero illegal crate edges, and 100% `PARITY_LEDGER.toml` + WF2 media-frame traceability.
+- **Harness Compliance:** `cargo xtask harness-check` passes with **zero `.py` files in the repo outside `apps/blender-addon/`**, zero root clutter, zero `.rs`/`.swift` files over 450 LOC, zero illegal crate edges, and 100% `PARITY_LEDGER.toml` + WF2 media-frame traceability.
