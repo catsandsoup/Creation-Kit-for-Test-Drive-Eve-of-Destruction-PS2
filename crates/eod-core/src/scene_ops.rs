@@ -4,8 +4,9 @@ use crate::commands::TrackEditMode;
 use crate::live_delta::LiveDeltaOp;
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use eod_formats::{
-    is_valid_affine_mat4, save_decal_container, save_foliage_painter, save_project_bundle,
-    save_terrain_delta, save_track_scene, EntityKind, EntityLayer, Mat4, SceneEntity,
+    is_valid_affine_mat4, save_decal_container, save_foliage_painter, save_navigation,
+    save_project_bundle, save_splines, save_terrain_delta, save_track_scene, EntityKind,
+    EntityLayer, Mat4, SceneEntity,
 };
 
 impl StudioState {
@@ -232,6 +233,8 @@ impl StudioState {
             save_decal_container(&bundle_dir, &active_folder, &self.decals)?;
         } else if self.active_mode == TrackEditMode::FoliagePaint {
             save_foliage_painter(&bundle_dir, &active_folder, &self.foliage)?;
+        } else if self.active_mode == TrackEditMode::Navigation {
+            save_navigation(&bundle_dir, &active_folder, &self.navigation)?;
         }
         save_project_bundle(&bundle_dir, proj)?;
         self.dirty_modes.remove(&self.active_mode);
@@ -256,6 +259,8 @@ impl StudioState {
         }
         save_decal_container(&bundle_dir, &active_folder, &self.decals)?;
         save_foliage_painter(&bundle_dir, &active_folder, &self.foliage)?;
+        save_navigation(&bundle_dir, &active_folder, &self.navigation)?;
+        save_splines(&bundle_dir, &active_folder, &self.splines)?;
         save_project_bundle(&bundle_dir, proj)?;
         self.dirty_modes.clear();
         self.dirty = false;

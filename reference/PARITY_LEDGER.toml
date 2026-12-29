@@ -174,36 +174,50 @@ id = "WF2-NAV-01"
 title = "Navigation Road Spline, Sectors (Yellow/Orange Edges), Curve/Optimize, Alt Routes, Obstacles & Track Check"
 wf2_ref = "reference/wf2_modding/pages/navigation.md"
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
-crates = ["eod-core", "eod-cooker", "eod-bridge"]
+crates = ["eod-formats", "eod-core", "eod-cooker", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "port_cooker"
 pass_criteria = [
-    "Outcome parity: sector widths, alt routes, and Track Check diagnostics match golden fixtures.",
+    "Outcome parity: sector widths (yellow race / orange outer), alt routes, and Track Check diagnostics match contract.",
     "Speed: spline sector rebuild + Track Check completes in <150ms.",
     "Stability: sharp/self-intersecting splines report Track Check warnings with zero panics.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "nav_sectors_and_track_check_run_under_150ms",
+]
+negative_tests = [
+    "negative_nav_reports_sharp_hairpin_and_rejects_degenerate",
+]
+qa_probes = [
+    "wf2_nav_and_spline_conformation",
+]
+human_signoff = true
 
 [[item]]
 id = "WF2-SPLINE-01"
 title = "Road Conformation (Cut-and-Fill Mountain Pass, Embankment, Bridge, Tunnel), Object Placer & Object Bend"
 wf2_ref = "reference/wf2_modding/pages/splines.md"
-eod_ref = "reference/eod_contracts/eodmap.schema.json"
-crates = ["eod-core", "eod-cooker"]
+eod_ref = "reference/eod_contracts/custom_map.h"
+crates = ["eod-formats", "eod-core", "eod-cooker"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "port_cooker"
 pass_criteria = [
-    "Outcome parity: road mesh, terrain cut-and-fill, and seam metrics match golden fixtures.",
-    "Speed: incremental road segment conformation cooks in <150ms.",
+    "Outcome parity: road ribbon mesh, terrain conformation (CutAndFill/Embankment/Bridge/Tunnel holes), Object Placer, and Object Bend match contract.",
+    "Speed: incremental road segment conformation + placer + bend cooks in <150ms.",
     "Stability: malformed spline inputs or zero-length segments return typed errors with zero panics.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "spline_conformation_object_placer_and_bend_under_150ms",
+]
+negative_tests = [
+    "negative_spline_rejects_zero_length_and_invalid_spacing",
+]
+qa_probes = [
+    "wf2_nav_and_spline_conformation",
+]
+human_signoff = true
 
 [[item]]
 id = "WF2-IMPORT-01"

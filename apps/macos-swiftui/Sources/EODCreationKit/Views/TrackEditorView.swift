@@ -291,6 +291,8 @@ struct TrackEditorView: View {
             TerrainDecalsPanelView(model: model, decalCount: scene.decalCount ?? 0)
         } else if scene.mode == .foliagePaint {
             FoliagePaintPanelView(model: model, foliageCount: scene.foliageCount ?? 0)
+        } else if scene.mode == .navigation {
+            NavigationPanelView(model: model, scene: scene)
         } else if let entity = model.selectedEntity {
             EntityInspectorView(model: model, entity: entity)
         } else {

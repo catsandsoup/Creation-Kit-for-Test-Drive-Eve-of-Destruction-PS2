@@ -3,6 +3,7 @@
 pub mod commands;
 mod decal_foliage_ops;
 pub mod live_delta;
+mod nav_spline_ops;
 mod project_ops;
 pub mod query;
 mod scene_ops;

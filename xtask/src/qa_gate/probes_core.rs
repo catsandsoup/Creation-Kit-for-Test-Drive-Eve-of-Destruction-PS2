@@ -223,6 +223,53 @@ pub fn run_cli_authoring_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResul
             },
         );
         results.push(p5);
+
+        // Probe 6: WF2-NAV-01 & WF2-SPLINE-01 (Navigation road + checkpoints + spline object placer)
+        let p6 = run_timed(
+            "wf2_nav_and_spline_conformation",
+            "cli_authoring",
+            "WF2-NAV-01",
+            || {
+                let _ = run_cli_json(
+                    cli,
+                    &[
+                        "exec-json",
+                        "--bundle",
+                        &bundle,
+                        r#"{"cmd":"set_nav_main_route","closed":true,"points":[{"pos":[0,0,0],"race_half_width_m":8,"outer_half_width_m":12},{"pos":[80,0,0],"race_half_width_m":8,"outer_half_width_m":12},{"pos":[80,0,80],"race_half_width_m":8,"outer_half_width_m":12},{"pos":[0,0,80],"race_half_width_m":8,"outer_half_width_m":12}]}"#,
+                    ],
+                )?;
+                let _ = run_cli_json(
+                    cli,
+                    &["exec-json", "--bundle", &bundle, r#"{"cmd":"add_nav_checkpoints_evenly","count":4}"#],
+                )?;
+                let _ = run_cli_json(
+                    cli,
+                    &[
+                        "exec-json",
+                        "--bundle",
+                        &bundle,
+                        r#"{"cmd":"add_generic_spline","name":"TunnelPass","closed":false,"width_m":12.0,"conformation":"tunnel","points":[[0,0,0],[30,2,0],[60,0,0]]}"#,
+                    ],
+                )?;
+                let _ = run_cli_json(
+                    cli,
+                    &[
+                        "exec-json",
+                        "--bundle",
+                        &bundle,
+                        r#"{"cmd":"place_objects_along_spline","spline_id":1,"asset_key":"obj::cone","spacing_m":15.0,"lateral_offset_m":6.0,"layer":"permanent"}"#,
+                    ],
+                )?;
+                let snap = run_cli_json(cli, &["scene-status", "--bundle", &bundle])?;
+                let nav_pts = snap["snapshot"]["nav_point_count"].as_u64().unwrap_or(0);
+                let cps = snap["snapshot"]["nav_checkpoint_count"].as_u64().unwrap_or(0);
+                let splines = snap["snapshot"]["spline_count"].as_u64().unwrap_or(0);
+                ensure!(nav_pts == 4 && cps == 4 && splines >= 1, "nav/spline persistence mismatch");
+                Ok(format!("Persisted nav ({nav_pts} pts, {cps} checkpoints) & {splines} spline(s)"))
+            },
+        );
+        results.push(p6);
     }
 
     results

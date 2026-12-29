@@ -6,7 +6,8 @@ use crate::viewport_state::ViewportToolState;
 use eod_formats::{
     detect_retail_install, query_catalog, scan_universal_library, AssetSearchResult, BundleError,
     DecalContainerFile, DecalError, EodProjectFile, FoliageError, FoliagePainterFile, IndexError,
-    SceneError, TerrainDeltaFile, TerrainError, TrackSceneFile, UniversalCatalog,
+    NavigationError, NavigationFile, SceneError, SplineFile, SplineFileError, TerrainDeltaFile,
+    TerrainError, TrackSceneFile, UniversalCatalog,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -51,6 +52,10 @@ pub enum StudioError {
     Decal(#[from] DecalError),
     #[error("foliage error: {0}")]
     Foliage(#[from] FoliageError),
+    #[error("navigation error: {0}")]
+    Navigation(#[from] NavigationError),
+    #[error("spline error: {0}")]
+    Spline(#[from] SplineFileError),
     #[error("retail index error: {0}")]
     RetailIndex(#[from] IndexError),
 }
@@ -73,6 +78,8 @@ struct UndoSnapshot {
     terrain: Option<TerrainDeltaFile>,
     decals: DecalContainerFile,
     foliage: FoliagePainterFile,
+    navigation: NavigationFile,
+    splines: SplineFile,
 }
 
 /// Single-owner document state for EOD Creation Kit.
@@ -84,6 +91,8 @@ pub struct StudioState {
     pub(crate) terrain: Option<TerrainDeltaFile>,
     pub(crate) decals: DecalContainerFile,
     pub(crate) foliage: FoliagePainterFile,
+    pub(crate) navigation: NavigationFile,
+    pub(crate) splines: SplineFile,
     pub(crate) catalog: Option<UniversalCatalog>,
     pub(crate) active_mode: TrackEditMode,
     pub(crate) dirty_modes: BTreeSet<TrackEditMode>,
@@ -104,6 +113,8 @@ impl Default for StudioState {
             terrain: None,
             decals: DecalContainerFile::default(),
             foliage: FoliagePainterFile::default(),
+            navigation: NavigationFile::default(),
+            splines: SplineFile::default(),
             catalog: None,
             active_mode: TrackEditMode::SceneEdit,
             dirty_modes: BTreeSet::new(),
@@ -144,6 +155,14 @@ impl StudioState {
 
     pub fn foliage(&self) -> &FoliagePainterFile {
         &self.foliage
+    }
+
+    pub fn navigation(&self) -> &NavigationFile {
+        &self.navigation
+    }
+
+    pub fn splines(&self) -> &SplineFile {
+        &self.splines
     }
 
     pub fn catalog(&self) -> Option<&UniversalCatalog> {
@@ -196,6 +215,8 @@ impl StudioState {
             terrain: self.terrain.clone(),
             decals: self.decals.clone(),
             foliage: self.foliage.clone(),
+            navigation: self.navigation.clone(),
+            splines: self.splines.clone(),
         });
         self.redo_stack.clear();
         Ok(())
@@ -267,12 +288,16 @@ impl StudioState {
                         terrain: self.terrain.take(),
                         decals: std::mem::take(&mut self.decals),
                         foliage: std::mem::take(&mut self.foliage),
+                        navigation: std::mem::take(&mut self.navigation),
+                        splines: std::mem::take(&mut self.splines),
                     });
                 }
                 self.scene = prev.scene;
                 self.terrain = prev.terrain;
                 self.decals = prev.decals;
                 self.foliage = prev.foliage;
+                self.navigation = prev.navigation;
+                self.splines = prev.splines;
                 self.mark_mode_dirty(self.active_mode);
                 self.record_full_resync();
                 Ok(self.outcome("Undid last change".to_string()))
@@ -286,12 +311,16 @@ impl StudioState {
                         terrain: self.terrain.take(),
                         decals: std::mem::take(&mut self.decals),
                         foliage: std::mem::take(&mut self.foliage),
+                        navigation: std::mem::take(&mut self.navigation),
+                        splines: std::mem::take(&mut self.splines),
                     });
                 }
                 self.scene = next.scene;
                 self.terrain = next.terrain;
                 self.decals = next.decals;
                 self.foliage = next.foliage;
+                self.navigation = next.navigation;
+                self.splines = next.splines;
                 self.mark_mode_dirty(self.active_mode);
                 self.record_full_resync();
                 Ok(self.outcome("Redid change".to_string()))
@@ -395,6 +424,19 @@ impl StudioState {
             }
             StudioCommand::EraseFoliageStroke { x, z, radius_m } => self.exec_erase_foliage_stroke(x, z, radius_m),
             StudioCommand::ClearFoliage => self.exec_clear_foliage(),
+            StudioCommand::SetNavMainRoute { closed, points } => self.exec_set_nav_main_route(closed, points),
+            StudioCommand::AddNavAltRoute { name, points } => self.exec_add_nav_alt_route(name, points),
+            StudioCommand::AddNavCheckpointsEvenly { count } => self.exec_add_nav_checkpoints_evenly(count),
+            StudioCommand::SetNavStartAndPit { start_sector_index, pit_point } => {
+                self.exec_set_nav_start_and_pit(start_sector_index, pit_point)
+            }
+            StudioCommand::AddNavObstacle { pos, radius_m } => self.exec_add_nav_obstacle(pos, radius_m),
+            StudioCommand::AddGenericSpline { name, closed, width_m, conformation, points } => {
+                self.exec_add_generic_spline(name, closed, width_m, conformation, points)
+            }
+            StudioCommand::PlaceObjectsAlongSpline { spline_id, asset_key, spacing_m, lateral_offset_m, layer } => {
+                self.exec_place_objects_along_spline(spline_id, asset_key, spacing_m, lateral_offset_m, layer)
+            }
         }
     }
 }

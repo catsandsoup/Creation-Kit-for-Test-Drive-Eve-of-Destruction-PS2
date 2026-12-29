@@ -24,6 +24,10 @@ fn sample_snapshot(tool: ViewportTool) -> ActiveSceneSnapshot {
         terrain: None,
         decal_count: 0,
         foliage_count: 0,
+        nav_point_count: 0,
+        nav_checkpoint_count: 0,
+        nav_has_pit: false,
+        spline_count: 0,
     }
 }
 

@@ -9,7 +9,8 @@ use crate::viewport_state::{
     GizmoSpace, SelectionDisplayMode, ViewportProjection, ViewportTool,
 };
 use eod_formats::{
-    AssetQuery, EntityKind, EntityLayer, GameMode, Mat4, TrackOrigin, WeatherPreset,
+    AssetQuery, EntityKind, EntityLayer, GameMode, Mat4, NavSplinePoint, RoadConformationMode,
+    TrackOrigin, WeatherPreset,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -264,6 +265,44 @@ pub enum StudioCommand {
     EraseFoliageStroke { x: f32, z: f32, radius_m: f32 },
     /// ledger: WF2-FOLIAGE-01
     ClearFoliage,
+    /// ledger: WF2-NAV-01
+    SetNavMainRoute {
+        closed: bool,
+        points: Vec<NavSplinePoint>,
+    },
+    /// ledger: WF2-NAV-01
+    AddNavAltRoute {
+        name: String,
+        points: Vec<NavSplinePoint>,
+    },
+    /// ledger: WF2-NAV-01
+    AddNavCheckpointsEvenly { count: usize },
+    /// ledger: WF2-NAV-01
+    SetNavStartAndPit {
+        #[serde(default)]
+        start_sector_index: Option<usize>,
+        #[serde(default)]
+        pit_point: Option<[f32; 3]>,
+    },
+    /// ledger: WF2-NAV-01
+    AddNavObstacle { pos: [f32; 3], radius_m: f32 },
+    /// ledger: WF2-SPLINE-01
+    AddGenericSpline {
+        name: String,
+        closed: bool,
+        width_m: f32,
+        conformation: RoadConformationMode,
+        points: Vec<[f32; 3]>,
+    },
+    /// ledger: WF2-SPLINE-01
+    PlaceObjectsAlongSpline {
+        spline_id: u64,
+        asset_key: String,
+        spacing_m: f32,
+        #[serde(default)]
+        lateral_offset_m: f32,
+        layer: EntityLayer,
+    },
 }
 
 fn default_decal_width() -> f32 {

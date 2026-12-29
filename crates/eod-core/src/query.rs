@@ -96,6 +96,14 @@ pub struct ActiveSceneSnapshot {
     pub decal_count: usize,
     #[serde(default)]
     pub foliage_count: usize,
+    #[serde(default)]
+    pub nav_point_count: usize,
+    #[serde(default)]
+    pub nav_checkpoint_count: usize,
+    #[serde(default)]
+    pub nav_has_pit: bool,
+    #[serde(default)]
+    pub spline_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -228,6 +236,10 @@ pub fn execute_query(state: &StudioState, query: StudioQuery) -> Result<StudioQu
                     terrain: state.terrain().map(TerrainSummary::from_delta),
                     decal_count: state.decals().decals.len(),
                     foliage_count: state.foliage().instances.len(),
+                    nav_point_count: state.navigation().main_route.points.len(),
+                    nav_checkpoint_count: state.navigation().checkpoints.len(),
+                    nav_has_pit: state.navigation().pit_point.is_some(),
+                    spline_count: state.splines().splines.len(),
                 },
             })
         }
