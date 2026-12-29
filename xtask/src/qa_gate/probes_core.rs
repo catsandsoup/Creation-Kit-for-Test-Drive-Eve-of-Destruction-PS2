@@ -365,9 +365,7 @@ pub fn run_retail_index_lane(cli: &Path, sandbox: &QaSandbox, release_mode: bool
     };
 
     let run = || -> Result<String> {
-        if release_mode || !Path::new(&cache_arg).join("universal_catalog.json").is_file() {
-            let _ = run_cli_json(cli, &["index-retail", "--cache", &cache_arg])?;
-        }
+        let _ = run_cli_json(cli, &["index-retail", "--cache", &cache_arg])?;
         let templates = run_cli_json(cli, &["list-templates", "--cache", &cache_arg])?;
         let t_count = templates.as_array().map(|a| a.len()).unwrap_or(0);
         ensure!(t_count >= 15, "expected >= 15 retail track templates, got {t_count}");

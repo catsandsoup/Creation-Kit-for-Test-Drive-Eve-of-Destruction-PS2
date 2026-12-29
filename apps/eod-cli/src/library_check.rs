@@ -6,7 +6,7 @@ use anyhow::{ensure, Context, Result};
 use eod_bridge::{parse_eodf_header, pick_world, set_freecam, GameView, EODF_HEADER_SIZE};
 use eod_core::{BatchSpawnItem, StudioCommand};
 use eod_formats::{
-    compose_affine_mat4, default_kit_cache_dir, load_catalog_cache, write_png_thumbnail, CatalogObjectEntry,
+    compose_affine_mat4, default_kit_cache_dir, detect_retail_install, load_catalog_cache, scan_universal_library, write_png_thumbnail, CatalogObjectEntry,
     DecodedTexture, EntityKind, EntityLayer,
 };
 use serde_json::{json, Value};
@@ -20,6 +20,8 @@ const FILL: f32 = 1.5;
 /// How far the picture must change for an object to count as drawn there.
 const CHANGED: i32 = 14;
 const BLACK: f32 = 14.0;
+/// Its sides use the solid black corner of their picture, so it is black in the original game too.
+const BLACK_ON_DISC: &str = "univ/RES/RACE/box2.mod";
 /// Whole stretches of ground do not fit a cell.
 const LARGEST: f32 = 70.0;
 
@@ -39,7 +41,11 @@ pub fn cmd_library_check(args: &[String]) -> Result<()> {
     if let Some(p) = &photos {
         std::fs::create_dir_all(p)?;
     }
-    let catalog = load_catalog_cache(&default_kit_cache_dir())?;
+    let cache = default_kit_cache_dir();
+    let catalog = load_catalog_cache(&cache).or_else(|_| {
+        let disc = detect_retail_install(None).disc_dir.context("the game disc is not installed")?;
+        Ok::<_, anyhow::Error>(scan_universal_library(&disc, Some(&cache))?)
+    })?;
     let objects: Vec<&CatalogObjectEntry> =
         catalog
         .objects
@@ -97,7 +103,7 @@ fn photograph(s: &Session, port: u16, objects: &[&CatalogObjectEntry], photos: O
         for (o, at) in group.iter().zip(&spots) {
             match brightness(&empty, &photo, &view, *at) {
                 None => missing.push(o.key.clone()),
-                Some(light) if light < BLACK => black.push(o.key.clone()),
+                Some(light) if light < BLACK && o.key != BLACK_ON_DISC => black.push(o.key.clone()),
                 Some(_) => {}
             }
         }

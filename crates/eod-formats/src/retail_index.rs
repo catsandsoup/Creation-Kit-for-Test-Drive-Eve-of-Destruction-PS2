@@ -21,7 +21,8 @@ use std::time::Instant;
 use thiserror::Error;
 
 pub const CATALOG_VERSION: u32 = 3;
-pub const CATALOG_FILENAME: &str = "universal_catalog.json";
+/// Named after the version, so an older Kit on the same Mac keeps its own list.
+pub const CATALOG_FILENAME: &str = "universal_catalog_3.json";
 
 #[derive(Debug, Error)]
 pub enum IndexError {
@@ -118,7 +119,7 @@ struct ArchiveScan {
     raw_models: usize,
 }
 
-/// Scans all `.TRK`, `.CAR`, and `.RES` retail archives in parallel and writes `universal_catalog.json`.
+/// Scans all `.TRK`, `.CAR`, and `.RES` retail archives in parallel and writes [`CATALOG_FILENAME`].
 pub fn scan_universal_library(
     disc_dir: &Path,
     cache_dir: Option<&Path>,
@@ -200,7 +201,7 @@ pub fn save_catalog_cache(
 ) -> Result<PathBuf, IndexError> {
     fs::create_dir_all(cache_dir)?;
     let path = cache_dir.join(CATALOG_FILENAME);
-    let tmp = cache_dir.join(".universal_catalog.json.tmp");
+    let tmp = cache_dir.join(format!(".{CATALOG_FILENAME}.{}.tmp", std::process::id()));
     let json = serde_json::to_string_pretty(catalog)?;
     fs::write(&tmp, json)?;
     fs::rename(&tmp, &path)?;
@@ -435,4 +436,14 @@ fn sha256_hex(bytes: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(bytes);
     hex::encode(h.finalize())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_version_keeps_its_own_saved_list() {
+        assert!(CATALOG_FILENAME.contains(&format!("_{CATALOG_VERSION}.")));
+    }
 }
