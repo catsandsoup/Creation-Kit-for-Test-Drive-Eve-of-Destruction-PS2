@@ -4,7 +4,7 @@
 use crate::frame_stream::{parse_eodf_header, ViewportSurfaceDescriptor, EODF_MAX_HEIGHT, EODF_HEADER_SIZE, EODF_MAX_WIDTH};
 use crate::input_socket::EditorInputSender;
 use crate::launch_env::{
-    inject_macos_vulkan_env, direct_start, resolve_executable_in_bundle,
+    direct_start, inject_macos_vulkan_env, remove_old_pictures, resolve_executable_in_bundle,
     resolve_working_dir,
 };
 use crate::live_link::{
@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 const MAX_STDERR_LINES: usize = 20;
 
@@ -162,6 +162,7 @@ impl EodSupervisor {
 
         if let Some(parent) = self.frame_stream_path.parent() {
             let _ = fs::create_dir_all(parent);
+            remove_old_pictures(parent, SystemTime::now());
         }
         // `eod-recomp` opens EOD_EDITOR_FRAME_STREAM with O_CREAT | O_EXCL, so clear stale file.
         let _ = fs::remove_file(&self.frame_stream_path);
@@ -177,6 +178,8 @@ impl EodSupervisor {
             .env("EOD_LIVE_PORT", self.port.to_string())
             .env("EOD_EDITOR_FRAME_STREAM", &self.frame_stream_path)
             .env("EOD_DIRECT_START", direct_start(environment))
+            // The game quits by itself when this process is gone.
+            .env("EOD_EDITOR_PID", std::process::id().to_string())
             .env("EOD_CRASH_SERVER", "off")
             .stdin(Stdio::null())
             .stdout(Stdio::null())

@@ -228,6 +228,50 @@ fn has_game(cli: &Path, sandbox: &QaSandbox) -> bool {
         .is_some_and(|v| v["eod_binary"].as_str().is_some_and(|s| !s.is_empty()))
 }
 
+/// Kills the editor's side the hard way: a game nobody can see must not stay behind.
+pub fn run_crash_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
+    const ID: &str = "eod_live_game_quits_when_the_kit_crashes";
+    let start = Instant::now();
+    let ms = || start.elapsed().as_millis() as u64;
+    if !has_game(cli, sandbox) {
+        return ProbeResult::precondition_missing(ID, "live_viewport", "EOD-LIVE-01", ms(), NO_GAME);
+    }
+    let pgrep = |args: &[&str]| -> Option<String> {
+        let out = Command::new("/usr/bin/pgrep").args(args).output().ok()?;
+        String::from_utf8_lossy(&out.stdout).split_whitespace().next().map(str::to_string)
+    };
+    let alive = |pid: &str| Command::new("/bin/kill").args(["-0", pid]).output().is_ok_and(|o| o.status.success());
+    let res = (|| -> Result<String> {
+        let port = QaSandbox::pick_ephemeral_port()?;
+        let mut kit = game_command(cli, sandbox).args(["live-smoke", "--port", &port.to_string()]).spawn()?;
+        let kit_pid = kit.id().to_string();
+        let wait = Instant::now();
+        let mut game = None;
+        while game.is_none() && wait.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(50));
+            game = pgrep(&["-P", &kit_pid]);
+        }
+        // Long enough for the game to have started its link.
+        std::thread::sleep(Duration::from_millis(1000));
+        kit.kill()?;
+        kit.wait()?;
+        let game = game.context("the game did not start")?;
+        let killed = Instant::now();
+        while alive(&game) {
+            if killed.elapsed() > Duration::from_secs(10) {
+                let _ = Command::new("/bin/kill").args(["-9", &game]).output();
+                anyhow::bail!("the game was still running 10 s after the kit was killed");
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        Ok(format!("The game quit {} ms after the kit was killed", killed.elapsed().as_millis()))
+    })();
+    match res {
+        Ok(msg) => ProbeResult::pass(ID, "live_viewport", "EOD-LIVE-01", ms(), msg),
+        Err(e) => ProbeResult::fail(ID, "live_viewport", "EOD-LIVE-01", ms(), e.to_string()),
+    }
+}
+
 pub fn run_live_mp_lobby_probe(cli: &Path) -> ProbeResult {
     let start = Instant::now();
     let res: Result<String> = (|| {

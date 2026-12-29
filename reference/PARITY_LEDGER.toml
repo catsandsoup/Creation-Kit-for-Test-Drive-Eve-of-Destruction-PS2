@@ -375,6 +375,7 @@ negative_tests = [
 ]
 qa_probes = [
     "eod_live_stripped_env_eodf_and_f4",
+    "eod_live_game_quits_when_the_kit_crashes",
 ]
 human_signoff = false
 

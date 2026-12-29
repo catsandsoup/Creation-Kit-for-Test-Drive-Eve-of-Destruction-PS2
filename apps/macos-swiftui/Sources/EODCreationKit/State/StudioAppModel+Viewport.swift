@@ -157,20 +157,6 @@ extension StudioAppModel {
         }
     }
 
-    func assetItem(_ key: String) -> AssetSearchItem {
-        assetResult?.items.first(where: { $0.key == key })
-            ?? AssetSearchItem(
-                tab: .objects,
-                key: key,
-                name: key.components(separatedBy: "/").last ?? key,
-                category: "Props",
-                archiveRel: "",
-                detail: "",
-                thumbArchiveRel: nil,
-                thumbMember: nil
-            )
-    }
-
     /// Puts an object where the cursor points, or in the middle of the view.
     func placeAsset(_ item: AssetSearchItem, u: Float = 0.5, v: Float = 0.5, align: Bool = false) async {
         guard liveStatus?.connected == true else {

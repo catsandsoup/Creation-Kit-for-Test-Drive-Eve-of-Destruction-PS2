@@ -65,7 +65,8 @@ final class StudioAppModel {
     var dragTick: Int = 0
     var hoveredName: String?
     /// The asset being dragged over the viewport.
-    var draggedAsset: String?
+    var draggedAsset: AssetSearchItem?
+    @ObservationIgnored var libraryDragCancelled = false
     /// Whether the race keeps going behind the editor. The Scene View pauses it otherwise.
     var sceneViewRuns: Bool = false
     /// The running game has this track's edits.

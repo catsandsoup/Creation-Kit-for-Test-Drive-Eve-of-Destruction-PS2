@@ -88,7 +88,6 @@ struct ViewportOverlayView: View {
                 bottomControlsHint(isDrive: isDrive)
             }
         }
-        .onDrop(of: [.utf8PlainText], delegate: AssetDropDelegate(model: model, size: viewportGeo.size))
         }
         .onChange(of: model.selectedEntityId) { _, _ in
             model.pointer.send(.select(model.selectedEntityId))
@@ -120,7 +119,7 @@ struct ViewportOverlayView: View {
         var cb = InteractiveMetalView.Callbacks()
         cb.isDriveMode = { model.liveStatus?.simMode == .drive }
         cb.onPointer = { step in model.pointer.send(step) }
-        cb.onClearSelection = { model.selectedEntityId = nil }
+        cb.onClearSelection = { if !model.cancelLibraryDrag() { model.selectedEntityId = nil } }
         cb.orbitPivot = { pose in model.cameraPivot(pose) }
         cb.onToggleF4 = { Task { await model.toggleF4DriveMode() } }
         cb.onSelectTool = { tool in Task { await model.setViewportTool(tool) } }

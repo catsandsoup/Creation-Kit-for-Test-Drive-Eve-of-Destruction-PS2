@@ -33,6 +33,7 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "plat_plugin_host_and_importer_sandbox",
     "macos_bundle_dylib_plist_and_smoke",
     "wf2_view_real_trackpad_mouse_and_key_events",
+    "eod_live_game_quits_when_the_kit_crashes",
 ];
 
 /// Verifies that a `done` ledger item declares at least one registered `qa_probe`.
@@ -164,6 +165,7 @@ pub fn run(root: &Path, args: &[String]) -> Result<()> {
             // Lane 5: Live eod Stripped-Env Viewport + Freecam + F4 + Input Socket + Hybrid Delta
             results.extend(probes_live::run_live_viewport_lane(&cli, &sandbox));
             results.push(probes_live::run_live_delta_probe(&cli, &sandbox));
+            results.push(probes_live::run_crash_probe(&cli, &sandbox));
             results.push(probes_live::run_library_probe(&cli, &sandbox, release_mode));
             results.push(probes_live::run_live_mp_lobby_probe(&cli));
             results.push(probes_live::run_agent_socket_probe(&cli, &sandbox));

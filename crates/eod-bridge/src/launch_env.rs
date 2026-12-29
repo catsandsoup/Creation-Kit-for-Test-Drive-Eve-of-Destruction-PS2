@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, SystemTime};
 
 pub(crate) fn inject_macos_vulkan_env(cmd: &mut Command, bin_path: &Path) {
     #[cfg(target_os = "macos")]
@@ -53,6 +54,22 @@ pub(crate) fn inject_macos_vulkan_env(cmd: &mut Command, bin_path: &Path) {
     let _ = (cmd, bin_path);
 }
 
+/// Pictures of sessions that ended without cleaning up. A running game writes its file all the time.
+pub(crate) fn remove_old_pictures(dir: &Path, now: SystemTime) {
+    const UNUSED: Duration = Duration::from_secs(24 * 3600);
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let ours = name.strip_prefix("live_frame_").and_then(|n| n.strip_suffix(".shm"));
+        if !ours.is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())) {
+            continue;
+        }
+        let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| now.duration_since(t).ok());
+        if age.is_some_and(|a| a > UNUSED) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
 pub(crate) fn resolve_executable_in_bundle(path: &Path) -> PathBuf {
     if path.is_dir() && path.extension().and_then(|s| s.to_str()) == Some("app") {
         let macos_dir = path.join("Contents/MacOS");
@@ -93,7 +110,22 @@ pub(crate) fn direct_start(environment: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::direct_start;
+    use super::*;
+
+    #[test]
+    fn only_old_pictures_of_the_kit_are_removed() {
+        let dir = std::env::temp_dir().join(format!("eod_old_pictures_{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let names = ["live_frame_12.shm", "live_frame_notes.shm", "game_path.txt"];
+        for n in names {
+            fs::write(dir.join(n), b"x").unwrap();
+        }
+        remove_old_pictures(&dir, SystemTime::now());
+        assert!(names.iter().all(|n| dir.join(n).exists()), "a picture in use was removed");
+        remove_old_pictures(&dir, SystemTime::now() + Duration::from_secs(25 * 3600));
+        assert_eq!(names.map(|n| dir.join(n).exists()), [false, true, true]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn direct_start_keeps_the_project_track() {

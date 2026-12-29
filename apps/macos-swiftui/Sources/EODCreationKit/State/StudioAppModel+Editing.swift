@@ -99,6 +99,42 @@ extension StudioAppModel {
         editorKeyMonitor = nil
     }
 
+    // MARK: Dragging an object out of the library
+
+    /// Over the picture the game shows the object, see-through, where it would stand.
+    func dragFromLibrary(_ item: AssetSearchItem) {
+        guard !libraryDragCancelled, liveStatus?.simMode != .drive else { return }
+        if draggedAsset == nil {
+            draggedAsset = item
+            NSCursor.dragCopy.push()
+        }
+        if let at = InteractiveMetalView.cursorOnPicture() {
+            pointer.send(.preview(item.key, at.u, at.v))
+        } else {
+            pointer.send(.clearPreview)
+        }
+    }
+
+    func dropFromLibrary() {
+        libraryDragCancelled = false
+        guard let item = draggedAsset else { return }
+        draggedAsset = nil
+        NSCursor.pop()
+        guard let at = InteractiveMetalView.cursorOnPicture() else { return pointer.send(.clearPreview) }
+        let align = NSEvent.modifierFlags.contains(.control)
+        Task { await placeAsset(item, u: at.u, v: at.v, align: align) }
+    }
+
+    /// Escape. The mouse button is still down, so the rest of this drag is ignored.
+    func cancelLibraryDrag() -> Bool {
+        guard draggedAsset != nil else { return false }
+        libraryDragCancelled = true
+        draggedAsset = nil
+        NSCursor.pop()
+        pointer.send(.clearPreview)
+        return true
+    }
+
     // MARK: Camera
 
     /// What the camera turns around and measures its steps by: the selected object while it is in

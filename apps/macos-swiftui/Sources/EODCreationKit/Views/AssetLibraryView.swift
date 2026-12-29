@@ -130,7 +130,14 @@ struct AssetLibraryView: View {
                             model: model,
                             onPlace: item.tab == .objects ? onPlaceObject : nil
                         )
-                        .draggable(item.key)
+                        .opacity(model.draggedAsset == item ? 0.45 : 1)
+                        .simultaneousGesture(
+                            // Not a system drag: its floating card would hide the object on the ground.
+                            DragGesture(minimumDistance: 6)
+                                .onChanged { _ in model.dragFromLibrary(item) }
+                                .onEnded { _ in model.dropFromLibrary() },
+                            including: model.isEditingTrack && item.tab == .objects ? .all : .subviews
+                        )
                         .onTapGesture {
                             withAnimation(reduceMotion ? nil : .snappy(duration: 0.16)) {
                                 model.selectedAsset = item

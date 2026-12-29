@@ -50,7 +50,8 @@ final class InteractiveMetalView: MTKView {
     /// Where the cursor is on the picture, if it is on it.
     static func cursorOnPicture() -> (u: Float, v: Float)? {
         guard let view = onScreen, let window = view.window else { return nil }
-        let p = view.picturePoint(window.mouseLocationOutsideOfEventStream)
+        let event = NSApp.currentEvent.flatMap { $0.window === window && [.leftMouseDragged, .leftMouseUp].contains($0.type) ? $0 : nil }
+        let p = view.picturePoint(event?.locationInWindow ?? window.mouseLocationOutsideOfEventStream)
         return isInside(p) ? p : nil
     }
 
