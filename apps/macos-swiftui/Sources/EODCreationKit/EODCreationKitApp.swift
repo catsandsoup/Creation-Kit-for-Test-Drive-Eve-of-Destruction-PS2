@@ -96,17 +96,25 @@ struct EODCreationKitApp: App {
             }
 
             CommandGroup(replacing: .undoRedo) {
-                Button("Undo") {
-                    Task { await model.undo() }
-                }
+                Button("Undo") { model.perform(.undo) }
                 .keyboardShortcut("z", modifiers: .command)
-                .disabled(!(model.activeScene?.canUndo ?? false))
 
-                Button("Redo") {
-                    Task { await model.redo() }
-                }
+                Button("Redo") { model.perform(.redo) }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
-                .disabled(!(model.activeScene?.canRedo ?? false))
+            }
+
+            CommandGroup(replacing: .pasteboard) {
+                Button("Cut") { model.perform(.cut) }.keyboardShortcut("x", modifiers: .command)
+                Button("Copy") { model.perform(.copy) }.keyboardShortcut("c", modifiers: .command)
+                Button("Paste") { model.perform(.paste) }.keyboardShortcut("v", modifiers: .command)
+                Button("Duplicate") { model.perform(.duplicate) }
+                    .keyboardShortcut("d", modifiers: .command)
+                    .disabled(model.selectedEntityId == nil)
+                // No shortcut here: it would take the Delete key away from text fields.
+                Button("Delete") { Task { await model.deleteSelected() } }
+                    .disabled(model.selectedEntityId == nil)
+                Divider()
+                Button("Select All") { model.perform(.selectAll) }.keyboardShortcut("a", modifiers: .command)
             }
 
             CommandMenu("Live") {

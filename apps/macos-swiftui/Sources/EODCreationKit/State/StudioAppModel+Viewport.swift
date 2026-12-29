@@ -157,16 +157,6 @@ extension StudioAppModel {
         }
     }
 
-    func focusSelectedEntity() {
-        guard let ent = selectedEntity, ent.transform.count >= 15 else { return }
-        let target: [Float] = [ent.transform[12], ent.transform[13], ent.transform[14]]
-        let (_, _, f) = freecamPose.basis()
-        freecamPose.pos = [target[0] - f.0 * 10.0, target[1] - f.1 * 10.0 + 2.5, target[2] - f.2 * 10.0]
-        cameraSyncToken &+= 1
-        streamFreecamPose(freecamPose)
-        showStatusToast("Focused \(ent.name)")
-    }
-
     func assetItem(_ key: String) -> AssetSearchItem {
         assetResult?.items.first(where: { $0.key == key })
             ?? AssetSearchItem(
@@ -188,46 +178,6 @@ extension StudioAppModel {
             return
         }
         pointer.send(.place(item, u, v, align: align))
-    }
-
-    func grabCar(_ slot: UInt32) async {
-        guard let car = try? await client.liveQueryRaceCars().first(where: { $0.slot == slot }) else { return }
-        grabbedCarSlot = slot
-        grabbedCarPos = car.pos
-        grabbedCarVel = [0, 0, 0]
-        performAlignmentHaptic()
-        showStatusToast("Grabbed car \(slot). Release to throw it.")
-    }
-
-    func dragGrabbedCar(dx: Float, dy: Float, commit: Bool) {
-        guard let slot = grabbedCarSlot else { return }
-        if commit {
-            let throwVel: [Float] = [
-                max(-60, min(60, grabbedCarVel[0])),
-                max(-30, min(45, grabbedCarVel[1])),
-                max(-60, min(60, grabbedCarVel[2]))
-            ]
-            let pos = grabbedCarPos
-            grabbedCarSlot = nil
-            performAlignmentHaptic()
-            Task { try? await client.liveSetCarPose(slot: slot, pos: pos, vel: throwVel, zeroVel: false) }
-            showStatusToast("Released car \(slot)")
-            return
-        }
-        let (r, up, _) = freecamPose.basis()
-        let dist = max(6.0, sqrt(
-            pow(grabbedCarPos[0] - freecamPose.pos[0], 2) +
-            pow(grabbedCarPos[1] - freecamPose.pos[1], 2) +
-            pow(grabbedCarPos[2] - freecamPose.pos[2], 2)
-        ))
-        let scale = dist * 0.004
-        let vx = (r.0 * dx + up.0 * dy) * scale
-        let vy = (r.1 * dx + up.1 * dy) * scale
-        let vz = (r.2 * dx + up.2 * dy) * scale
-        grabbedCarPos = [grabbedCarPos[0] + vx, max(0.5, grabbedCarPos[1] + vy), grabbedCarPos[2] + vz]
-        grabbedCarVel = [vx * 22.0, vy * 22.0, vz * 22.0]
-        let targetPos = grabbedCarPos
-        Task { try? await client.liveSetCarPose(slot: slot, pos: targetPos, vel: nil, zeroVel: true) }
     }
 
     func refreshOverlayFrame() async {

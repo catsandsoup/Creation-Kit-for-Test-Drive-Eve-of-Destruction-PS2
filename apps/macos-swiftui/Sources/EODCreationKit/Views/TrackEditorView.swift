@@ -12,7 +12,7 @@ struct TrackEditorView: View {
 
     var body: some View {
         NavigationSplitView {
-            hierarchySidebar
+            SceneHierarchyView(model: model, scene: scene)
         } detail: {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
@@ -50,9 +50,11 @@ struct TrackEditorView: View {
         .navigationTitle(scene.projectName)
         .navigationSubtitle(scene.activeTrackId)
         .onAppear {
+            model.startEditorKeys()
             model.startLivePolling()
             Task { await model.connectOrLaunchLiveEod() }
         }
+        .onDisappear { model.stopEditorKeys() }
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button {
@@ -175,151 +177,6 @@ struct TrackEditorView: View {
         }
     }
 
-    private var hierarchySidebar: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Scene Hierarchy")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-
-                Picker("Place Layer", selection: $model.placementLayer) {
-                    Text("Permanent").tag(EntityLayer.permanent)
-                    Text("Chaos").tag(EntityLayer.chaos)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .controlSize(.small)
-                .help("Layer used when placing new assets from the Asset Library")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-
-            Divider()
-
-            List(selection: $model.selectedEntityId) {
-                Section("Entities (\(scene.entities.count))") {
-                    if scene.entities.isEmpty {
-                        Text("Place props from the Asset Library below or add an invisible barrier.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(scene.entities) { entity in
-                            hierarchyRow(entity)
-                                .tag(entity.id)
-                                .contextMenu { entityContextMenu(entity) }
-                        }
-                    }
-                }
-            }
-            .listStyle(.sidebar)
-            .tint(.orange)
-            .onChange(of: model.selectedEntityId) { _, newId in
-                if newId != nil {
-                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
-                        model.inspectorPresented = true
-                    }
-                }
-            }
-
-            Divider()
-
-            HStack(spacing: 8) {
-                Button {
-                    Task { await model.spawnBarrier(kind: .invisibleTrackBarrier) }
-                } label: {
-                    Label("Track Barrier", systemImage: "shield.lefthalf.filled")
-                        .font(.caption)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-
-                Button {
-                    Task { await model.spawnBarrier(kind: .invisibleHeightBarrier) }
-                } label: {
-                    Label("Height Barrier", systemImage: "arrow.up.to.line.compact")
-                        .font(.caption)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-            .padding(10)
-        }
-        .navigationSplitViewColumnWidth(min: 245, ideal: 270, max: 330)
-    }
-
-    private func hierarchyRow(_ entity: SceneEntity) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: entity.kind.systemImage)
-                .font(.caption)
-                .foregroundStyle(entity.layer == .chaos ? .orange : .secondary)
-
-            Text(entity.name)
-                .font(.caption)
-                .lineLimit(1)
-                .foregroundStyle(entity.visible ? .primary : .secondary)
-
-            Spacer(minLength: 4)
-
-            if entity.layer == .chaos {
-                Text("CHAOS")
-                    .font(.system(size: 9, weight: .semibold))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(.orange.opacity(0.2), in: Capsule())
-                    .foregroundStyle(.orange)
-            }
-
-            Button {
-                Task { await model.updateEntityMeta(entityId: entity.id, visible: !entity.visible) }
-            } label: {
-                Image(systemName: entity.visible ? "eye" : "eye.slash")
-                    .font(.caption2)
-                    .foregroundStyle(entity.visible ? .secondary : .tertiary)
-            }
-            .buttonStyle(.plain)
-            .help(entity.visible ? "Hide entity" : "Show entity")
-
-            Button {
-                Task { await model.updateEntityMeta(entityId: entity.id, frozen: !entity.frozen) }
-            } label: {
-                Image(systemName: entity.frozen ? "lock.fill" : "lock.open")
-                    .font(.caption2)
-                    .foregroundStyle(entity.frozen ? Color.orange : Color.secondary.opacity(0.45))
-            }
-            .buttonStyle(.plain)
-            .help(entity.frozen ? "Unfreeze entity" : "Freeze entity")
-        }
-    }
-
-    @ViewBuilder
-    private func entityContextMenu(_ entity: SceneEntity) -> some View {
-        Button("Duplicate") {
-            Task { await model.duplicateEntity(entity.id) }
-        }
-        Button(entity.frozen ? "Unfreeze" : "Freeze") {
-            Task { await model.updateEntityMeta(entityId: entity.id, frozen: !entity.frozen) }
-        }
-        Button(entity.visible ? "Hide" : "Show") {
-            Task { await model.updateEntityMeta(entityId: entity.id, visible: !entity.visible) }
-        }
-        Divider()
-        if entity.layer == .chaos {
-            Button("Freeze Chaos into Permanent Track") {
-                Task { await model.updateEntityMeta(entityId: entity.id, layer: .permanent) }
-            }
-        } else {
-            Button("Move to Chaos Layer") {
-                Task { await model.updateEntityMeta(entityId: entity.id, layer: .chaos) }
-            }
-        }
-        Divider()
-        Button("Delete", role: .destructive) {
-            Task { await model.deleteEntity(entity.id) }
-        }
-        .disabled(entity.frozen)
-    }
-
     @ViewBuilder
     private var inspectorPane: some View {
         if scene.mode == .terrainPaint, let terrain = scene.terrain {
@@ -336,7 +193,7 @@ struct TrackEditorView: View {
             ContentUnavailableView(
                 "No Entity Selected",
                 systemImage: "cube.transparent",
-                description: Text("Select an entity in the Scene Hierarchy to edit its layer and full affine transform.")
+                description: Text("Click an object in the picture or in the Scene Hierarchy to edit its layer and full affine transform.")
             )
         }
     }

@@ -40,6 +40,35 @@ pub fn run_macos_bundle_lane(root: &Path, sandbox: &QaSandbox, release_mode: boo
     }
 }
 
+/// Feeds real AppKit scroll, pinch, mouse and key events to the app's own picture view.
+pub fn run_viewport_input(root: &Path) -> ProbeResult {
+    let (id, lane, ledger) = ("wf2_view_real_trackpad_mouse_and_key_events", "macos_bundle", "WF2-VIEW-01");
+    let start = Instant::now();
+    let run = || -> Result<String> {
+        let ffi = Command::new("cargo").args(["build", "--release", "-p", "eod-ffi"]).current_dir(root).output()?;
+        ensure!(ffi.status.success(), "eod-ffi failed to build: {}", String::from_utf8_lossy(&ffi.stderr).trim());
+        // Outside the repository: Finder marks bundles in Documents and codesign then refuses them.
+        let out = Command::new("swift")
+            .args(["test", "--scratch-path"])
+            .arg(std::env::temp_dir().join("eod-kit-swift-tests"))
+            .current_dir(root.join("apps/macos-swiftui"))
+            .output()
+            .context("running swift test")?;
+        let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+        let wrong: Vec<&str> = text.lines().filter(|l| l.contains("error:")).collect();
+        ensure!(out.status.success(), "swift test failed: {}", wrong.join("\n"));
+        let count = text.lines().filter(|l| l.starts_with("Test Case") && l.contains("' passed")).count();
+        ensure!(count > 0, "swift test ran nothing");
+        Ok(format!("{count} input tests passed"))
+    };
+    let result = run();
+    let took = start.elapsed().as_millis() as u64;
+    match result {
+        Ok(msg) => ProbeResult::pass(id, lane, ledger, took, msg),
+        Err(e) => ProbeResult::fail(id, lane, ledger, took, format!("{e:#}")),
+    }
+}
+
 fn run_bundle_checks(root: &Path, sandbox: &QaSandbox) -> Result<String> {
     bundle_macos::run(root).context("building macOS .app bundle")?;
 

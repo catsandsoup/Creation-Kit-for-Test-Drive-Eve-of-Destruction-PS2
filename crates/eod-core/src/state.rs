@@ -17,6 +17,10 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum StudioError {
+    #[error("Nothing has been copied yet")]
+    NothingCopied,
+    #[error("`{0}` is an imported model of another project. Import it into this one first.")]
+    ModelOfAnotherProject(String),
     #[error("no project is currently open")]
     NoProjectOpen,
     #[error("track name `{0}` cannot contain spaces (WF2 rule)")]
@@ -29,7 +33,7 @@ pub enum StudioError {
     CannotRemoveActiveTrack(String),
     #[error("entity #{0} not found in active scene")]
     EntityNotFound(u64),
-    #[error("entity #{0} is frozen — unfreeze it before editing or deleting")]
+    #[error("This object is frozen. Unfreeze it before changing or deleting it")]
     EntityFrozen(u64),
     #[error("invalid affine transform matrix (NaN, infinite, or singular)")]
     InvalidTransform,
@@ -93,6 +97,7 @@ pub struct StudioState {
     pub(crate) pending_deltas: Vec<LiveDeltaOp>,
     pub(crate) dirty: bool,
     pub(crate) history: UndoHistory,
+    pub(crate) clipboard: Option<crate::clipboard_ops::Clipboard>,
 }
 
 impl Default for StudioState {
@@ -114,6 +119,7 @@ impl Default for StudioState {
             pending_deltas: Vec::new(),
             dirty: false,
             history: UndoHistory::default(),
+            clipboard: None,
         }
     }
 }
@@ -296,6 +302,9 @@ impl StudioState {
             } => self.exec_update_entity_meta(entity_id, name, visible, frozen, layer),
             StudioCommand::DuplicateEntity { entity_id } => self.exec_duplicate_entity(entity_id),
             StudioCommand::DeleteEntity { entity_id } => self.exec_delete_entity(entity_id),
+            StudioCommand::CopyEntity { entity_id } => self.exec_copy_entity(entity_id),
+            StudioCommand::CutEntity { entity_id } => self.exec_cut_entity(entity_id),
+            StudioCommand::PasteEntity { position } => self.exec_paste_entity(position),
             StudioCommand::AdoptTrackObjects { environment, objects } => {
                 self.exec_adopt_track_objects(environment, objects)
             }

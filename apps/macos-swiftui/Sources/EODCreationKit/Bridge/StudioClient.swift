@@ -197,6 +197,20 @@ actor StudioClient {
         try callDispatch(["cmd": "duplicate_entity", "entity_id": entityId])
     }
 
+    func copyEntity(entityId: UInt64) throws -> CommandOutcome {
+        try callDispatch(["cmd": "copy_entity", "entity_id": entityId])
+    }
+
+    func cutEntity(entityId: UInt64) throws -> CommandOutcome {
+        try callDispatch(["cmd": "cut_entity", "entity_id": entityId])
+    }
+
+    func pasteEntity(position: [Float]?) throws -> CommandOutcome {
+        var body: [String: Any] = ["cmd": "paste_entity"]
+        if let position { body["position"] = position }
+        return try callDispatch(body)
+    }
+
     func deleteEntity(entityId: UInt64) throws -> CommandOutcome {
         try callDispatch(["cmd": "delete_entity", "entity_id": entityId])
     }

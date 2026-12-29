@@ -115,6 +115,10 @@ pub fn chosen_game_file() -> PathBuf {
 }
 
 /// Remembers the game build to run. `None` goes back to finding the installed game.
+///
+/// A plain program is copied next to `file` and run from there. macOS asks the player for permission
+/// whenever something in Documents, Downloads or on the Desktop is opened, and asks again after every
+/// new build, so the kit must never run a game from those folders.
 pub fn choose_game(file: &Path, game: Option<&Path>) -> std::io::Result<()> {
     match game {
         Some(path) if !path.exists() => Err(std::io::Error::new(
@@ -125,7 +129,20 @@ pub fn choose_game(file: &Path, game: Option<&Path>) -> std::io::Result<()> {
             if let Some(dir) = file.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            std::fs::write(file, path.canonicalize()?.to_string_lossy().as_bytes())
+            let mut game = path.canonicalize()?;
+            if game.is_file() {
+                let dir = file.parent().unwrap_or(Path::new(".")).join("game");
+                std::fs::create_dir_all(&dir)?;
+                let own = dir.canonicalize()?.join("eod");
+                if own != game {
+                    // Renamed into place: a running copy keeps its old file.
+                    let fresh = dir.join(format!("eod.{}.new", std::process::id()));
+                    std::fs::copy(&game, &fresh)?;
+                    std::fs::rename(&fresh, &own)?;
+                }
+                game = own;
+            }
+            std::fs::write(file, game.to_string_lossy().as_bytes())
         }
         None if file.exists() => std::fs::remove_file(file),
         None => Ok(()),
@@ -153,7 +170,6 @@ fn detect_eod_binary() -> Option<PathBuf> {
         let mut candidates = vec![PathBuf::from("/Applications/Eve of Destruction.app")];
         if let Ok(home) = std::env::var("HOME") {
             candidates.push(PathBuf::from(&home).join("Applications/Eve of Destruction.app"));
-            candidates.push(PathBuf::from(&home).join("Documents/GitHub/eod-recomp/build/eod"));
         }
         return candidates.into_iter().find(|p| p.exists());
     }

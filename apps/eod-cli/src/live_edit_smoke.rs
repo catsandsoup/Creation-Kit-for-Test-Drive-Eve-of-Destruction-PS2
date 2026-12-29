@@ -1,5 +1,6 @@
 //! `live-edit-smoke`: edits a real running game and checks the result by looking into its world.
 
+use crate::live_car_check::check_car_grab;
 use crate::live_track_check::check_track_objects;
 use anyhow::{ensure, Context, Result};
 use eod_bridge::{
@@ -79,7 +80,7 @@ impl Session {
         }
     }
 
-    fn canvas(&self, op: CanvasOp) -> Result<CanvasReply> {
+    pub fn canvas(&self, op: CanvasOp) -> Result<CanvasReply> {
         self.canvas.run(op, &self.studio, &self.link).map_err(anyhow::Error::msg)
     }
 
@@ -94,6 +95,10 @@ impl Session {
 
     fn entity_at_center(&self) -> Result<Option<u64>> {
         self.entity_at(0.5, 0.5)
+    }
+
+    fn name_at_center(&self) -> Result<Option<String>> {
+        Ok(self.canvas(CanvasOp::Hover { u: 0.5, v: 0.5 })?.target.and_then(|t| t.name))
     }
 
     pub fn entity_at(&self, u: f32, v: f32) -> Result<Option<u64>> {
@@ -133,6 +138,7 @@ pub fn cmd_live_edit_smoke(args: &[String]) -> Result<()> {
 fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     let sync = s.sync_scene()?;
     ensure!(sync.failed_count == 0, "scene sync failed: {:?}", sync.problems);
+    let car_grab = check_car_grab(s, port)?;
     let track_objects = check_track_objects(s, port)?;
 
     // An open, level spot near the start line.
@@ -151,7 +157,8 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
         }
     }
     let spot = spot.context("no open ground near the start line")?;
-    ensure!(s.entity_at_center()?.is_none(), "bare ground must not be selectable");
+    let under = s.canvas(CanvasOp::Hover { u: 0.5, v: 0.5 })?.target.context("nothing under the cursor")?;
+    ensure!(under.is_ground && under.name.is_some(), "the cursor does not name the ground piece: {under:?}");
 
     let place = s.canvas(CanvasOp::PlaceAt { u: 0.5, v: 0.5 })?.pos.context("no landing spot")?;
     let placed = s.edit(spawn(PROP, place))?;
@@ -159,6 +166,8 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     let id = s.studio.lock().expect("studio lock").scene().and_then(|sc| sc.entities.last().map(|e| e.id)).context("no entity")?;
     ensure!(s.entity_at_center()? == Some(id), "the cursor does not find the placed object");
     ensure!(s.canvas(CanvasOp::Click { u: 0.5, v: 0.5 })?.target.and_then(|t| t.entity_id) == Some(id), "clicking did not select it");
+    s.canvas(CanvasOp::Select { entity_id: None })?;
+    ensure!(s.canvas(CanvasOp::Click { u: 0.5, v: 0.5 })?.target.and_then(|t| t.entity_id) == Some(id), "clicking a deselected object again picked what is behind it");
     let rest = drop_car(s, place, PROP_HEIGHT)? - place[1];
     ensure!(rest > PROP_HEIGHT - 0.5, "a car dropped on the object came to rest {rest:.2} m up, so it is not solid");
 
@@ -212,7 +221,7 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
 
     s.look_at(port, spot)?;
     s.edit(StudioCommand::DeleteEntity { entity_id: id })?;
-    ensure!(s.entity_at_center()?.is_none(), "the deleted object is still in the game");
+    ensure!(s.entity_at_center()? != Some(id), "the deleted object is still in the game");
 
     // The game never draws a barrier, but the cursor finds it and cars cannot pass it.
     let wall = StudioCommand::SpawnEntity {
@@ -224,12 +233,13 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     };
     let made = s.edit(wall)?;
     ensure!((made.applied_count, made.failed_count) == (1, 0), "barrier: {:?}", made.problems);
-    ensure!(s.entity_at_center()?.is_some(), "the cursor does not find the barrier");
+    ensure!(s.name_at_center()?.as_deref() == Some("Smoke Barrier"), "the cursor does not find the barrier");
     let on_barrier = drop_car(s, spot, 3.0)? - spot[1];
     ensure!(on_barrier > 2.5, "a car dropped on a barrier fell to {on_barrier:.2} m");
     Ok(json!({
         "ok": true,
         "track_objects": track_objects,
+        "car_grab": car_grab,
         "car_rests_m": rest,
         "car_rests_on_barrier_m": on_barrier,
         "slowest_drag_step_ms": slowest.as_secs_f64() * 1000.0,
@@ -255,7 +265,7 @@ fn drop_car(s: &mut Session, at: [f32; 3], height: f32) -> Result<f32> {
 /// Looks straight at the first object of the batch, which floats high above the spot.
 fn sees_batch(s: &Session, port: u16, spot: [f32; 3]) -> Result<bool> {
     s.look_at(port, [spot[0], spot[1] + 41.0, spot[2]])?;
-    Ok(s.entity_at_center()?.is_some())
+    Ok(s.name_at_center()?.is_some_and(|n| n.starts_with("Batch ")))
 }
 
 fn spawn(asset_key: &str, p: [f32; 3]) -> StudioCommand {
@@ -286,7 +296,7 @@ fn check_custom_model(s: &Session, port: u16, spot: [f32; 3]) -> Result<()> {
     })?;
     ensure!(made.failed_count == 0, "the game refused an imported model: {:?}", made.problems);
     s.look_at(port, [spot[0], spot[1] + 1.0, spot[2]])?;
-    ensure!(s.entity_at_center()?.is_some(), "the cursor does not find the imported model");
+    ensure!(s.name_at_center()?.as_deref() == Some("Smoke Box"), "the cursor does not find the imported model");
     let photo = s.photo()?;
     let at = |u: f32, v: f32| {
         let i = ((v * photo.height as f32) as u32 * photo.width + (u * photo.width as f32) as u32) as usize * 4;

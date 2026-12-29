@@ -127,6 +127,15 @@ pub enum StudioCommand {
     /// ledger: WF2-EDIT-01
     DeleteEntity { entity_id: u64 },
     /// ledger: WF2-EDIT-01
+    CopyEntity { entity_id: u64 },
+    /// ledger: WF2-EDIT-01
+    CutEntity { entity_id: u64 },
+    /// ledger: WF2-EDIT-01
+    PasteEntity {
+        #[serde(default)]
+        position: Option<[f32; 3]>,
+    },
+    /// ledger: WF2-EDIT-01
     CleanChaos,
     /// ledger: WF2-EDIT-01
     SaveCurrentMode,

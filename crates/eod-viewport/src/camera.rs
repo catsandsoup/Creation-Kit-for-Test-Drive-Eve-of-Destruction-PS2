@@ -85,17 +85,14 @@ impl FreecamPose {
         if !pivot.iter().all(|v| v.is_finite()) {
             return;
         }
-        let dx = self.pos[0] - pivot[0];
-        let dy = self.pos[1] - pivot[1];
-        let dz = self.pos[2] - pivot[2];
-        let dist = (dx * dx + dy * dy + dz * dz).sqrt().max(2.0);
+        // The pivot keeps its place in the picture, wherever that is, so nothing jumps.
+        let arm = [0, 1, 2].map(|k| self.pos[k] - pivot[k]);
+        let along = |b: [f32; 3]| arm[0] * b[0] + arm[1] * b[1] + arm[2] * b[2];
+        let (r, u, f) = self.basis();
+        let (x, y, z) = (along(r), along(u), along(f));
         self.apply_look_delta(dyaw, dpitch);
-        let (_, _, fwd) = self.basis();
-        self.pos = [
-            pivot[0] - fwd[0] * dist,
-            pivot[1] - fwd[1] * dist,
-            pivot[2] - fwd[2] * dist,
-        ];
+        let (r, u, f) = self.basis();
+        self.pos = [0, 1, 2].map(|k| pivot[k] + r[k] * x + u[k] * y + f[k] * z);
     }
 
     /// Applies MacBook `Shift + Two-Finger Drag` camera-plane pan.

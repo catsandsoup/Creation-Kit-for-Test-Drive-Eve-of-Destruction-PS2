@@ -77,6 +77,7 @@ impl StudioState {
             .ok_or(StudioError::EntityNotFound(entity_id))?;
         ent.transform = transform;
         let is_perm = ent.layer == EntityLayer::Permanent;
+        let name = ent.name.clone();
         if is_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
@@ -85,7 +86,7 @@ impl StudioState {
             transform,
             grabbing: self.gesture_is_open(),
         });
-        Ok(self.outcome(format!("Updated transform for entity #{entity_id}")))
+        Ok(self.outcome(format!("Moved {name}")))
     }
 
     pub(crate) fn exec_update_entity_meta(
@@ -127,6 +128,7 @@ impl StudioState {
         if was_perm || now_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
+        let message = format!("Changed {m_name}");
         self.record_delta(LiveDeltaOp::EntityMeta {
             entity_id,
             name: m_name,
@@ -134,53 +136,21 @@ impl StudioState {
             frozen: m_frz,
             layer: m_layer,
         });
-        Ok(self.outcome(format!("Updated entity #{entity_id}")))
-    }
-
-    pub(crate) fn exec_duplicate_entity(
-        &mut self,
-        entity_id: u64,
-    ) -> Result<CommandOutcome, StudioError> {
-        let orig = self
-            .scene
-            .as_ref()
-            .ok_or(StudioError::NoProjectOpen)?
-            .entities
-            .iter()
-            .find(|e| e.id == entity_id)
-            .cloned()
-            .ok_or(StudioError::EntityNotFound(entity_id))?;
-        self.push_undo_snapshot()?;
-        let scene = self.scene.as_mut().ok_or(StudioError::NoProjectOpen)?;
-        let new_id = scene.next_entity_id;
-        scene.next_entity_id += 1;
-        let mut copy = orig;
-        copy.id = new_id;
-        copy.name = format!("{} Copy", copy.name);
-        copy.frozen = false;
-        copy.retail_object = None; // the copy is a new object, not the track's own
-        copy.transform[12] += 2.0; // offset +2m along X so duplicate is immediately visible
-        let is_perm = copy.layer == EntityLayer::Permanent;
-        scene.entities.push(copy.clone());
-        if is_perm {
-            self.mark_mode_dirty(TrackEditMode::SceneEdit);
-        }
-        self.record_delta(LiveDeltaOp::EntitySpawn { entity: copy });
-        Ok(self.outcome(format!("Duplicated entity #{entity_id} -> #{new_id}")))
+        Ok(self.outcome(message))
     }
 
     pub(crate) fn exec_delete_entity(
         &mut self,
         entity_id: u64,
     ) -> Result<CommandOutcome, StudioError> {
-        let (frozen, is_perm) = {
+        let (frozen, is_perm, name) = {
             let scene = self.scene.as_ref().ok_or(StudioError::NoProjectOpen)?;
             let ent = scene
                 .entities
                 .iter()
                 .find(|e| e.id == entity_id)
                 .ok_or(StudioError::EntityNotFound(entity_id))?;
-            (ent.frozen, ent.layer == EntityLayer::Permanent)
+            (ent.frozen, ent.layer == EntityLayer::Permanent, ent.name.clone())
         };
         if frozen {
             return Err(StudioError::EntityFrozen(entity_id));
@@ -195,7 +165,7 @@ impl StudioState {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
         self.record_delta(LiveDeltaOp::EntityDelete { entity_id });
-        Ok(self.outcome(format!("Deleted entity #{entity_id}")))
+        Ok(self.outcome(format!("Deleted {name}")))
     }
 
     pub(crate) fn exec_clean_chaos(&mut self) -> Result<CommandOutcome, StudioError> {

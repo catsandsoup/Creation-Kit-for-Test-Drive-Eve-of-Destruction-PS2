@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 const PER_GROUP: usize = 6;
-/// How far up a moved object is taken: clear of everything on the track.
+/// How far up a moved object is taken, at least: clear of everything on the track.
 const LIFT_M: f32 = 60.0;
 
 struct Target {
@@ -74,12 +74,14 @@ pub fn check_track_objects(s: &Session, port: u16) -> Result<Value> {
 
 fn move_delete_and_restore(s: &Session, port: u16, t: &Target) -> Result<()> {
     let home = s.transform(t.entity_id)?;
+    // Out of the picture when looking at the old place from above.
+    let lift = LIFT_M.max(3.0 * t.size());
     let mut lifted = home;
-    lifted[13] += LIFT_M;
+    lifted[13] += lift;
     let up = Target {
         name: t.name.clone(),
-        min: [t.min[0], t.min[1] + LIFT_M, t.min[2]],
-        max: [t.max[0], t.max[1] + LIFT_M, t.max[2]],
+        min: [t.min[0], t.min[1] + lift, t.min[2]],
+        max: [t.max[0], t.max[1] + lift, t.max[2]],
         ..*t
     };
     let applied = |r: eod_bridge::DeltaSyncReport| {

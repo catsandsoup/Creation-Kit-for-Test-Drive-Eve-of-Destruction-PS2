@@ -143,11 +143,38 @@ pub fn preview_asset(link: &GameLink, preview: Option<(&str, Mat4)>) -> Result<(
     ask(link, &request, PREVIEW_TIMEOUT).map(|_| ())
 }
 
+/// What the mouse does with a car. The game keeps a held car under the cursor by itself.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CarHold {
+    /// Takes the nearest car under this point of the picture, if nothing stands in front of it.
+    Grab(f32, f32),
+    Move(f32, f32),
+    /// Lets go, with the speed of the hand or standing still.
+    Drop { throw: bool },
+}
+
+/// Returns the slot of the car being held, or just let go.
+pub fn hold_car(link: &GameLink, how: CarHold) -> Result<Option<u32>, String> {
+    let request = match how {
+        CarHold::Grab(u, v) => json!({"cmd": "car.grab", "uv": [u, v]}),
+        CarHold::Move(u, v) => json!({"cmd": "car.drag", "uv": [u, v]}),
+        CarHold::Drop { throw } => json!({"cmd": "car.drop", "throw": throw}),
+    };
+    let reply = ask(link, &request, QUERY_TIMEOUT)?;
+    Ok(reply.get("slot").and_then(Value::as_u64).map(|s| s as u32))
+}
+
 /// Replaces every line and outline the editor shows in the running game.
 pub fn show_marks(link: &GameLink, marks: &Value) -> Result<(), String> {
     let mut request = marks.clone();
     request["cmd"] = json!("scene.marks");
     ask(link, &request, QUERY_TIMEOUT).map(|_| ())
+}
+
+/// The box around an object where the game shows it now.
+pub fn entity_bounds(link: &GameLink, entity_id: u64) -> Result<([f32; 3], [f32; 3]), String> {
+    let reply = ask(link, &json!({"cmd": "entity.bounds", "entity_id": entity_id}), QUERY_TIMEOUT)?;
+    vec3(reply.get("min")).zip(vec3(reply.get("max"))).ok_or_else(|| "the game sent an unusable box".to_string())
 }
 
 /// Every object of the track the game is running, and the name of that track.

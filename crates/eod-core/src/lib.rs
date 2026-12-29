@@ -1,5 +1,6 @@
 //! Single-owner scene graph, WF2 5-mode state, and `StudioCommand` bus.
 
+mod clipboard_ops;
 pub mod commands;
 mod decal_foliage_ops;
 mod import_publish_ops;

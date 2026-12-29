@@ -3,6 +3,7 @@
 mod library_check;
 mod live_delta_cli;
 mod live_edit_smoke;
+mod live_car_check;
 mod live_track_check;
 
 use anyhow::{bail, Context, Result};
@@ -344,7 +345,8 @@ fn cmd_live_smoke(args: &[String]) -> Result<()> {
         .map_err(|e| anyhow::anyhow!(e))?;
     let mut final_status = sup.poll_status();
     let mut frame_seq = 0u64;
-    for _ in 0..40 {
+    // Two seconds on a quiet Mac, much longer on a busy one.
+    for _ in 0..80 {
         std::thread::sleep(std::time::Duration::from_millis(250));
         final_status = sup.poll_status();
         if let Some(ref p) = final_status.surface.frame_stream_path {

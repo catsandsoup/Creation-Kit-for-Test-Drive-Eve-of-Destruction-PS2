@@ -30,6 +30,11 @@ let package = Package(
                 .linkedFramework("Security"),
                 .linkedFramework("SystemConfiguration")
             ]
+        ),
+        .testTarget(
+            name: "EODCreationKitTests",
+            dependencies: ["EODCreationKit"],
+            path: "Tests/EODCreationKitTests"
         )
     ]
 )

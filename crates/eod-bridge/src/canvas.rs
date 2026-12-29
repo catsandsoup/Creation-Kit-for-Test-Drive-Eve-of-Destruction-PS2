@@ -4,10 +4,10 @@
 //! real shapes and hide behind solid things.
 
 use crate::canvas_marks::{is_barrier, marks};
-use crate::canvas_math::{at, camera, ray_box, slide};
+use crate::canvas_math::{at, camera, framed, ray_box, slide};
 use crate::live_sync::{flush_deltas_over_client, DeltaSyncReport};
 use crate::world_query::{
-    game_view, ground_heights, pick_world, preview_asset, show_marks, GameLink, GameView,
+    entity_bounds, game_view, ground_heights, hold_car, pick_world, preview_asset, show_marks, CarHold, GameLink, GameView,
 };
 use eod_core::{align_mat4_up, SelectionDisplayMode, StudioCommand, StudioState, TrackEditMode, ViewportTool};
 use eod_formats::{Mat4, SceneEntity};
@@ -47,7 +47,9 @@ pub enum CanvasOp {
         #[serde(default)]
         align: bool,
     },
-    /// Ends a drag. `cancel` puts the object back.
+    /// Moves the car that `Press` took hold of. Repeated while the mouse rests, or the game lets go.
+    DragCar { u: f32, v: f32 },
+    /// Ends a drag. `cancel` puts the object back, or sets the car down without a throw.
     EndDrag {
         #[serde(default)]
         cancel: bool,
@@ -64,6 +66,8 @@ pub enum CanvasOp {
     ClearPreview,
     /// Where the game's camera is and how it projects.
     Camera,
+    /// Where the camera must stand to show the whole object, looking the way it looks now.
+    Frame { entity_id: u64 },
 }
 
 /// The thing under the cursor.
@@ -91,7 +95,7 @@ pub struct CanvasReply {
     pub target: Option<CanvasTarget>,
     /// The object a drag from here would move.
     pub grab_id: Option<u64>,
-    /// A car nearer than anything else under the cursor.
+    /// The car this press took hold of: one nearer than anything else under the cursor.
     pub car_slot: Option<u32>,
     pub pos: Option<[f32; 3]>,
     pub transform: Option<Mat4>,
@@ -114,6 +118,7 @@ struct Inner {
     shown: Value,
     last_click: Option<((f32, f32), Vec<u64>)>,
     drag: Option<Drag>,
+    holds_car: bool,
 }
 
 /// One Scene View's mouse state.
@@ -130,7 +135,8 @@ impl Canvas {
         match op {
             CanvasOp::Hover { u, v } => {
                 let (target, _) = me.target(studio, link, u, v, &[])?;
-                me.hovered = target.as_ref().and_then(|t| t.entity_id);
+                // The ground is named but not outlined, or it would light up wherever the cursor goes.
+                me.hovered = target.as_ref().filter(|t| !t.is_ground).and_then(|t| t.entity_id);
                 let ruler = lock(studio)?.viewport().tool == ViewportTool::Ruler;
                 me.ruler_spot = target.as_ref().filter(|t| ruler && t.is_ground).map(|t| t.pos);
                 reply.target = target;
@@ -147,16 +153,16 @@ impl Canvas {
                 me.draw(studio, link)?;
             }
             CanvasOp::Press { u, v } => {
-                let (target, view) = me.target(studio, link, u, v, &[])?;
-                let reach = target.as_ref().map_or(f64::MAX, |t| f64::from(t.distance));
-                let under = target.as_ref().and_then(|t| t.entity_id);
                 let moves = !matches!(lock(studio)?.viewport().tool, ViewportTool::Select | ViewportTool::Ruler);
-                reply.grab_id = under.filter(|id| moves && me.selected == Some(*id));
                 // The selected object wins over a car next to it.
-                if reply.grab_id.is_none() {
-                    reply.car_slot = view.and_then(|view| car_under(link, &view, u, v, reach));
+                if let Some(selected) = me.selected.filter(|_| moves) {
+                    reply.target = me.target(studio, link, u, v, &[])?.0;
+                    reply.grab_id = reply.target.as_ref().and_then(|t| t.entity_id).filter(|id| *id == selected);
                 }
-                reply.target = target;
+                if reply.grab_id.is_none() {
+                    reply.car_slot = hold_car(link, CarHold::Grab(u, v))?;
+                    me.holds_car = reply.car_slot.is_some();
+                }
             }
             CanvasOp::Click { u, v } if lock(studio)?.viewport().tool == ViewportTool::Ruler => {
                 let (target, _) = me.target(studio, link, u, v, &[])?;
@@ -177,7 +183,16 @@ impl Canvas {
                 reply.transform = Some(transform);
                 reply.sync = Some(send_edits(studio, link)?);
             }
+            CanvasOp::DragCar { u, v } => {
+                if me.holds_car {
+                    reply.car_slot = hold_car(link, CarHold::Move(u, v))?;
+                    me.holds_car = reply.car_slot.is_some();
+                }
+            }
             CanvasOp::EndDrag { cancel } => {
+                if std::mem::take(&mut me.holds_car) {
+                    reply.car_slot = hold_car(link, CarHold::Drop { throw: !cancel })?;
+                }
                 if me.drag.take().is_some() {
                     lock(studio)?.dispatch(StudioCommand::EndGesture { cancel }).map_err(|e| e.to_string())?;
                     reply.sync = Some(send_edits(studio, link)?);
@@ -206,13 +221,17 @@ impl Canvas {
             }
             CanvasOp::ClearPreview => preview_asset(link, None)?,
             CanvasOp::Camera => reply.camera = camera(&game_view(link)?),
+            CanvasOp::Frame { entity_id } => {
+                let (min, max) = entity_bounds(link, entity_id)?;
+                reply.camera = camera(&game_view(link)?).map(|c| framed(c, min, max));
+            }
         }
         Ok(reply)
     }
 }
 
 impl Inner {
-    /// What lies under the cursor. Ground has a position but nothing to highlight.
+    /// What lies under the cursor, ground pieces included.
     fn target(
         &self,
         studio: &Mutex<StudioState>,
@@ -227,7 +246,7 @@ impl Inner {
         let picks = guard.active_mode() == TrackEditMode::SceneEdit && guard.viewport().tool != ViewportTool::Ruler;
         let shows_helpers = picks && guard.viewport().selection_display == SelectionDisplayMode::Full;
         let mut best = hit.hit.then(|| CanvasTarget {
-            entity_id: hit.entity_id.filter(|_| !hit.is_ground),
+            entity_id: hit.entity_id,
             name: None,
             pos: hit.pos,
             distance: hit.distance,
@@ -260,8 +279,9 @@ impl Inner {
     }
 
     fn click(&mut self, studio: &Mutex<StudioState>, link: &GameLink, u: f32, v: f32) -> Result<Option<CanvasTarget>, String> {
+        // Clicking again picks what is behind, as long as the last pick is still selected.
         let mut seen = match self.last_click.take() {
-            Some(((x, y), seen)) if (x - u).hypot(y - v) < SAME_SPOT => seen,
+            Some(((x, y), seen)) if (x - u).hypot(y - v) < SAME_SPOT && self.selected == seen.last().copied() => seen,
             _ => Vec::new(),
         };
         let mut target = self.target(studio, link, u, v, &seen)?.0;
@@ -356,19 +376,6 @@ impl Inner {
         }
         Ok(())
     }
-}
-
-/// The nearest car the ray passes through before `reach`.
-fn car_under(link: &GameLink, view: &GameView, u: f32, v: f32, reach: f64) -> Option<u32> {
-    let cars = link.lock().ok()?.query_race_cars(Duration::from_millis(200)).ok()?;
-    let dir = view.ray(u, v);
-    let hits = cars.iter().filter_map(|car| {
-        let to = [0, 1, 2].map(|k| f64::from(car.pos[k]) + if k == 1 { 0.7 } else { 0.0 } - view.eye[k]);
-        let along = to[0] * dir[0] + to[1] * dir[1] + to[2] * dir[2];
-        let off = (to[0] * to[0] + to[1] * to[1] + to[2] * to[2] - along * along).max(0.0).sqrt();
-        (off < 1.2 && along > 0.0 && along - 1.6 < reach).then_some((along, car.slot))
-    });
-    hits.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, slot)| slot)
 }
 
 /// The spot under the cursor, or 20 m ahead when it points at the sky.

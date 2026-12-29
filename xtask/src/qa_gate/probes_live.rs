@@ -52,7 +52,7 @@ pub fn run_live_viewport_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResul
     };
 
     // Launch `eod-cli live-smoke` under exact macOS Finder stripped env (`cwd = "/"`, `env_clear()`).
-    // Note: use_real_home = true so eod-recomp's auto-detection finds ~/Documents/GitHub/eod-recomp
+    // Note: use_real_home = true so eod-recomp's auto-detection finds the chosen game
     // and its retail disc just like a Finder-launched app, while port & shm stay isolated by pid/port.
     let mut cmd = game_command(cli, sandbox);
     cmd.args(["live-smoke", "--port", &port.to_string()]);

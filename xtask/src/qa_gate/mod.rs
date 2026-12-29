@@ -32,6 +32,7 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "plat_agent_socket_mcp_and_bak_registration",
     "plat_plugin_host_and_importer_sandbox",
     "macos_bundle_dylib_plist_and_smoke",
+    "wf2_view_real_trackpad_mouse_and_key_events",
 ];
 
 /// Verifies that a `done` ledger item declares at least one registered `qa_probe`.
@@ -180,6 +181,7 @@ pub fn run(root: &Path, args: &[String]) -> Result<()> {
 
     // Lane 6: macOS .app Bundle Audit & Finder Stripped-Env --qa-smoke (--release only)
     results.push(probes_bundle::run_macos_bundle_lane(root, &sandbox, release_mode));
+    results.push(probes_bundle::run_viewport_input(root));
 
     let passed = results.iter().filter(|r| r.status == ProbeStatus::Pass).count();
     let failed = results.iter().filter(|r| r.status == ProbeStatus::Fail).count();

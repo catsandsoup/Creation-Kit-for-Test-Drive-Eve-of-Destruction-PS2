@@ -58,9 +58,9 @@ final class StudioAppModel {
     var showAssetDrawer: Bool = true
     var liveStatus: LiveSessionStatus?
     var lastDeltaSync: DeltaSyncReport?
-    var grabbedCarSlot: UInt32?
-    var grabbedCarPos: [Float] = [0, 0, 0]
-    var grabbedCarVel: [Float] = [0, 0, 0]
+    /// What the middle of the picture shows, measured whenever the camera comes to rest.
+    @ObservationIgnored var lookedAt: [Float]?
+    @ObservationIgnored var editorKeyMonitor: Any?
     /// Counts drag steps, so what is drawn over the picture follows the object.
     var dragTick: Int = 0
     var hoveredName: String?
@@ -223,6 +223,7 @@ final class StudioAppModel {
             selectedProject = projects.first { $0.bundleDir == outcome.bundleDir }
             activeScene = try await client.activeSceneSnapshot()
             selectedEntityId = nil
+            inspectorPresented = true   // opening it later would shift the picture under the cursor
             return true
         } catch {
             errorBanner = error.localizedDescription
@@ -236,6 +237,7 @@ final class StudioAppModel {
             selectedProject = project
             activeScene = try await client.activeSceneSnapshot()
             selectedEntityId = nil
+            inspectorPresented = true   // opening it later would shift the picture under the cursor
             showStatusToast("Opened \(project.name)")
             errorBanner = nil
         } catch {

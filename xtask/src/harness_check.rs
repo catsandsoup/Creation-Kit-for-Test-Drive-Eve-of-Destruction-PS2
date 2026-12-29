@@ -155,7 +155,7 @@ fn check_file_size_cap(root: &Path, errors: &mut Vec<String>) -> Result<()> {
             let path = entry.path();
             let rel = path.strip_prefix(root).unwrap_or(path);
             let rel_str = rel.to_string_lossy().replace('\\', "/");
-            if rel_str.contains("/generated/") {
+            if rel_str.contains("/generated/") || rel_str.contains("/.build/") {
                 continue;
             }
             let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");

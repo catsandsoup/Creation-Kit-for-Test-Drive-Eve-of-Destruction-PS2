@@ -88,6 +88,19 @@ pub(crate) fn camera(view: &GameView) -> Option<CanvasCamera> {
     })
 }
 
+/// The same view, moved so that the box fills most of the picture.
+pub(crate) fn framed(mut c: CanvasCamera, min: [f32; 3], max: [f32; 3]) -> CanvasCamera {
+    let middle = [0, 1, 2].map(|k| 0.5 * (min[k] + max[k]));
+    let radius = (0..3).map(|k| (max[k] - min[k]).powi(2)).sum::<f32>().sqrt() * 0.5;
+    let narrow = (0.5 * c.fov_deg).to_radians().tan() * c.aspect.min(1.0);
+    let away = (1.25 * radius / narrow.atan().sin().max(0.05)).max(2.5);
+    // From level or below, most things would be hidden by the ground.
+    c.pitch = c.pitch.min(-0.2);
+    let ahead = [c.yaw.sin() * c.pitch.cos(), c.pitch.sin(), c.yaw.cos() * c.pitch.cos()];
+    c.pos = [0, 1, 2].map(|k| middle[k] - ahead[k] * away);
+    c
+}
+
 pub(crate) fn at(p: [f32; 3]) -> Mat4 {
     let mut m = eod_formats::MAT4_IDENTITY;
     m[12..15].copy_from_slice(&p);
@@ -131,6 +144,17 @@ mod tests {
             v: row(ahead, up, -1.0),
             w: [ahead[0], ahead[1], ahead[2], -10.0 * ahead[1]],
             eye: [0.0, 10.0, 0.0],
+        }
+    }
+
+    #[test]
+    fn framing_shows_small_and_large_objects_whole() {
+        let c = camera(&looking_down()).unwrap();
+        for half in [0.3f32, 6.0, 150.0] {
+            let f = framed(c, [10.0 - half, 0.0, -half], [10.0 + half, half, half]);
+            let away = ((f.pos[0] - 10.0).powi(2) + (f.pos[1] - half * 0.5).powi(2) + f.pos[2].powi(2)).sqrt();
+            assert!(away > half * 1.5 && away < half * 5.0 + 3.0, "{half}: {away}");
+            assert!(f.yaw == c.yaw && f.pos[1] > 0.0);
         }
     }
 

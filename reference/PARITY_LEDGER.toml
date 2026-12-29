@@ -53,9 +53,11 @@ pass_criteria = [
 ]
 verify_tests = [
     "scene_edit_mat4_skew_layers_clean_chaos_and_save_all",
+    "cut_copy_paste_and_duplicate_are_one_undo_step_each",
 ]
 negative_tests = [
     "negative_scene_edit_guards_reject_singular_nan_and_frozen_edits",
+    "negative_paste_refuses_nothing_bad_places_and_other_projects_models",
 ]
 qa_probes = [
     "wf2_edit_scene_skew_and_clean_chaos",
@@ -86,6 +88,7 @@ verify_tests = [
     "cursor_pick_reads_the_games_own_camera_lens",
     "dragging_stays_level_under_the_cursor_and_never_flies_off",
     "outlines_follow_hover_and_selection_and_none_hides_helpers",
+    "framing_shows_small_and_large_objects_whole",
 ]
 negative_tests = [
     "negative_scene_view_rejects_invalid_snapping_ruler_and_frozen_drops",
@@ -95,6 +98,7 @@ negative_tests = [
 qa_probes = [
     "wf2_view_tools_drop_forge_and_ruler",
     "wf2_view_live_freecam_and_input_socket",
+    "wf2_view_real_trackpad_mouse_and_key_events",
 ]
 human_signoff = false
 

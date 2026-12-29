@@ -127,8 +127,16 @@ fn chosen_game_is_remembered_until_it_disappears() {
 
     std::fs::write(&game, b"game").unwrap();
     choose_game(&file, Some(&game)).unwrap();
-    assert_eq!(read_chosen_game(&file), Some(game.canonicalize().unwrap()));
-    std::fs::remove_file(&game).unwrap();
+    let own = tmp.path().canonicalize().unwrap().join("kit/game/eod");
+    assert_eq!(read_chosen_game(&file), Some(own.clone()), "the game must not run from where it was built");
+    assert_eq!(std::fs::read(&own).unwrap(), b"game");
+
+    std::fs::write(&game, b"newer game").unwrap();
+    choose_game(&file, Some(&game)).unwrap();
+    assert_eq!(std::fs::read(&own).unwrap(), b"newer game");
+    choose_game(&file, Some(&own)).unwrap();
+    assert_eq!(std::fs::read(&own).unwrap(), b"newer game", "choosing the copy itself must not empty it");
+    std::fs::remove_file(&own).unwrap();
     assert_eq!(read_chosen_game(&file), None, "a deleted game must not be started");
 
     choose_game(&file, None).unwrap();

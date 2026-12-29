@@ -62,9 +62,17 @@ fn freecam_fly_orbit_pan_dolly_and_overlay_projection() {
     // Orbit around origin keeps distance constant.
     let pivot = [0.0, 0.0, 0.0];
     let dist_before = (cam.pos[0].powi(2) + cam.pos[1].powi(2) + cam.pos[2].powi(2)).sqrt();
+    let corner = [4.0, 1.0, 10.0];
     cam.apply_orbit_delta(pivot, 0.5, -0.1);
     let dist_after = (cam.pos[0].powi(2) + cam.pos[1].powi(2) + cam.pos[2].powi(2)).sqrt();
     assert!((dist_before - dist_after).abs() < 1e-3);
+    let mut turning = FreecamPose { pos: [0.0, 5.0, -10.0], ..cam.clone() };
+    turning.yaw = 0.0;
+    turning.pitch = 0.0;
+    let before = turning.project_world_to_ndc(corner, 1.5).expect("in view");
+    turning.apply_orbit_delta(corner, 0.5, -0.1);
+    let after = turning.project_world_to_ndc(corner, 1.5).expect("in view");
+    assert!((before[0] - after[0]).abs() < 1e-3 && (before[1] - after[1]).abs() < 1e-3, "the pivot jumped");
 
     // Snapping math (1.0m move, 15 deg rotate, 1.0 scale).
     let settings = SnappingSettings {

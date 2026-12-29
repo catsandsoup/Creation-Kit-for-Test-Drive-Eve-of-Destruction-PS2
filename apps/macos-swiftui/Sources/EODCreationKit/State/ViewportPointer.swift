@@ -11,18 +11,20 @@ final class ViewportPointer {
         case select(UInt64?)
         case press(Float, Float)
         case click(Float, Float)
-        case drag(u: Float, v: Float, dx: Float, dy: Float, ground: Bool, align: Bool)
+        case drag(u: Float, v: Float, ground: Bool, align: Bool)
         case endDrag(cancel: Bool)
         case dropToGround(UInt64, align: Bool)
         case preview(String, Float, Float)
         case clearPreview
         case place(AssetSearchItem, Float, Float, align: Bool)
+        /// The camera has come to rest: how far away is what it shows?
+        case lookAhead
     }
 
     private enum Grip {
         case nothing
         case object(UInt64)
-        case car(UInt32)
+        case car
     }
 
     private unowned let model: StudioAppModel
@@ -30,6 +32,7 @@ final class ViewportPointer {
     private var waiting: [Step] = []
     private var running = false
     private var grip = Grip.nothing
+    private var holding: Task<Void, Never>?
 
     init(model: StudioAppModel) {
         self.model = model
@@ -67,8 +70,8 @@ final class ViewportPointer {
         case (.hover, .hover), (.hover, .leave), (.leave, .leave), (.select, .select),
              (.preview, .preview), (.preview, .clearPreview), (.preview, .place):
             return new
-        case let (.drag(_, _, dx0, dy0, _, _), .drag(u, v, dx, dy, ground, align)):
-            return .drag(u: u, v: v, dx: dx0 + dx, dy: dy0 + dy, ground: ground, align: align)
+        case (.drag, .drag), (.lookAhead, .lookAhead):
+            return new
         default:
             return nil
         }
@@ -90,30 +93,23 @@ final class ViewportPointer {
             if let id = reply.grabId {
                 grip = .object(id)
             } else if let slot = reply.carSlot {
-                grip = .car(slot)
+                grip = .car
+                model.performAlignmentHaptic()
+                model.showStatusToast("Holding car \(slot). Let go while moving to throw it.")
+                keepHolding(u, v)
             }
         case let .click(u, v):
+            if case .car = grip { return try await letGo(cancel: true) }
             let reply = try await link.run("click", ["u": u, "v": v])
             if model.activeScene?.viewport.tool == .ruler {
                 await model.refreshActiveScene()
             } else {
                 model.selectedEntityId = reply.target?.entityId
-                if reply.target?.entityId != nil { model.inspectorPresented = true }
             }
-        case let .drag(u, v, dx, dy, ground, align):
-            try await drag(u, v, dx, dy, ground, align)
+        case let .drag(u, v, ground, align):
+            try await drag(u, v, ground, align)
         case let .endDrag(cancel):
-            defer { grip = .nothing }
-            switch grip {
-            case .object:
-                let reply = try await link.run("end_drag", ["cancel": cancel])
-                model.note(reply.sync)
-                await model.refreshActiveScene()
-            case .car:
-                model.dragGrabbedCar(dx: 0, dy: 0, commit: true)
-            case .nothing:
-                break
-            }
+            try await letGo(cancel: cancel)
         case let .dropToGround(id, align):
             let reply = try await link.run("drop_to_ground", ["entity_id": id, "align": align])
             model.note(reply.sync)
@@ -122,6 +118,8 @@ final class ViewportPointer {
             _ = try await link.run("preview", ["asset_key": key, "u": u, "v": v])
         case .clearPreview:
             _ = try await link.run("clear_preview")
+        case .lookAhead:
+            model.lookedAt = try await link.run("place_at", ["u": 0.5, "v": 0.5]).pos
         case let .place(item, u, v, align):
             let reply = try await link.run("place_at", ["u": u, "v": v])
             await model.spawnRetailAsset(item, at: reply.pos)
@@ -131,7 +129,7 @@ final class ViewportPointer {
         }
     }
 
-    private func drag(_ u: Float, _ v: Float, _ dx: Float, _ dy: Float, _ ground: Bool, _ align: Bool) async throws {
+    private func drag(_ u: Float, _ v: Float, _ ground: Bool, _ align: Bool) async throws {
         switch grip {
         case .nothing:
             break
@@ -142,16 +140,44 @@ final class ViewportPointer {
             )
             model.note(reply.sync)
             model.dragTick &+= 1
-        case let .car(slot):
-            if model.grabbedCarSlot == nil { await model.grabCar(slot) }
-            model.dragGrabbedCar(dx: dx, dy: dy, commit: false)
+        case .car:
+            keepHolding(u, v)
+            if try await link.run("drag_car", ["u": u, "v": v]).carSlot == nil { grip = .nothing }
+        }
+    }
+
+    /// The game lets go of a car it hears nothing about, so a resting mouse has to repeat itself.
+    private func keepHolding(_ u: Float, _ v: Float) {
+        holding?.cancel()
+        holding = Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled, let self, case .car = self.grip else { return }
+                _ = try? await self.link.run("drag_car", ["u": u, "v": v])
+            }
+        }
+    }
+
+    private func letGo(cancel: Bool) async throws {
+        holding?.cancel()
+        defer { grip = .nothing }
+        switch grip {
+        case .object:
+            let reply = try await link.run("end_drag", ["cancel": cancel])
+            model.note(reply.sync)
+            await model.refreshActiveScene()
+        case .car:
+            _ = try await link.run("end_drag", ["cancel": cancel])
+            model.performAlignmentHaptic()
+        case .nothing:
+            break
         }
     }
 
     /// A missed hover is not worth a message; anything the user asked for is.
     private func report(_ error: any Error, during step: Step) {
         switch step {
-        case .hover, .leave, .select, .preview, .clearPreview:
+        case .hover, .leave, .select, .preview, .clearPreview, .lookAhead:
             break
         case .drag:
             grip = .nothing

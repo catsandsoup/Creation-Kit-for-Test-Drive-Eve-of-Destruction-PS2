@@ -157,13 +157,18 @@ struct FreecamPose: Codable, Sendable, Equatable {
     }
 
     mutating func applyOrbit(pivot: [Float], dyaw: Float, dpitch: Float) {
-        let dx = pos[0] - pivot[0]
-        let dy = pos[1] - pivot[1]
-        let dz = pos[2] - pivot[2]
-        let dist = max(2.0, sqrt(dx * dx + dy * dy + dz * dz))
+        // The pivot keeps its place in the picture, wherever that is, so nothing jumps.
+        let arm = (pos[0] - pivot[0], pos[1] - pivot[1], pos[2] - pivot[2])
+        func along(_ b: (Float, Float, Float)) -> Float { arm.0 * b.0 + arm.1 * b.1 + arm.2 * b.2 }
+        let old = basis()
+        let (x, y, z) = (along(old.0), along(old.1), along(old.2))
         applyLook(dyaw: dyaw, dpitch: dpitch)
-        let (_, _, f) = basis()
-        pos = [pivot[0] - f.0 * dist, pivot[1] - f.1 * dist, pivot[2] - f.2 * dist]
+        let (r, u, f) = basis()
+        pos = [
+            pivot[0] + r.0 * x + u.0 * y + f.0 * z,
+            pivot[1] + r.1 * x + u.1 * y + f.1 * z,
+            pivot[2] + r.2 * x + u.2 * y + f.2 * z
+        ]
     }
 
     mutating func applyPan(dx: Float, dy: Float) {

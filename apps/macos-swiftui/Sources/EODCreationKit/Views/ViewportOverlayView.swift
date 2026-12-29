@@ -121,19 +121,15 @@ struct ViewportOverlayView: View {
         cb.isDriveMode = { model.liveStatus?.simMode == .drive }
         cb.onPointer = { step in model.pointer.send(step) }
         cb.onClearSelection = { model.selectedEntityId = nil }
-        cb.orbitPivot = {
-            if let ent = model.selectedEntity, ent.transform.count >= 15 {
-                return [ent.transform[12], ent.transform[13], ent.transform[14]]
-            }
-            return [0, 0, 0]
-        }
+        cb.orbitPivot = { pose in model.cameraPivot(pose) }
         cb.onToggleF4 = { Task { await model.toggleF4DriveMode() } }
         cb.onSelectTool = { tool in Task { await model.setViewportTool(tool) } }
         cb.onToggleGizmoSpace = { Task { await model.toggleGizmoSpace() } }
         cb.onToggleSnapping = { Task { await model.toggleSnapping() } }
         cb.onDropToGround = { align in Task { await model.dropSelectedToGround(alignNormal: align) } }
-        cb.onFocusSelected = { model.focusSelectedEntity() }
-        cb.onToggleSelectionDisplay = { Task { await model.toggleSelectionDisplay() } }
+        cb.onFocusSelected = { Task { await model.focusSelectedEntity() } }
+        cb.onHideSelected = { Task { await model.hideOrShowSelected() } }
+        cb.onDeleteSelected = { Task { await model.deleteSelected() } }
         cb.onCameraPoseChanged = { pose in model.streamFreecamPose(pose) }
         cb.onDriveKeysChanged = { focused, vks in model.sendDriveInput(focused: focused, vkKeys: vks) }
         cb.onFocusChanged = { focused in model.viewportFocused = focused }
