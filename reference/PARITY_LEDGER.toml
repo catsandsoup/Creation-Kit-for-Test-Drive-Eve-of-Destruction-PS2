@@ -97,19 +97,27 @@ human_signoff = true
 id = "WF2-TERRAIN-01"
 title = "Terrain Paint (Circle/Bitmap/Smooth/Fill) + Sculpt (Raise/Lower/Ramp) + 1-Bit Tunnel Holes"
 wf2_ref = "reference/wf2_modding/pages/tutorial_terrain_paint.md"
-eod_ref = "reference/eod_contracts/terrain_delta_eodtdlt1.md"
-crates = ["eod-core", "eod-cooker", "eod-formats"]
+eod_ref = "reference/eod_contracts/open_world.h"
+crates = ["eod-core", "eod-cooker", "eod-formats", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "port_cooker"
 pass_criteria = [
-    "Outcome parity: EODTDLT1 height delta, surface override, and 1-bit hole mask match eod-recomp contract.",
-    "Speed: incremental terrain patch cooks in <150ms.",
-    "Stability: malformed height/hole payloads return typed errors with zero panics.",
+    "Outcome parity: EODTDLT1 height delta, surface override, and backward-compatible 1-bit tunnel hole mask match eod-recomp open_world.h contract.",
+    "Speed: incremental terrain paint/sculpt/hole patch + EODTDLT1 round-trip cooks in <150ms.",
+    "Stability: malformed EODTDLT1 magic/grid/extent and invalid brush parameters return typed errors with zero panics.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "terrain_paint_sculpt_holes_and_eodtdlt1_roundtrip_under_150ms",
+    "terrain_commands_dirty_undo_redo_and_persist_eodtdlt1",
+]
+negative_tests = [
+    "negative_terrain_rejects_corrupt_eodtdlt1_and_invalid_brush_params",
+]
+qa_probes = [
+    "wf2_terrain_paint_sculpt_holes_and_eodtdlt1",
+]
+human_signoff = true
 
 [[item]]
 id = "WF2-DECALS-01"

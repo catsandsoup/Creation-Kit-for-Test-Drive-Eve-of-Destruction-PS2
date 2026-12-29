@@ -4,8 +4,8 @@ use crate::commands::TrackEditMode;
 use crate::live_delta::LiveDeltaOp;
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use eod_formats::{
-    is_valid_affine_mat4, save_project_bundle, save_track_scene, EntityKind, EntityLayer, Mat4,
-    SceneEntity,
+    is_valid_affine_mat4, save_project_bundle, save_terrain_delta, save_track_scene, EntityKind,
+    EntityLayer, Mat4, SceneEntity,
 };
 
 impl StudioState {
@@ -224,6 +224,10 @@ impl StudioState {
             if let Some(scene) = &self.scene {
                 save_track_scene(&bundle_dir, &active_folder, scene)?;
             }
+        } else if self.active_mode == TrackEditMode::TerrainPaint {
+            if let Some(terrain) = &self.terrain {
+                save_terrain_delta(&bundle_dir, &active_folder, terrain)?;
+            }
         }
         save_project_bundle(&bundle_dir, proj)?;
         self.dirty_modes.remove(&self.active_mode);
@@ -242,6 +246,9 @@ impl StudioState {
 
         if let Some(scene) = &self.scene {
             save_track_scene(&bundle_dir, &active_folder, scene)?;
+        }
+        if let Some(terrain) = &self.terrain {
+            save_terrain_delta(&bundle_dir, &active_folder, terrain)?;
         }
         save_project_bundle(&bundle_dir, proj)?;
         self.dirty_modes.clear();

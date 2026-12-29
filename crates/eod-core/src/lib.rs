@@ -2,9 +2,11 @@
 
 pub mod commands;
 pub mod live_delta;
+mod project_ops;
 pub mod query;
 mod scene_ops;
 pub mod state;
+pub mod terrain_ops;
 mod viewport_ops;
 pub mod viewport_state;
 
@@ -15,6 +17,7 @@ pub use query::{
     StudioQuery, StudioQueryResponse,
 };
 pub use state::{CommandOutcome, StudioError, StudioState};
+pub use terrain_ops::{CoreTerrainBrush, CoreTerrainSculpt, TerrainSummary};
 pub use viewport_state::{
     GizmoSpace, RulerSegment, RulerState, SelectionDisplayMode, SnappingSettings,
     ViewportProjection, ViewportTool, ViewportToolState,

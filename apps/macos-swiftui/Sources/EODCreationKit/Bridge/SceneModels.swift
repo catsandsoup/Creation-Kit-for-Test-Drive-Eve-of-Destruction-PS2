@@ -85,6 +85,40 @@ struct SceneEntity: Decodable, Sendable, Identifiable, Equatable {
     }
 }
 
+struct TerrainLayerDef: Decodable, Sendable, Equatable, Identifiable {
+    let name: String
+    let surface: String
+    let tiling: [Float]
+    let visible: Bool
+    let textureKey: String?
+    var id: String { name }
+
+    enum CodingKeys: String, CodingKey {
+        case name, surface, tiling, visible
+        case textureKey = "texture_key"
+    }
+}
+
+struct TerrainSummary: Decodable, Sendable, Equatable {
+    let gridN: UInt32
+    let extentM: Float
+    let minHeight: Float
+    let maxHeight: Float
+    let paintedCells: Int
+    let holeCount: Int
+    let layers: [TerrainLayerDef]
+
+    enum CodingKeys: String, CodingKey {
+        case layers
+        case gridN = "grid_n"
+        case extentM = "extent_m"
+        case minHeight = "min_height"
+        case maxHeight = "max_height"
+        case paintedCells = "painted_cells"
+        case holeCount = "hole_count"
+    }
+}
+
 struct ActiveSceneSnapshot: Decodable, Sendable, Equatable {
     let bundleDir: String
     let projectName: String
@@ -98,9 +132,10 @@ struct ActiveSceneSnapshot: Decodable, Sendable, Equatable {
     let chaosCount: Int
     let entities: [SceneEntity]
     let viewport: ViewportToolState
+    let terrain: TerrainSummary?
 
     enum CodingKeys: String, CodingKey {
-        case mode, dirty, entities, viewport
+        case mode, dirty, entities, viewport, terrain
         case bundleDir = "bundle_dir"
         case projectName = "project_name"
         case activeTrackId = "active_track_id"

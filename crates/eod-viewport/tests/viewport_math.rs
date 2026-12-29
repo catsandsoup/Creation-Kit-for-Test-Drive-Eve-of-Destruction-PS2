@@ -21,6 +21,7 @@ fn sample_snapshot(tool: ViewportTool) -> ActiveSceneSnapshot {
         chaos_count: 0,
         entities: Vec::new(),
         viewport,
+        terrain: None,
     }
 }
 

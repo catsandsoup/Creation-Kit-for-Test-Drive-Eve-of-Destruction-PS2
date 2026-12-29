@@ -11,6 +11,7 @@ pub mod retail_tex;
 mod retail_vif;
 pub mod rst0;
 pub mod scene;
+pub mod terrain;
 
 pub use bundle::{
     create_project_bundle, load_project_bundle, move_bundle_to_trash, save_project_bundle,
@@ -37,4 +38,10 @@ pub use scene::{
     compose_affine_mat4, is_valid_affine_mat4, load_track_scene, save_track_scene, EntityKind,
     Mat4, SceneEntity, SceneError, TrackSceneFile, MAT4_IDENTITY, SCENE_FILENAME,
     SCENE_SCHEMA_VERSION,
+};
+pub use terrain::{
+    decode_eodtdlt1, default_wf2_terrain_layers, encode_eodtdlt1, load_terrain_delta,
+    save_terrain_delta, TerrainDeltaFile, TerrainError, TerrainLayerDef, TerrainSurface,
+    DEFAULT_TERRAIN_GRID_N, EODTDLT1_MAGIC, MAX_TERRAIN_GRID_N, SURFACE_AUTO,
+    TERRAIN_DELTA_FILENAME, TERRAIN_LAYERS_FILENAME,
 };

@@ -4,6 +4,7 @@
 //! referencing `reference/PARITY_LEDGER.toml` (enforced by `cargo xtask harness-check`).
 
 use crate::live_delta::BatchSpawnItem;
+use crate::terrain_ops::{CoreTerrainBrush, CoreTerrainSculpt};
 use crate::viewport_state::{
     GizmoSpace, SelectionDisplayMode, ViewportProjection, ViewportTool,
 };
@@ -174,6 +175,58 @@ pub enum StudioCommand {
         layer: EntityLayer,
         items: Vec<BatchSpawnItem>,
     },
+    /// ledger: WF2-TERRAIN-01
+    PaintTerrainStroke {
+        brush: CoreTerrainBrush,
+        layer_index: usize,
+        x: f32,
+        z: f32,
+        radius_m: f32,
+        #[serde(default = "default_one")]
+        opacity: f32,
+        #[serde(default = "default_half")]
+        falloff: f32,
+        #[serde(default = "default_smooth_size")]
+        smooth_size: u32,
+    },
+    /// ledger: WF2-TERRAIN-01
+    FillTerrainLayer { layer_index: usize },
+    /// ledger: WF2-TERRAIN-01
+    SculptTerrainStroke {
+        tool: CoreTerrainSculpt,
+        x: f32,
+        z: f32,
+        radius_m: f32,
+        #[serde(default = "default_one")]
+        strength: f32,
+        #[serde(default = "default_half")]
+        falloff: f32,
+        #[serde(default)]
+        target_y: Option<f32>,
+        #[serde(default)]
+        ramp_end: Option<[f32; 3]>,
+    },
+    /// ledger: WF2-TERRAIN-01
+    SetTerrainHole {
+        x: f32,
+        z: f32,
+        radius_m: f32,
+        #[serde(default = "default_true")]
+        punch_hole: bool,
+    },
+}
+
+fn default_one() -> f32 {
+    1.0
+}
+fn default_half() -> f32 {
+    0.5
+}
+fn default_smooth_size() -> u32 {
+    5
+}
+fn default_true() -> bool {
+    true
 }
 
 fn default_version() -> String {

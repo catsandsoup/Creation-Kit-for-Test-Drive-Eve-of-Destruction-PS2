@@ -285,7 +285,9 @@ struct TrackEditorView: View {
 
     @ViewBuilder
     private var inspectorPane: some View {
-        if let entity = model.selectedEntity {
+        if scene.mode == .terrainPaint, let terrain = scene.terrain {
+            TerrainPaintPanelView(model: model, terrain: terrain)
+        } else if let entity = model.selectedEntity {
             EntityInspectorView(model: model, entity: entity)
         } else {
             ContentUnavailableView(

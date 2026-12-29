@@ -3,6 +3,7 @@
 
 use crate::commands::TrackEditMode;
 use crate::state::StudioState;
+use crate::terrain_ops::TerrainSummary;
 use crate::viewport_state::ViewportToolState;
 use eod_formats::{
     decode_texture, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
@@ -89,6 +90,8 @@ pub struct ActiveSceneSnapshot {
     pub chaos_count: usize,
     pub entities: Vec<SceneEntity>,
     pub viewport: ViewportToolState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<TerrainSummary>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -218,6 +221,7 @@ pub fn execute_query(state: &StudioState, query: StudioQuery) -> Result<StudioQu
                     chaos_count,
                     entities: scene.entities.clone(),
                     viewport: state.viewport().clone(),
+                    terrain: state.terrain().map(TerrainSummary::from_delta),
                 },
             })
         }

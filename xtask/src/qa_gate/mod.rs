@@ -20,6 +20,7 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "eod_retail_catalog_sanity",
     "wf2_edit_scene_skew_and_clean_chaos",
     "wf2_view_tools_drop_forge_and_ruler",
+    "wf2_terrain_paint_sculpt_holes_and_eodtdlt1",
     "eod_live_stripped_env_eodf_and_f4",
     "wf2_view_live_freecam_and_input_socket",
     "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",

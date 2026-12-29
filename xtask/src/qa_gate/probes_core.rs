@@ -163,6 +163,42 @@ pub fn run_cli_authoring_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResul
             Ok("Drop-to-Ground persisted y=0.50m and viewport/ruler commands executed".to_string())
         });
         results.push(p3);
+
+        // Probe 4: WF2-TERRAIN-01 (Fill + Paint + Sculpt + 1-Bit Tunnel Hole + EODTDLT1 persistence)
+        let p4 = run_timed(
+            "wf2_terrain_paint_sculpt_holes_and_eodtdlt1",
+            "cli_authoring",
+            "WF2-TERRAIN-01",
+            || {
+                let _ = run_cli_json(
+                    cli,
+                    &["exec-json", "--bundle", &bundle, r#"{"cmd":"fill_terrain_layer","layer_index":4}"#],
+                )?;
+                let _ = run_cli_json(
+                    cli,
+                    &["exec-json", "--bundle", &bundle, r#"{"cmd":"sculpt_terrain_stroke","tool":"raise","x":0.0,"z":0.0,"radius_m":25.0,"strength":4.0,"falloff":0.5}"#],
+                )?;
+                let _ = run_cli_json(
+                    cli,
+                    &["exec-json", "--bundle", &bundle, r#"{"cmd":"set_terrain_hole","x":30.0,"z":0.0,"radius_m":15.0,"punch_hole":true}"#],
+                )?;
+                let snap = run_cli_json(cli, &["scene-status", "--bundle", &bundle])?;
+                let holes = snap["snapshot"]["terrain"]["hole_count"].as_u64().unwrap_or(0);
+                let max_h = snap["snapshot"]["terrain"]["max_height"].as_f64().unwrap_or(0.0);
+                ensure!(holes > 0, "expected tunnel holes > 0, got {holes}");
+                ensure!(max_h > 1.0, "expected sculpted max_height > 1.0m, got {max_h}");
+                let tracks_dir = Path::new(&bundle).join("source/tracks");
+                let bin_path = std::fs::read_dir(&tracks_dir)?
+                    .filter_map(Result::ok)
+                    .map(|e| e.path().join("terrain_delta.bin"))
+                    .find(|p| p.is_file())
+                    .context("terrain_delta.bin not found under source/tracks/*/")?;
+                let bytes = std::fs::read(&bin_path)?;
+                ensure!(bytes.starts_with(b"EODTDLT1"), "terrain_delta.bin missing EODTDLT1 magic");
+                Ok(format!("EODTDLT1 persisted (max_h={max_h:.1}m, {holes} tunnel hole cells)"))
+            },
+        );
+        results.push(p4);
     }
 
     results

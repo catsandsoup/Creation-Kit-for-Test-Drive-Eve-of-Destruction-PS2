@@ -2,13 +2,11 @@
 
 use crate::commands::{StudioCommand, TrackEditMode};
 use crate::live_delta::LiveDeltaOp;
-use crate::scene_ops::{active_track_folder, initial_scene_for_project};
 use crate::viewport_state::ViewportToolState;
 use eod_formats::{
-    create_project_bundle, detect_retail_install, load_project_bundle, load_track_scene,
-    move_bundle_to_trash, query_catalog, save_project_bundle, save_track_scene,
-    scan_universal_library, slugify, track_id, AssetSearchResult, BundleError, EodProjectFile,
-    IndexError, MenuPictures, SceneError, TrackEntry, TrackSceneFile, UniversalCatalog,
+    detect_retail_install, query_catalog, scan_universal_library, AssetSearchResult, BundleError,
+    EodProjectFile, IndexError, SceneError, TerrainDeltaFile, TerrainError, TrackSceneFile,
+    UniversalCatalog,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -47,6 +45,8 @@ pub enum StudioError {
     Bundle(#[from] BundleError),
     #[error("scene error: {0}")]
     Scene(#[from] SceneError),
+    #[error("terrain error: {0}")]
+    Terrain(#[from] TerrainError),
     #[error("retail index error: {0}")]
     RetailIndex(#[from] IndexError),
 }
@@ -66,6 +66,7 @@ pub struct CommandOutcome {
 struct UndoSnapshot {
     project: EodProjectFile,
     scene: Option<TrackSceneFile>,
+    terrain: Option<TerrainDeltaFile>,
 }
 
 /// Single-owner document state for EOD Creation Kit.
@@ -74,6 +75,7 @@ pub struct StudioState {
     pub(crate) bundle_dir: Option<PathBuf>,
     pub(crate) project: Option<EodProjectFile>,
     pub(crate) scene: Option<TrackSceneFile>,
+    pub(crate) terrain: Option<TerrainDeltaFile>,
     pub(crate) catalog: Option<UniversalCatalog>,
     pub(crate) active_mode: TrackEditMode,
     pub(crate) dirty_modes: BTreeSet<TrackEditMode>,
@@ -91,6 +93,7 @@ impl Default for StudioState {
             bundle_dir: None,
             project: None,
             scene: None,
+            terrain: None,
             catalog: None,
             active_mode: TrackEditMode::SceneEdit,
             dirty_modes: BTreeSet::new(),
@@ -119,6 +122,10 @@ impl StudioState {
 
     pub fn scene(&self) -> Option<&TrackSceneFile> {
         self.scene.as_ref()
+    }
+
+    pub fn terrain(&self) -> Option<&TerrainDeltaFile> {
+        self.terrain.as_ref()
     }
 
     pub fn catalog(&self) -> Option<&UniversalCatalog> {
@@ -168,9 +175,25 @@ impl StudioState {
         self.undo_stack.push(UndoSnapshot {
             project,
             scene: self.scene.clone(),
+            terrain: self.terrain.clone(),
         });
         self.redo_stack.clear();
         Ok(())
+    }
+
+    pub(crate) fn clear_undo_history(&mut self) {
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+    }
+
+    pub(crate) fn clear_open_project(&mut self) {
+        self.bundle_dir = None;
+        self.project = None;
+        self.scene = None;
+        self.terrain = None;
+        self.dirty_modes.clear();
+        self.dirty = false;
+        self.clear_undo_history();
     }
 
     pub fn dispatch(&mut self, cmd: StudioCommand) -> Result<CommandOutcome, StudioError> {
@@ -185,186 +208,47 @@ impl StudioState {
                 game_mode,
                 weather,
                 origin,
-            } => {
-                let project = EodProjectFile::new(
-                    project_name,
-                    description,
-                    author,
-                    version,
-                    first_track_name,
-                    game_mode,
-                    weather,
-                    origin,
-                );
-                let bundle_dir = create_project_bundle(&parent_dir, &project)?;
-                let tid = project.active_track_id.clone().unwrap_or_default();
-                let folder = active_track_folder(&project);
-                let scene = initial_scene_for_project(&project, &tid);
-                save_track_scene(&bundle_dir, &folder, &scene)?;
-                self.bundle_dir = Some(bundle_dir.clone());
-                self.project = Some(project);
-                self.scene = Some(scene);
-                self.active_mode = TrackEditMode::SceneEdit;
-                self.dirty_modes.clear();
-                self.dirty = false;
-                self.undo_stack.clear();
-                self.redo_stack.clear();
-                Ok(self.outcome(format!("Created project bundle at {}", bundle_dir.display())))
-            }
-            StudioCommand::OpenProject { bundle_dir } => {
-                let project = load_project_bundle(&bundle_dir)?;
-                let tid = project.active_track_id.clone().unwrap_or_default();
-                let folder = active_track_folder(&project);
-                let mut scene = load_track_scene(&bundle_dir, &folder, &tid)?;
-                if scene.entities.is_empty() {
-                    let seeded = initial_scene_for_project(&project, &tid);
-                    if !seeded.entities.is_empty() {
-                        scene = seeded;
-                        let _ = save_track_scene(&bundle_dir, &folder, &scene);
-                    }
-                }
-                self.bundle_dir = Some(bundle_dir.clone());
-                self.project = Some(project);
-                self.scene = Some(scene);
-                self.active_mode = TrackEditMode::SceneEdit;
-                self.dirty_modes.clear();
-                self.dirty = false;
-                self.undo_stack.clear();
-                self.redo_stack.clear();
-                Ok(self.outcome(format!("Opened project bundle at {}", bundle_dir.display())))
-            }
+            } => self.exec_create_project(
+                parent_dir,
+                project_name,
+                description,
+                author,
+                version,
+                first_track_name,
+                game_mode,
+                weather,
+                origin,
+            ),
+            StudioCommand::OpenProject { bundle_dir } => self.exec_open_project(bundle_dir),
             StudioCommand::UpdateProjectSettings {
                 description,
                 author,
                 version,
                 thumbnail_path,
-            } => {
-                self.push_undo_snapshot()?;
-                let proj = self.project.as_mut().ok_or(StudioError::NoProjectOpen)?;
-                if let Some(d) = description {
-                    proj.settings.description = d;
-                }
-                if let Some(a) = author {
-                    proj.settings.author = a;
-                }
-                if let Some(v) = version {
-                    proj.settings.version = v;
-                }
-                if let Some(t) = thumbnail_path {
-                    proj.settings.thumbnail_path = t;
-                }
-                self.dirty = true;
-                Ok(self.outcome("Updated project settings".to_string()))
-            }
+            } => self.exec_update_project_settings(description, author, version, thumbnail_path),
             StudioCommand::AddTrack {
                 track_name,
                 game_mode,
                 weather,
                 origin,
-            } => {
-                if track_name.trim().is_empty() || track_name.contains(' ') {
-                    return Err(StudioError::InvalidTrackName(track_name));
-                }
-                let proj_slug = self
-                    .project
-                    .as_ref()
-                    .ok_or(StudioError::NoProjectOpen)?
-                    .settings
-                    .slug
-                    .clone();
-                let tid = track_id(&proj_slug, &track_name);
-                if self
-                    .project
-                    .as_ref()
-                    .unwrap()
-                    .tracks
-                    .iter()
-                    .any(|t| t.track_id == tid)
-                {
-                    return Err(StudioError::DuplicateTrack(tid));
-                }
-                self.push_undo_snapshot()?;
-                let track_slug = slugify(&track_name);
-                let entry = TrackEntry {
-                    name: track_name,
-                    track_id: tid.clone(),
-                    folder: format!("source/tracks/{track_slug}/"),
-                    game_mode,
-                    weather,
-                    origin,
-                    menu_pictures: MenuPictures::default(),
-                };
-                let proj = self.project.as_mut().unwrap();
-                proj.tracks.push(entry);
-                proj.active_track_id = Some(tid.clone());
-                self.scene = Some(TrackSceneFile::empty(&tid));
-                self.dirty = true;
-                Ok(self.outcome(format!("Added track `{tid}`")))
-            }
-            StudioCommand::RemoveTrack { track_id } => {
-                let proj = self.project.as_ref().ok_or(StudioError::NoProjectOpen)?;
-                if proj.active_track_id.as_deref() == Some(track_id.as_str()) {
-                    return Err(StudioError::CannotRemoveActiveTrack(track_id));
-                }
-                if !proj.tracks.iter().any(|t| t.track_id == track_id) {
-                    return Err(StudioError::TrackNotFound(track_id));
-                }
-                self.push_undo_snapshot()?;
-                self.project
-                    .as_mut()
-                    .unwrap()
-                    .tracks
-                    .retain(|t| t.track_id != track_id);
-                self.dirty = true;
-                Ok(self.outcome(format!("Removed track `{track_id}`")))
-            }
-            StudioCommand::SaveProject => {
-                let bundle_dir = self
-                    .bundle_dir
-                    .as_ref()
-                    .ok_or(StudioError::NoProjectOpen)?
-                    .clone();
-                let proj = self.project.as_ref().ok_or(StudioError::NoProjectOpen)?;
-                save_project_bundle(&bundle_dir, proj)?;
-                if let Some(scene) = &self.scene {
-                    let folder = active_track_folder(proj);
-                    save_track_scene(&bundle_dir, &folder, scene)?;
-                }
-                self.dirty_modes.clear();
-                self.dirty = false;
-                Ok(self.outcome(format!("Saved project to {}", bundle_dir.display())))
-            }
+            } => self.exec_add_track(track_name, game_mode, weather, origin),
+            StudioCommand::RemoveTrack { track_id } => self.exec_remove_track(track_id),
+            StudioCommand::SaveProject => self.exec_save_project(),
             StudioCommand::RemoveProjectToTrash {
                 bundle_dir,
                 trash_dir,
-            } => {
-                let trashed = move_bundle_to_trash(&bundle_dir, trash_dir.as_deref())?;
-                if self.bundle_dir.as_deref() == Some(bundle_dir.as_path()) {
-                    self.bundle_dir = None;
-                    self.project = None;
-                    self.scene = None;
-                    self.dirty_modes.clear();
-                    self.dirty = false;
-                    self.undo_stack.clear();
-                    self.redo_stack.clear();
-                }
-                Ok(CommandOutcome {
-                    message: format!("Moved project to Trash: {}", trashed.display()),
-                    bundle_dir: Some(trashed),
-                    dirty: false,
-                    search_result: None,
-                })
-            }
+            } => self.exec_remove_project_to_trash(bundle_dir, trash_dir),
             StudioCommand::Undo => {
                 let prev = self.undo_stack.pop().ok_or(StudioError::NothingToUndo)?;
                 if let Some(curr_proj) = self.project.replace(prev.project) {
-                    let curr_scene = self.scene.take();
                     self.redo_stack.push(UndoSnapshot {
                         project: curr_proj,
-                        scene: curr_scene,
+                        scene: self.scene.take(),
+                        terrain: self.terrain.take(),
                     });
                 }
                 self.scene = prev.scene;
+                self.terrain = prev.terrain;
                 self.mark_mode_dirty(self.active_mode);
                 self.record_full_resync();
                 Ok(self.outcome("Undid last change".to_string()))
@@ -372,13 +256,14 @@ impl StudioState {
             StudioCommand::Redo => {
                 let next = self.redo_stack.pop().ok_or(StudioError::NothingToRedo)?;
                 if let Some(curr_proj) = self.project.replace(next.project) {
-                    let curr_scene = self.scene.take();
                     self.undo_stack.push(UndoSnapshot {
                         project: curr_proj,
-                        scene: curr_scene,
+                        scene: self.scene.take(),
+                        terrain: self.terrain.take(),
                     });
                 }
                 self.scene = next.scene;
+                self.terrain = next.terrain;
                 self.mark_mode_dirty(self.active_mode);
                 self.record_full_resync();
                 Ok(self.outcome("Redid change".to_string()))
@@ -458,6 +343,16 @@ impl StudioState {
             }
             StudioCommand::BatchSpawnEntities { layer, items } => {
                 self.exec_batch_spawn_entities(layer, items)
+            }
+            StudioCommand::PaintTerrainStroke { brush, layer_index, x, z, radius_m, opacity, falloff, smooth_size } => {
+                self.exec_paint_terrain(brush, layer_index, x, z, radius_m, opacity, falloff, smooth_size)
+            }
+            StudioCommand::FillTerrainLayer { layer_index } => self.exec_fill_terrain_layer(layer_index),
+            StudioCommand::SculptTerrainStroke { tool, x, z, radius_m, strength, falloff, target_y, ramp_end } => {
+                self.exec_sculpt_terrain(tool, x, z, radius_m, strength, falloff, target_y, ramp_end)
+            }
+            StudioCommand::SetTerrainHole { x, z, radius_m, punch_hole } => {
+                self.exec_set_terrain_hole(x, z, radius_m, punch_hole)
             }
         }
     }
