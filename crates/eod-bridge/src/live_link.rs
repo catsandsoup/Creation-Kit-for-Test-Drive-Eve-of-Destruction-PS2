@@ -149,7 +149,10 @@ impl LiveLinkClient {
         timeout: Duration,
     ) -> Result<Value, LiveLinkError> {
         match mode {
-            SimMode::EditPaused => self.send_request(&json!({ "cmd": "sim", "op": "pause" }), timeout),
+            SimMode::EditPaused => {
+                let _ = self.send_request(&json!({ "cmd": "sim", "op": "pause" }), timeout)?;
+                self.set_freecam(true, None, timeout)
+            }
             SimMode::EditLive => {
                 let _ = self.send_request(&json!({ "cmd": "sim", "op": "resume" }), timeout)?;
                 self.set_freecam(true, None, timeout)
@@ -427,7 +430,10 @@ pub fn set_freecam(
 /// Applies `SimMode` (`edit_live` | `edit_paused` | `drive`) over Live Link (`F4` toggle).
 pub fn apply_sim_mode(port: u16, mode: SimMode, timeout: Duration) -> Result<Value, LiveLinkError> {
     match mode {
-        SimMode::EditPaused => send_request(port, &json!({ "cmd": "sim", "op": "pause" }), timeout),
+        SimMode::EditPaused => {
+            let _ = send_request(port, &json!({ "cmd": "sim", "op": "pause" }), timeout)?;
+            set_freecam(port, true, None, timeout)
+        }
         SimMode::EditLive => {
             let _ = send_request(port, &json!({ "cmd": "sim", "op": "resume" }), timeout)?;
             set_freecam(port, true, None, timeout)

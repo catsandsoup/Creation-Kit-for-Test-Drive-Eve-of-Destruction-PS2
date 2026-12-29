@@ -209,3 +209,48 @@ fn negative_scene_view_rejects_invalid_snapping_ruler_and_frozen_drops() {
     });
     assert!(matches!(oob, Err(StudioError::InvalidViewportParam(_))));
 }
+
+#[test]
+fn one_drag_is_one_undo_step_and_cancel_leaves_nothing() {
+    use eod_core::LiveDeltaOp;
+    let (_dir, mut studio) = open_test_studio();
+    let at = |x: f32| compose_affine_mat4([x, 0.0, 0.0], [0.0; 3], [1.0; 3], [0.0; 3]);
+    let spawn = StudioCommand::SpawnEntity {
+        name: "Crate".into(),
+        kind: EntityKind::AssetProp,
+        layer: EntityLayer::Permanent,
+        asset_key: Some("univ/RES/RACE/W_tire.mod".into()),
+        transform: at(0.0),
+    };
+    studio.dispatch(spawn).unwrap();
+    let id = studio.scene().unwrap().entities[0].id;
+    studio.take_pending_deltas();
+    let x = |s: &StudioState| s.scene().unwrap().entities[0].transform[12];
+    let drag = |s: &mut StudioState, to: &[f32]| {
+        s.dispatch(StudioCommand::BeginGesture).unwrap();
+        for &x in to {
+            s.dispatch(StudioCommand::SetEntityTransform { entity_id: id, transform: at(x) }).unwrap();
+        }
+    };
+
+    drag(&mut studio, &[1.0, 2.0, 3.0]);
+    studio.dispatch(StudioCommand::EndGesture { cancel: false }).unwrap();
+    // Mid-drag positions are marked as such; the last one asks the game to settle it.
+    let grabbing: Vec<bool> = studio
+        .take_pending_deltas()
+        .iter()
+        .map(|d| matches!(d, LiveDeltaOp::EntityTransform { grabbing: true, .. }))
+        .collect();
+    assert_eq!(grabbing, [true, true, true, false]);
+
+    drag(&mut studio, &[9.0]);
+    studio.dispatch(StudioCommand::EndGesture { cancel: true }).unwrap();
+    assert_eq!(x(&studio), 3.0, "cancel puts it back");
+    assert!(studio.dispatch(StudioCommand::Redo).is_err(), "a cancelled drag cannot be redone");
+    assert!(studio.dispatch(StudioCommand::EndGesture { cancel: false }).is_err(), "nothing to end");
+
+    studio.dispatch(StudioCommand::Undo).unwrap();
+    assert_eq!(x(&studio), 0.0, "one Undo takes back the whole drag");
+    studio.dispatch(StudioCommand::Redo).unwrap();
+    assert_eq!(x(&studio), 3.0);
+}

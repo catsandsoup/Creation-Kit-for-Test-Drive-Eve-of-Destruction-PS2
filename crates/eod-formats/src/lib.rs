@@ -52,7 +52,10 @@ pub use project::{
     MenuPictures, ProjectSettings, TrackEntry, TrackOrigin, WeatherPreset,
     EODPROJ_SCHEMA_VERSION,
 };
-pub use retail_detect::{default_kit_cache_dir, detect_retail_install, RetailInstallStatus};
+pub use retail_detect::{
+    choose_game, chosen_game_file, default_kit_cache_dir, detect_retail_install, read_chosen_game,
+    RetailInstallStatus,
+};
 pub use retail_index::{
     load_catalog_cache, save_catalog_cache, scan_universal_library, CatalogMaterialEntry,
     CatalogObjectEntry, CatalogTextureEntry, IndexError, RetailTrackTemplate, UniversalCatalog,

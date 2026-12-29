@@ -1,7 +1,7 @@
 //! Isolated `eod-recomp` process supervisor with MoltenVK env injection, bounded stderr capture,
 //! crash detection, and 1-click Relaunch & Re-sync.
 
-use crate::frame_stream::{ViewportSurfaceDescriptor, EODF_MAX_HEIGHT, EODF_MAX_WIDTH};
+use crate::frame_stream::{parse_eodf_header, ViewportSurfaceDescriptor, EODF_MAX_HEIGHT, EODF_HEADER_SIZE, EODF_MAX_WIDTH};
 use crate::input_socket::EditorInputSender;
 use crate::launch_env::{
     inject_macos_vulkan_env, direct_start, resolve_executable_in_bundle,
@@ -10,18 +10,18 @@ use crate::launch_env::{
 use crate::live_link::{
     FreecamStreamer, LiveLinkClient, SimMode, DEFAULT_LIVE_PORT,
 };
-use crate::world_query::GameLink;
+use crate::world_query::{game_view, GameLink};
 use eod_formats::{default_kit_cache_dir, detect_retail_install};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::fs;
 use std::net::TcpListener;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const MAX_STDERR_LINES: usize = 20;
 
@@ -68,6 +68,8 @@ pub struct EodSupervisor {
     exit_code: Option<i32>,
     stderr_ring: Arc<Mutex<VecDeque<String>>>,
     last_error: Option<String>,
+    /// When the status last looked at the picture stream, and the picture number it saw.
+    last_picture: Option<(Instant, u64)>,
 }
 
 impl Default for EodSupervisor {
@@ -89,7 +91,7 @@ impl EodSupervisor {
         let freecam_streamer = FreecamStreamer::start(Arc::clone(&live_client));
         Self {
             port,
-            sim_mode: SimMode::EditLive,
+            sim_mode: SimMode::EditPaused,
             child: None,
             eod_binary: install.eod_binary,
             disc_dir: install.disc_dir,
@@ -104,6 +106,7 @@ impl EodSupervisor {
             exit_code: None,
             stderr_ring: Arc::new(Mutex::new(VecDeque::with_capacity(MAX_STDERR_LINES))),
             last_error: None,
+            last_picture: None,
         }
     }
 
@@ -237,7 +240,7 @@ impl EodSupervisor {
             self.last_error = Some(e.to_string());
             return Err(e.to_string());
         }
-        self.freecam_auto_enabled = mode == SimMode::EditLive;
+        self.freecam_auto_enabled = mode != SimMode::Drive;
         self.last_error = None;
         Ok(self.poll_status())
     }
@@ -341,7 +344,9 @@ impl EodSupervisor {
             }
         }
 
-        let (connected, fps, frame_time_ms, renderer_backend, map_name, camera_pos) = {
+        let fps = self.pictures_per_second();
+        let frame_time_ms = if fps > 0.0 { 1000.0 / fps } else { 0.0 };
+        let (connected, renderer_backend, map_name, camera_pos) = {
             let telemetry_res = self
                 .live_client
                 .lock()
@@ -350,16 +355,18 @@ impl EodSupervisor {
             match telemetry_res {
                 Some(Ok(t)) => {
                     self.crashed = false;
-                    if self.sim_mode == SimMode::EditLive && !self.freecam_auto_enabled {
+                    // Take over the camera once the track is on screen; pausing earlier would stop
+                    // the game from loading it.
+                    let ready = game_view(&self.live_client).is_ok();
+                    if ready && self.sim_mode != SimMode::Drive && !self.freecam_auto_enabled {
                         if let Ok(mut cli) = self.live_client.lock() {
-                            if cli.set_freecam(true, None, Duration::from_millis(120)).is_ok() {
-                                self.freecam_auto_enabled = true;
-                            }
+                            self.freecam_auto_enabled =
+                                cli.apply_sim_mode(self.sim_mode, Duration::from_millis(400)).is_ok();
                         }
                     }
-                    (true, t.fps, t.frame_time_ms, t.renderer_backend, t.map_name, t.camera_pos)
+                    (ready, t.renderer_backend, t.map_name, t.camera_pos)
                 }
-                _ => (false, 0.0, 0.0, "plume_vulkan".to_string(), String::new(), None),
+                _ => (false, "plume_vulkan".to_string(), String::new(), None),
             }
         };
 
@@ -397,6 +404,22 @@ impl EodSupervisor {
             camera_pos,
             stderr_tail,
             last_error: self.last_error.clone(),
+        }
+    }
+
+    /// How fast new pictures arrive, measured between two status checks.
+    fn pictures_per_second(&mut self) -> f32 {
+        let mut header = [0u8; EODF_HEADER_SIZE];
+        let number = fs::File::open(&self.frame_stream_path)
+            .and_then(|mut f| f.read_exact(&mut header))
+            .ok()
+            .and_then(|()| parse_eodf_header(&header).ok())
+            .map(|h| h.sequence);
+        let now = number.map(|n| (Instant::now(), n));
+        let before = std::mem::replace(&mut self.last_picture, now);
+        match (before, now) {
+            (Some((t0, a)), Some((t1, b))) if b >= a => (b - a) as f32 / (t1 - t0).as_secs_f32().max(1e-3),
+            _ => 0.0,
         }
     }
 

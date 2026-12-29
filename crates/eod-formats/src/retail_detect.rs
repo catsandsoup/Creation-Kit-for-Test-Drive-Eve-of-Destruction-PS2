@@ -108,12 +108,45 @@ fn count_ext(dir: &Path, ext_lower: &str) -> usize {
         .count()
 }
 
+/// Where the kit remembers which game build to run.
+pub fn chosen_game_file() -> PathBuf {
+    let cache = default_kit_cache_dir();
+    cache.parent().unwrap_or(&cache).join("game_path.txt")
+}
+
+/// Remembers the game build to run. `None` goes back to finding the installed game.
+pub fn choose_game(file: &Path, game: Option<&Path>) -> std::io::Result<()> {
+    match game {
+        Some(path) if !path.exists() => Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("there is no game at {}", path.display()),
+        )),
+        Some(path) => {
+            if let Some(dir) = file.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(file, path.canonicalize()?.to_string_lossy().as_bytes())
+        }
+        None if file.exists() => std::fs::remove_file(file),
+        None => Ok(()),
+    }
+}
+
+/// The remembered game, unless it has since been moved or deleted.
+pub fn read_chosen_game(file: &Path) -> Option<PathBuf> {
+    let path = PathBuf::from(std::fs::read_to_string(file).ok()?.trim());
+    (path.is_absolute() && path.exists()).then_some(path)
+}
+
 fn detect_eod_binary() -> Option<PathBuf> {
     if let Ok(env_bin) = std::env::var("EOD_BIN") {
         let p = PathBuf::from(env_bin);
         if p.is_file() {
             return Some(p);
         }
+    }
+    if let Some(p) = read_chosen_game(&chosen_game_file()) {
+        return Some(p);
     }
     #[cfg(target_os = "macos")]
     {

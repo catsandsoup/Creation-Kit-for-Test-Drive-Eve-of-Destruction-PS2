@@ -16,7 +16,8 @@ fn loopback_live_link_roundtrip_and_f4_mode_toggle() {
     let port = listener.local_addr().unwrap().port();
 
     let server = thread::spawn(move || {
-        for _ in 0..5 {
+        let mut seen = Vec::new();
+        for _ in 0..6 {
             let Ok((mut stream, _)) = listener.accept() else {
                 break;
             };
@@ -38,7 +39,9 @@ fn loopback_live_link_roundtrip_and_f4_mode_toggle() {
                 _ => json!({"ok": false}),
             };
             write_frame(&mut stream, &reply).expect("write reply frame");
+            seen.push(format!("{cmd} {}{}", req["op"].as_str().unwrap_or(""), req["on"]));
         }
+        seen
     });
 
     let timeout = Duration::from_secs(2);
@@ -52,7 +55,9 @@ fn loopback_live_link_roundtrip_and_f4_mode_toggle() {
 
     apply_sim_mode(port, SimMode::EditPaused, timeout).expect("pause sim");
     apply_sim_mode(port, SimMode::Drive, timeout).expect("drive sim");
-    server.join().unwrap();
+    // Pausing frees the camera for editing; driving hands it back to the car before resuming.
+    let seen = server.join().unwrap();
+    assert_eq!(seen[2..], ["sim pausenull", "freecam true", "freecam false", "sim resumenull"]);
 }
 
 #[test]

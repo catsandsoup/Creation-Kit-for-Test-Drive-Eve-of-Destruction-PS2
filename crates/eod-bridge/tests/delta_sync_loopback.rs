@@ -120,14 +120,15 @@ fn cursor_pick_reads_the_games_own_camera_lens() {
         "view": {
             "u": [0.002130239962799113, -0.0005434630311518814, 0.0003465252782284623, -0.07493844514682714],
             "v": [0.00037539711723032963, -0.0028038656515734436, 0.0005487163853528402, 0.04855030931299596],
-            "w": [0.0016786832082691383, -0.0010852303898196691, 0.002453724360431231, 0.07966943230679124]
+            "w": [0.0016786832082691383, -0.0010852303898196691, 0.002453724360431231, 0.07966943230679124],
+            "eye": [48.0, 30.0, -52.0]
         }
     }));
     let link = Arc::new(Mutex::new(LiveLinkClient::new(port)));
     let hit = pick_world(&link, 0.72, 0.32, &[]).unwrap();
     server.join().unwrap();
     assert_eq!(hit.entity_id, Some(7));
-    let lens = hit.lens.expect("camera lens");
+    let lens = hit.view.and_then(|v| v.lens()).expect("camera lens");
     assert!((lens.fov_deg - 66.7).abs() < 0.1, "{lens:?}");
     assert!((lens.aspect - 1.54).abs() < 0.01, "{lens:?}");
 }

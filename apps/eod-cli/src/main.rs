@@ -1,6 +1,7 @@
 //! Headless CLI proving 100% of `StudioCommand`s execute with zero GUI/GPU dependencies.
 
 mod live_delta_cli;
+mod live_edit_smoke;
 
 use anyhow::{bail, Context, Result};
 use eod_bridge::{
@@ -8,7 +9,7 @@ use eod_bridge::{
 };
 use eod_core::{execute_query, StudioCommand, StudioQuery, StudioState};
 use eod_formats::{
-    compose_affine_mat4, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
+    choose_game, chosen_game_file, compose_affine_mat4, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
     query_catalog, AssetQuery, AssetTab, EntityKind, EntityLayer, GameMode,
     InitialGroundPlanePreset, TrackOrigin, WeatherPreset,
 };
@@ -29,6 +30,7 @@ fn main() -> Result<()> {
         "remove" => cmd_remove(&args[1..]),
         "exec-json" => cmd_exec_json(&args[1..]),
         "retail-detect" => cmd_retail_detect(&args[1..]),
+        "use-game" => cmd_use_game(&args[1..]),
         "index-retail" => cmd_index_retail(&args[1..]),
         "list-templates" => cmd_list_templates(&args[1..]),
         "search-assets" => cmd_search_assets(&args[1..]),
@@ -42,6 +44,7 @@ fn main() -> Result<()> {
         "live-mode" => cmd_live_mode(&args[1..]),
         "live-freecam" => cmd_live_freecam(&args[1..]),
         "live-smoke" => cmd_live_smoke(&args[1..]),
+        "live-edit-smoke" => live_edit_smoke::cmd_live_edit_smoke(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
             Ok(())
@@ -61,6 +64,7 @@ fn print_usage() {
          \x20 remove         --bundle <path.eodproj> [--trash-dir <dir>]\n\
          \x20 exec-json      [--bundle <path.eodproj>] '<json StudioCommand>'\n\
          \x20 retail-detect  [--disc <path>]\n\
+         \x20 use-game       <path to eod>|--auto\n\
          \x20 index-retail   [--disc <path>] [--cache <dir>]\n\
          \x20 list-templates [--cache <dir>]\n\
          \x20 search-assets  --tab objects|materials|textures|decals|all [--q <query>] [--category <cat>] [--limit <n>] [--cache <dir>]"
@@ -180,6 +184,14 @@ fn cmd_retail_detect(args: &[String]) -> Result<()> {
     let status = detect_retail_install(disc.as_deref());
     println!("{}", serde_json::to_string_pretty(&status)?);
     Ok(())
+}
+
+/// Remembers which game build the kit runs.
+fn cmd_use_game(args: &[String]) -> Result<()> {
+    let game = args.first().context("use-game needs a path, or --auto")?;
+    let path = (game != "--auto").then(|| PathBuf::from(game));
+    choose_game(&chosen_game_file(), path.as_deref())?;
+    cmd_retail_detect(&[])
 }
 
 fn cmd_index_retail(args: &[String]) -> Result<()> {

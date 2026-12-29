@@ -1,10 +1,12 @@
 //! Undo/Redo history. One entry per user action: a whole drag is a single step.
 
+use crate::live_delta::LiveDeltaOp;
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use eod_formats::{
-    DecalContainerFile, EodProjectFile, FoliagePainterFile, NavigationFile, SplineFile,
+    DecalContainerFile, EodProjectFile, FoliagePainterFile, Mat4, NavigationFile, SplineFile,
     TerrainDeltaFile, TrackSceneFile,
 };
+use std::collections::HashMap;
 
 /// Oldest steps are dropped past this, so a long session cannot eat all memory.
 const MAX_UNDO_STEPS: usize = 200;
@@ -35,6 +37,20 @@ impl StudioState {
 
     pub fn can_redo(&self) -> bool {
         !self.history.redo.is_empty()
+    }
+
+    pub(crate) fn gesture_is_open(&self) -> bool {
+        self.history.gesture_open
+    }
+
+    fn moved_since_last_step(&self) -> Vec<(u64, Mat4)> {
+        let before = self.history.undo.last().and_then(|s| s.scene.as_ref());
+        let (Some(before), Some(now)) = (before, self.scene.as_ref()) else {
+            return Vec::new();
+        };
+        let old: HashMap<u64, &Mat4> = before.entities.iter().map(|e| (e.id, &e.transform)).collect();
+        let moved = now.entities.iter().filter(|e| old.get(&e.id).is_some_and(|t| **t != e.transform));
+        moved.map(|e| (e.id, e.transform)).collect()
     }
 
     fn snapshot(&self) -> Result<Snapshot, StudioError> {
@@ -93,6 +109,10 @@ impl StudioState {
                 self.restore(prev);
             }
             return Ok(self.outcome("Cancelled".to_string()));
+        }
+        // Positions sent mid-drag skipped the collision update; send where things came to rest.
+        for (entity_id, transform) in self.moved_since_last_step() {
+            self.record_delta(LiveDeltaOp::EntityTransform { entity_id, transform, grabbing: false });
         }
         Ok(self.outcome("Finished edit".to_string()))
     }

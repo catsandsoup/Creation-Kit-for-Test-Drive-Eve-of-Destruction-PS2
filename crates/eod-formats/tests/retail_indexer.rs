@@ -116,3 +116,21 @@ fn truncated_and_corrupt_rst0_tex_and_graf_return_errors_without_panicking() {
     assert!(eod_formats::retail_mesh::decode_model_file(&[0u8; 16]).is_none());
     assert!(eod_formats::retail_mesh::parse_scene_graph(&[0u8; 4], false).is_none());
 }
+
+#[test]
+fn chosen_game_is_remembered_until_it_disappears() {
+    use eod_formats::{choose_game, read_chosen_game};
+    let tmp = tempdir().unwrap();
+    let (file, game) = (tmp.path().join("kit/game_path.txt"), tmp.path().join("eod"));
+    assert!(choose_game(&file, Some(&game)).is_err(), "a missing game must be refused");
+    assert_eq!(read_chosen_game(&file), None);
+
+    std::fs::write(&game, b"game").unwrap();
+    choose_game(&file, Some(&game)).unwrap();
+    assert_eq!(read_chosen_game(&file), Some(game.canonicalize().unwrap()));
+    std::fs::remove_file(&game).unwrap();
+    assert_eq!(read_chosen_game(&file), None, "a deleted game must not be started");
+
+    choose_game(&file, None).unwrap();
+    assert!(!file.exists());
+}

@@ -83,7 +83,7 @@ impl StudioState {
         self.record_delta(LiveDeltaOp::EntityTransform {
             entity_id,
             transform,
-            grabbing: false,
+            grabbing: self.gesture_is_open(),
         });
         Ok(self.outcome(format!("Updated transform for entity #{entity_id}")))
     }

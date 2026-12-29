@@ -11,15 +11,7 @@ use std::time::{Duration, Instant};
 pub fn run_live_viewport_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResult> {
     let start = Instant::now();
 
-    // Check if eod binary is installed before launching.
-    let detect_out = Command::new(cli).args(["retail-detect"]).output();
-    let has_eod = detect_out
-        .ok()
-        .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
-        .and_then(|v| v["eod_binary"].as_str().map(|s| !s.is_empty()))
-        .unwrap_or(false);
-
-    if !has_eod {
+    if !has_game(cli, sandbox) {
         let ms = start.elapsed().as_millis() as u64;
         return vec![
             ProbeResult::precondition_missing(
@@ -27,7 +19,7 @@ pub fn run_live_viewport_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResul
                 "live_viewport",
                 "EOD-LIVE-01",
                 ms,
-                "eod-recomp binary not installed on this machine",
+                NO_GAME,
             ),
             ProbeResult::skipped(
                 "wf2_view_live_freecam_and_input_socket",
@@ -62,7 +54,7 @@ pub fn run_live_viewport_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResul
     // Launch `eod-cli live-smoke` under exact macOS Finder stripped env (`cwd = "/"`, `env_clear()`).
     // Note: use_real_home = true so eod-recomp's auto-detection finds ~/Documents/GitHub/eod-recomp
     // and its retail disc just like a Finder-launched app, while port & shm stay isolated by pid/port.
-    let mut cmd = sandbox.finder_stripped_command(cli, true);
+    let mut cmd = game_command(cli, sandbox);
     cmd.args(["live-smoke", "--port", &port.to_string()]);
 
     let output = match ProcessGroupGuard::spawn(cmd)
@@ -185,104 +177,55 @@ fn check_freecam_and_input(val: &Value, elapsed_ms: u64) -> ProbeResult {
     }
 }
 
-/// Real loopback TCP E2E probe for `EOD-LIVE-02`: runs `eod-cli batch-spawn --count 3000 --live-port`
-/// against a real loopback socket and verifies `EODB` binary framing + `<150ms` sync with zero reload.
+/// Edits a real running game (`EOD-LIVE-02`): places, clicks, drags, undoes and deletes objects,
+/// drops a car on one, and checks each result by looking into the game's world.
 pub fn run_live_delta_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
-    use std::thread;
-
+    const ID: &str = "eod_live_delta_gizmo_batch_bvh_and_clean_chaos";
     let start = Instant::now();
+    let ms = || start.elapsed().as_millis() as u64;
+    if !has_game(cli, sandbox) {
+        return ProbeResult::precondition_missing(ID, "live_viewport", "EOD-LIVE-02", ms(), NO_GAME);
+    }
     let res = (|| -> Result<String> {
-        let proj_dir = sandbox.projects_dir.join("delta_probe");
-        std::fs::create_dir_all(&proj_dir)?;
-        let out_new = Command::new(cli)
-            .args([
-                "new",
-                "--dir",
-                &proj_dir.to_string_lossy(),
-                "--name",
-                "DeltaProbe",
-                "--track",
-                "Track1",
-            ])
-            .output()?;
-        ensure!(out_new.status.success(), "eod-cli new failed");
-        let new_val: Value = serde_json::from_slice(&out_new.stdout)?;
-        let bundle = new_val["bundle_dir"]
-            .as_str()
-            .map(std::path::PathBuf::from)
-            .context("missing bundle_dir in eod-cli new output")?;
-
-        let listener = TcpListener::bind("127.0.0.1:0")?;
-        let port = listener.local_addr()?.port();
-        let server = thread::spawn(move || -> Result<(bool, u32)> {
-            let (mut stream, _) = listener.accept()?;
-            let mut hdr = [0u8; 4];
-            stream.read_exact(&mut hdr)?;
-            let len = u32::from_le_bytes(hdr) as usize;
-            let mut buf = vec![0u8; len];
-            stream.read_exact(&mut buf)?;
-            let is_eodb = buf.len() >= 12 && &buf[0..4] == b"EODB";
-            let count = if is_eodb {
-                u32::from_le_bytes([buf[8], buf[9], buf[10], buf[11]])
-            } else {
-                0
-            };
-            let reply = br#"{"ok":true}"#;
-            stream.write_all(&(reply.len() as u32).to_le_bytes())?;
-            stream.write_all(reply)?;
-            stream.flush()?;
-            Ok((is_eodb, count))
-        });
-
-        let out_batch = Command::new(cli)
-            .args([
-                "batch-spawn",
-                "--bundle",
-                &bundle.to_string_lossy(),
-                "--count",
-                "3000",
-                "--layer",
-                "chaos",
-                "--live-port",
-                &port.to_string(),
-            ])
-            .output()?;
-        ensure!(
-            out_batch.status.success(),
-            "eod-cli batch-spawn failed: {}",
-            String::from_utf8_lossy(&out_batch.stderr)
-        );
-        let (is_eodb, count) = server
-            .join()
-            .map_err(|_| anyhow::anyhow!("loopback server panicked"))??;
-        ensure!(is_eodb, "expected EODB binary frame for 3,000-prop batch");
-        ensure!(count == 3000, "expected 3000 entities in EODB batch, got {count}");
-        let val: Value = serde_json::from_slice(&out_batch.stdout)?;
-        let sync_ms = val["live_sync"]["elapsed_ms"].as_f64().unwrap_or(999.0);
-        ensure!(sync_ms < 150.0, "3000-prop EODB sync took {sync_ms:.1}ms (>=150ms)");
+        let dir = sandbox.projects_dir.join("live_edit_probe");
+        std::fs::create_dir_all(&dir)?;
+        let port = QaSandbox::pick_ephemeral_port()?;
+        let mut cmd = game_command(cli, sandbox);
+        cmd.args(["live-edit-smoke", "--port", &port.to_string(), "--dir", &dir.to_string_lossy()]);
+        let out = ProcessGroupGuard::spawn(cmd)?.wait_with_timeout(Duration::from_secs(75))?;
+        ensure!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr).trim());
+        let val: Value = serde_json::from_slice(&out.stdout).context("reading live-edit-smoke")?;
+        let number = |key: &str| val[key].as_f64().with_context(|| format!("no {key} in the result"));
+        let (step, batch, rest) =
+            (number("slowest_drag_step_ms")?, number("batch_ms")?, number("car_rests_m")?);
+        ensure!(batch < 150.0, "3,000 objects took {batch:.0} ms (limit 150)");
+        // A change waits for the game's next picture, so two pictures is the floor.
+        ensure!(step < 60.0, "one drag step took {step:.0} ms (limit 60)");
         Ok(format!(
-            "3,000-prop EODB binary batch synced over loopback TCP in {sync_ms:.1} ms (zero reload)"
+            "Real game: car rests {rest:.1} m up on a placed deck, drag step {step:.0} ms, 3,000 objects in {batch:.0} ms"
         ))
     })();
-    let elapsed = start.elapsed().as_millis() as u64;
     match res {
-        Ok(msg) => ProbeResult::pass(
-            "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",
-            "live_viewport",
-            "EOD-LIVE-02",
-            elapsed,
-            msg,
-        ),
-        Err(e) => ProbeResult::fail(
-            "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",
-            "live_viewport",
-            "EOD-LIVE-02",
-            elapsed,
-            e.to_string(),
-        ),
+        Ok(msg) => ProbeResult::pass(ID, "live_viewport", "EOD-LIVE-02", ms(), msg),
+        Err(e) => ProbeResult::fail(ID, "live_viewport", "EOD-LIVE-02", ms(), e.to_string()),
     }
+}
+
+const NO_GAME: &str = "eod-recomp binary not installed on this machine";
+
+/// The command as Finder would start it. Only an explicitly chosen game build is passed along.
+fn game_command(cli: &Path, sandbox: &QaSandbox) -> Command {
+    let mut cmd = sandbox.finder_stripped_command(cli, true);
+    if let Some(bin) = std::env::var_os("EOD_BIN") {
+        cmd.env("EOD_BIN", bin);
+    }
+    cmd
+}
+
+fn has_game(cli: &Path, sandbox: &QaSandbox) -> bool {
+    let out = game_command(cli, sandbox).arg("retail-detect").output().ok();
+    out.and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
+        .is_some_and(|v| v["eod_binary"].as_str().is_some_and(|s| !s.is_empty()))
 }
 
 pub fn run_live_mp_lobby_probe(cli: &Path) -> ProbeResult {
