@@ -322,3 +322,43 @@ pub fn run_live_mp_lobby_probe(cli: &Path) -> ProbeResult {
         ),
     }
 }
+
+pub fn run_agent_socket_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
+    let start = Instant::now();
+    let res: Result<String> = (|| {
+        let dir = sandbox.projects_dir.join("agent_probe");
+        std::fs::create_dir_all(&dir)?;
+        let out = Command::new(cli)
+            .args(["agent-smoke", "--dir", &dir.to_string_lossy()])
+            .output()?;
+        ensure!(
+            out.status.success(),
+            "eod-cli agent-smoke failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let val: Value = serde_json::from_slice(&out.stdout)?;
+        ensure!(val["ok"].as_bool() == Some(true), "agent-smoke ok=false");
+        ensure!(val["backup_created"].as_bool() == Some(true), ".bak not created");
+        let rtt = val["rtt_ms"].as_f64().unwrap_or(999.0);
+        Ok(format!(
+            "Unix socket studio.sock exec in {rtt:.1}ms + .bak-safe MCP registration verified"
+        ))
+    })();
+    let elapsed = start.elapsed().as_millis() as u64;
+    match res {
+        Ok(msg) => ProbeResult::pass(
+            "plat_agent_socket_mcp_and_bak_registration",
+            "live_viewport",
+            "PLAT-AGENT-01",
+            elapsed,
+            msg,
+        ),
+        Err(e) => ProbeResult::fail(
+            "plat_agent_socket_mcp_and_bak_registration",
+            "live_viewport",
+            "PLAT-AGENT-01",
+            elapsed,
+            e.to_string(),
+        ),
+    }
+}

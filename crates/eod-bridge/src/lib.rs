@@ -1,5 +1,7 @@
 //! Hybrid JSON/binary Live Link client, `eod` process supervisor, and shared viewport frame contract.
 
+pub mod agent_hook;
+pub mod agent_socket;
 pub mod delta_codec;
 pub mod frame_stream;
 pub mod input_socket;
@@ -10,6 +12,12 @@ pub mod mp_lobby;
 pub mod mp_lobby_client;
 pub mod supervisor;
 
+pub use agent_hook::{
+    detect_agent_providers, register_mcp_server_config, run_stripped_api_key_subprocess,
+    AgentHookError, AgentProvider, DetectedAgentProvider, McpRegistrationResult,
+    STRIPPED_API_KEY_VARS,
+};
+pub use agent_socket::{send_studio_agent_request, AgentSocketError, StudioAgentSocketServer};
 pub use delta_codec::{
     coalesce_deltas, decode_batch_spawn_binary, decode_bvh_patch_binary,
     encode_batch_spawn_binary, encode_bvh_patch_binary, flush_deltas_over_client, DeltaCodecError,

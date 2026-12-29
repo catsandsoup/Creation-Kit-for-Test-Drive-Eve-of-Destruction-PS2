@@ -5,27 +5,42 @@ struct TrackEditorView: View {
     @Bindable var model: StudioAppModel
     let scene: ActiveSceneSnapshot
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showLobbyPopover: Bool = false
+    @State private var showAIPopover: Bool = false
+    @State private var showAISidePane: Bool = false
+    @State private var aiProvider: AIAgentProviderChoice = .antigravity
 
     var body: some View {
         NavigationSplitView {
             hierarchySidebar
         } detail: {
-            VStack(spacing: 0) {
-                if let err = model.errorBanner {
-                    toastBar(text: err, isError: true) { model.errorBanner = nil }
-                } else if let status = model.statusBanner {
-                    toastBar(text: status, isError: false) { model.statusBanner = nil }
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    if let err = model.errorBanner {
+                        toastBar(text: err, isError: true) { model.errorBanner = nil }
+                    } else if let status = model.statusBanner {
+                        toastBar(text: status, isError: false) { model.statusBanner = nil }
+                    }
+
+                    ViewportOverlayView(model: model, scene: scene)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    if model.showAssetDrawer {
+                        Divider()
+                        AssetLibraryView(model: model) { item in
+                            Task { await model.spawnRetailAsset(item) }
+                        }
+                        .frame(minHeight: 220, idealHeight: 265, maxHeight: 330)
+                    }
                 }
 
-                ViewportOverlayView(model: model, scene: scene)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if model.showAssetDrawer {
+                if showAISidePane {
                     Divider()
-                    AssetLibraryView(model: model) { item in
-                        Task { await model.spawnRetailAsset(item) }
-                    }
-                    .frame(minHeight: 220, idealHeight: 265, maxHeight: 330)
+                    AIAssistantSidePane(
+                        model: model,
+                        provider: $aiProvider,
+                        isPresented: $showAISidePane
+                    )
                 }
             }
             .inspector(isPresented: $model.inspectorPresented) {
@@ -115,6 +130,30 @@ struct TrackEditorView: View {
                     Label("Save", systemImage: "square.and.arrow.down")
                 }
                 .help("Save current mode (Cmd+S)")
+
+                Button {
+                    showLobbyPopover.toggle()
+                } label: {
+                    Label("Director Lobby", systemImage: "person.2.wave.2")
+                }
+                .popover(isPresented: $showLobbyPopover, arrowEdge: .bottom) {
+                    LobbyPopoverView(model: model, chaosCount: scene.chaosCount)
+                }
+                .help("Host live Director-vs-Driver Lobby")
+
+                Button {
+                    showAIPopover.toggle()
+                } label: {
+                    Label("AI Assistant", systemImage: "sparkles")
+                }
+                .popover(isPresented: $showAIPopover, arrowEdge: .bottom) {
+                    AIQuickPromptPopover(
+                        model: model,
+                        provider: $aiProvider,
+                        showSidePane: $showAISidePane
+                    )
+                }
+                .help("AI Track Assistant (Antigravity / Claude / Codex)")
 
                 Button {
                     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {

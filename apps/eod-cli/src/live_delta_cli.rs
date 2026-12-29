@@ -2,7 +2,8 @@
 
 use anyhow::{bail, Result};
 use eod_bridge::{
-    flush_deltas_over_client, DirectorLobbyHost, DriverLobbyClient, LiveLinkClient, LobbyConfig,
+    flush_deltas_over_client, register_mcp_server_config, send_studio_agent_request,
+    DirectorLobbyHost, DriverLobbyClient, LiveLinkClient, LobbyConfig, StudioAgentSocketServer,
     DEFAULT_LIVE_PORT,
 };
 use eod_core::{BatchSpawnItem, LiveDeltaOp, StudioCommand, StudioState};
@@ -107,6 +108,58 @@ pub fn cmd_lobby_smoke(_args: &[String]) -> Result<()> {
             "late_joiner_synced_deltas": d2.initial_deltas.len(),
             "active_chaos_count": snap.active_chaos_count,
             "elapsed_ms": t0.elapsed().as_secs_f64() * 1000.0
+        }))?
+    );
+    Ok(())
+}
+
+/// Real Unix socket & `.bak`-safe MCP registration smoke test for `PLAT-AGENT-01`.
+pub fn cmd_agent_smoke(args: &[String]) -> Result<()> {
+    let dir = PathBuf::from(require_flag(args, "--dir")?);
+    let sock = dir.join("studio.sock");
+    let mcp_cfg = dir.join("mcp_config.json");
+    std::fs::write(&mcp_cfg, r#"{"mcpServers":{}}"#)?;
+
+    let mut studio = StudioState::new();
+    studio.dispatch(StudioCommand::CreateProject {
+        parent_dir: dir.clone(),
+        project_name: "AgentSmoke".into(),
+        description: String::new(),
+        author: "QA".into(),
+        version: "1.0.0".into(),
+        first_track_name: "Track1".into(),
+        game_mode: eod_formats::GameMode::Racing,
+        weather: eod_formats::WeatherPreset::BrightDay,
+        origin: eod_formats::TrackOrigin::Blank {
+            initial_ground_plane: eod_formats::InitialGroundPlanePreset::Km5,
+        },
+    })?;
+    let shared = std::sync::Arc::new(std::sync::Mutex::new(studio));
+    let _srv = StudioAgentSocketServer::start(sock.clone(), std::sync::Arc::clone(&shared))?;
+
+    let t0 = Instant::now();
+    let exec_resp = send_studio_agent_request(
+        &sock,
+        &serde_json::json!({
+            "op": "studio/exec",
+            "command": {
+                "cmd": "spawn_entity",
+                "name": "AgentCone",
+                "kind": "asset_prop",
+                "layer": "chaos",
+                "asset_key": "obj::cone"
+            }
+        }),
+    )?;
+    let rtt_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let reg = register_mcp_server_config(&mcp_cfg, &PathBuf::from("/usr/local/bin/eod-kit-mcp"), &sock)?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "ok": exec_resp["ok"].as_bool() == Some(true),
+            "rtt_ms": rtt_ms,
+            "backup_created": reg.backup_path.as_ref().is_some_and(|p| p.exists()),
+            "server_name": reg.server_name,
         }))?
     );
     Ok(())

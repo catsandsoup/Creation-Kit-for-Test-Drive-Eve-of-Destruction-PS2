@@ -383,7 +383,7 @@ title = "In-App AI Assistant (Xcode Popover + Collapsible Side Pane), Pure-Rust 
 platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#6"
 crates = ["eod-bridge", "eod-kit-mcp", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "bridge_sync"
 pass_criteria = [
     "Latency/frame-rate budget: local Unix socket & subprocess dispatch run off-main-thread (<20ms local round-trip) without blocking the 60-120 Hz viewport.",
@@ -391,8 +391,15 @@ pass_criteria = [
     "Zero missing assets / state parity: headless CLI/MCP and in-app subprocess hook produce identical StudioCommand state parity, plus 1-click .bak-safe MCP registration for Antigravity (~/.gemini/config/mcp_config.json), Claude Desktop, and Codex.",
     "Apple HIG & Swift 6 compliance: Xcode-style toolbar sparkle quick-prompt popover + collapsible PowerPoint-style side assistant pane with Antigravity/Claude/Codex provider pill, Swift 6 actor concurrency, Reduce Motion support, and human visual/feel sign-off.",
 ]
-verify_tests = []
-negative_tests = []
+verify_tests = [
+    "unix_socket_agent_bridge_executes_studio_commands_and_registers_mcp_with_bak",
+]
+negative_tests = [
+    "negative_agent_bridge_rejects_corrupt_mcp_config_and_invalid_studio_command",
+]
+qa_probes = [
+    "plat_agent_socket_mcp_and_bak_registration",
+]
 human_signoff = true
 
 [[item]]

@@ -342,6 +342,7 @@ name = "eod-kit-mcp"
 version = "0.1.0"
 dependencies = [
  "eod-bridge",
+ "serde_json",
 ]
 
 [[package]]

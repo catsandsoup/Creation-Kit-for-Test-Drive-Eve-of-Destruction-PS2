@@ -28,6 +28,7 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "wf2_view_live_freecam_and_input_socket",
     "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",
     "eod_live_mp_director_lobby_sync",
+    "plat_agent_socket_mcp_and_bak_registration",
     "macos_bundle_dylib_plist_and_smoke",
 ];
 
@@ -161,6 +162,7 @@ pub fn run(root: &Path, args: &[String]) -> Result<()> {
             results.extend(probes_live::run_live_viewport_lane(&cli, &sandbox));
             results.push(probes_live::run_live_delta_probe(&cli, &sandbox));
             results.push(probes_live::run_live_mp_lobby_probe(&cli));
+            results.push(probes_live::run_agent_socket_probe(&cli, &sandbox));
         }
         Err(e) => {
             results.push(ProbeResult::fail(
