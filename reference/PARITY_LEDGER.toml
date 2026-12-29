@@ -280,20 +280,21 @@ human_signoff = false
 
 [[item]]
 id = "PLAT-AGENT-01"
-title = "Bundled eod-kit-mcp + Local Socket + 1-Click Local LLM Subscription Hooking (Claude/ChatGPT/Codex + API)"
+title = "In-App AI Assistant (Xcode Popover + Collapsible Side Pane), Pure-Rust Subscription Subprocess Hook (Antigravity / Claude / Codex) & Optional 1-Click MCP Registration"
 platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#6"
 crates = ["eod-bridge", "eod-kit-mcp", "macos-swiftui"]
 release = "v1.0"
 status = "planned"
 slice_kind = "bridge_sync"
 pass_criteria = [
-    "Latency/frame-rate budget: local Unix socket MCP round-trip completes in <20ms without blocking viewport.",
-    "Zero PIE reload: MCP StudioCommands apply live to the open session with zero reload.",
-    "Zero missing assets / state parity: headless MCP command results match eod-cli state parity 1:1.",
+    "Latency/frame-rate budget: local Unix socket & subprocess dispatch run off-main-thread (<20ms local round-trip) without blocking the 60-120 Hz viewport.",
+    "Zero PIE reload: schema-validated StudioCommands from Antigravity/Claude/Codex apply live to the open session as 1 atomic Undo step with zero reload.",
+    "Zero missing assets / state parity: headless CLI/MCP and in-app subprocess hook produce identical StudioCommand state parity, plus 1-click .bak-safe MCP registration for Antigravity (~/.gemini/config/mcp_config.json), Claude Desktop, and Codex.",
+    "Apple HIG & Swift 6 compliance: Xcode-style toolbar sparkle quick-prompt popover + collapsible PowerPoint-style side assistant pane with Antigravity/Claude/Codex provider pill, Swift 6 actor concurrency, Reduce Motion support, and human visual/feel sign-off.",
 ]
 verify_tests = []
 negative_tests = []
-human_signoff = false
+human_signoff = true
 
 [[item]]
 id = "PLAT-PLUGIN-01"
@@ -304,9 +305,9 @@ release = "v1.0"
 status = "planned"
 slice_kind = "core"
 pass_criteria = [
-    "Golden round-trip: WASM plugin DTOs and importer staging manifests serialize/deserialize losslessly.",
-    "Atomic Undo/Redo: failed importer subprocess never partially mutates .eodproj; successful live imports are undoable.",
-    "Headless eod-cli parity: reference WASM plugin and webhook execute via eod-cli with zero GUI.",
+    "Golden round-trip: WASM plugin DTOs and .eodproj/importers/<job>/ (work/ + control/) staging manifests serialize/deserialize losslessly.",
+    "Atomic Undo/Redo: failed, cancelled, timed-out, or schema-invalid importer subprocesses leave zero orphan child processes and never partially mutate .eodproj; successful live imports are 1-step undoable.",
+    "Headless eod-cli parity: reference WASM plugin, webhook, and stripped-API-key subprocess sandbox execute via eod-cli with zero GUI.",
 ]
 verify_tests = []
 negative_tests = []

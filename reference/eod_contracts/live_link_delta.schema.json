@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eod-creation-kit.local/contracts/live_link_delta.schema.json",
+  "title": "EOD Creation Kit Hybrid Live Link & Shared Viewport Contract",
+  "description": "Length-prefixed TCP (127.0.0.1:47777) control/delta protocol and shared GPU viewport contract (EODF mmap fallback + zero-copy MoltenVK VK_EXT_metal_objects IOSurface / DXGI shared handle).",
+  "type": "object",
+  "properties": {
+    "framing": {
+      "type": "object",
+      "properties": {
+        "transport": { "const": "tcp://127.0.0.1:47777" },
+        "header_bytes": { "const": 4 },
+        "endianness": { "const": "little" },
+        "max_frame_bytes": { "const": 16777216 }
+      }
+    },
+    "sim_mode": {
+      "type": "string",
+      "enum": ["edit_live", "edit_paused", "drive"]
+    },
+    "viewport_surface": {
+      "type": "object",
+      "properties": {
+        "backend": { "enum": ["iosurface_metal", "dxgi_shared", "eodf_mmap"] },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "iosurface_id": { "type": "integer" },
+        "frame_stream_path": { "type": "string" }
+      }
+    }
+  }
+}

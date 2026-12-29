@@ -97,3 +97,26 @@ Apple HIG emphasizes **purposeful, lightweight, interruptible motion** that clar
 - **Zero Potemkin UI & Clean Vocabulary:**
   - Never render unimplemented tabs, placeholder buttons, or stub menu items.
   - Every top-level SwiftUI panel/mode must carry `/// ledger: <ID>` referencing `reference/PARITY_LEDGER.toml` and pass `cargo xtask harness-check` (including the 450-LOC file cap and banned UI vocabulary lint).
+
+---
+
+## 5. In-App AI Assistant UX & SwiftUI 6 Interaction Model (`PLAT-AGENT-01`)
+
+Follows Apple's native pro-app assistant ergonomics (Xcode 27 quick-prompt popover + collapsible PowerPoint/Xcode side drawer) without adding permanent chrome or stealing 3D viewport area:
+
+### Entry Point & Progressive Disclosure
+- **Unified Toolbar Trigger:** Place a single restrained sparkle/chat icon button in the top-right unified toolbar (`.toolbar`, shortcut `Cmd+Shift+A`, `.help("Ask AI Assistant (Cmd+Shift+A)")`). Zero permanent assistant chrome is visible until invoked.
+- **Mode A — Quick-Prompt Popover (Xcode 27 Style):**
+  - Clicking the toolbar icon opens a compact translucent `.popover` (`RoundedRectangle(cornerRadius: 14, style: .continuous)` + `.ultraThinMaterial`) anchored directly beneath the icon.
+  - Contains: single focused prompt composer (`"Ask Antigravity, Claude, or Codex..."`), paperclip button / drag-and-drop dropzone for foreign car/track files, compact provider & reasoning pill (`Antigravity` | `Claude` | `Codex (ChatGPT)`), expand-to-sidebar button, and send arrow (`Cmd+Return`). Pressing `Esc` dismisses cleanly.
+- **Mode B — Docked Collapsible Assistant Pane (PowerPoint / Xcode Style):**
+  - Expanding from the popover (or opening from a dropped importer file) docks a translucent right-side SwiftUI pane (or switches the inspector tab cleanly) with:
+    - Context-aware starter action chips (e.g., `"Place haybale chicane"`, `"Import dropped car/track"`, `"Run Track Check & fix"`).
+    - Per-project continuity banner (`"You have an earlier chat for this track — Continue"`).
+    - Live streaming step/progress pills (e.g., `Staging file` → `Compiling Rust extractor` → `Injecting live into eod`) with a working **Stop / Cancel** button.
+    - Bottom composer bar with provider pill (`Antigravity` | `Claude` | `Codex (ChatGPT)`), **Accept All Edits / Review** toggle, and 1-click **Undo Turn** button.
+
+### Swift 6 Concurrency, Motion & Accessibility
+- **Zero Main-Thread Blocking:** All subprocess health probes, agent invocations, and importer compiles run off `@MainActor` inside a Swift 6 `actor` calling `eod-ffi`; UI state updates stream cleanly onto `@MainActor` via `AsyncStream`.
+- **Motion & Typography:** Use `.snappy(duration: 0.22)` / `.smooth` spring animations for popover/drawer reveal and status chip transitions, falling back to instant cross-fade when `@Environment(\.accessibilityReduceMotion)` is enabled. Apply `.monospacedDigit()` to all elapsed-time, entity-count, and token readouts.
+- **Keyboard & VoiceOver:** Every icon-only button (sparkle trigger, paperclip attach, provider pill, cancel, send, undo) must carry `.accessibilityLabel`, `.accessibilityHint`, and full keyboard focus support.
