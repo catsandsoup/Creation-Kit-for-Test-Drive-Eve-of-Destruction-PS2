@@ -34,7 +34,7 @@ enum NewProjectInitialMode: Sendable {
 @MainActor
 @Observable
 final class StudioAppModel {
-    private let client = StudioClient()
+    let client = StudioClient()
 
     var selectedSection: SidebarSection = .home
     var inspectorPresented: Bool = false
@@ -56,6 +56,8 @@ final class StudioAppModel {
     var selectedEntityId: UInt64?
     var placementLayer: EntityLayer = .permanent
     var showAssetDrawer: Bool = true
+    var liveStatus: LiveSessionStatus?
+    var isLaunchingLive: Bool = false
     var isEditingTrack: Bool { activeScene != nil }
 
     var selectedEntity: SceneEntity? {
@@ -73,6 +75,7 @@ final class StudioAppModel {
 
     private var searchTask: Task<Void, Never>?
     private var bannerDismissTask: Task<Void, Never>?
+    var livePollTask: Task<Void, Never>?
     private var thumbCache: [String: NSImage] = [:]
 
     func showStatusToast(_ message: String, autoDismiss: Bool = true) {
@@ -218,6 +221,7 @@ final class StudioAppModel {
     }
 
     func returnToStartScreen() {
+        livePollTask?.cancel()
         activeScene = nil
         selectedEntityId = nil
         inspectorPresented = false

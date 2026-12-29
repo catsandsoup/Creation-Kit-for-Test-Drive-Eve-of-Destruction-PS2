@@ -261,6 +261,10 @@ dependencies = [
  "eod-cooker",
  "eod-core",
  "eod-formats",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]

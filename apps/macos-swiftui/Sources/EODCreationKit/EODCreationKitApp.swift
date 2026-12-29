@@ -63,6 +63,31 @@ struct EODCreationKitApp: App {
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 .disabled(!(model.activeScene?.canRedo ?? false))
             }
+
+            CommandMenu("Live") {
+                Button("Connect / Launch Live eod") {
+                    Task { await model.connectOrLaunchLiveEod() }
+                }
+                .disabled(!model.isEditingTrack)
+
+                Button("Toggle Scene View / Drive (F4)") {
+                    Task { await model.toggleF4DriveMode() }
+                }
+                .keyboardShortcut(.init("\u{F707}"), modifiers: [])
+                .disabled(!(model.liveStatus?.connected ?? false))
+
+                Button("Relaunch & Re-sync eod") {
+                    Task { await model.relaunchAndResyncLiveEod() }
+                }
+                .disabled(!model.isEditingTrack)
+
+                Divider()
+
+                Button("Stop Live eod") {
+                    Task { await model.stopLiveEod() }
+                }
+                .disabled(!(model.liveStatus?.processRunning ?? false))
+            }
         }
     }
 }

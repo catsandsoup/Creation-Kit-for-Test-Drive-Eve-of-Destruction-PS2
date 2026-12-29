@@ -119,7 +119,7 @@ Neither repository imports source files from the other. Both validate against fr
 
 ### Live Social & Sharing Loop
 - **During Building:** Click **Open Live Lobby** → copy join code/link for Discord → friends join directly in `eod` with zero manual downloads and AI cars backfill the grid → drop hazards (`Chaos` layer), adjust corners live, hit **Clean Chaos** in 1 click.
-- **Publishing (3 Clicks):** **Track Check** passes → **Share Mod** (auto-generates navigation-spline Track Icon + viewport Loading Screen + `.eodmod` Schema 2) → **Test in Local Game** or **Export for Discord / Publish to Mod CDN**.
+- **Publishing (3 Clicks):** **Track Check** passes → **Share Mod** (auto-generates navigation-spline Track Icon + viewport Loading Screen + `.eodmod` Schema 2 with `retail_refs` only) → **Test in Local Game** or **Sign in with GitHub (Device Flow OAuth) & Submit to `eod-mods` Workshop** (maintainer-reviewed PR before going live on public CDN).
 
 ## 6. In-App AI Assistant, Subscription Hooking & Sandboxed Importer Spec
 
@@ -141,7 +141,22 @@ Neither repository imports source files from the other. Both validate against fr
 - **WASM Plugin Fence:** Third-party plugins run in `wasmtime` with **zero** network or arbitrary filesystem access—only the explicitly granted open project capability.
 - **Hooks:** Lifecycle hooks (`pre_save`, `post_save`, `pre_cook`, `post_cook`, `on_validate`, `on_publish`). v1.0 ships the host runtime + 1 reference WASM plugin + 1 reference webhook.
 
-## 7. Delivery, Signing, Updates & Actionable Telemetry
+## 7. Delivery, Signing, Updates, Workshop Publishing & Actionable Telemetry
+
+### Zero-Prereqs Sealed Distribution & Allowed External Connections
+- **Zero End-User Prerequisites:** End users who download the macOS `.dmg`/`.pkg` or Windows MSI/MSIX install **zero prerequisites**—no Python, no Rust, no Homebrew, no Xcode, and no Vulkan SDK. Everything required to run Creation Kit is sealed inside the app bundle. (Homebrew MoltenVK/Vulkan library lookup in `crates/eod-bridge/src/supervisor.rs` is strictly a developer fallback after checking the official `eod.app` bundled libraries.)
+- **Only Allowed External Network Connections:** Creation Kit makes **no** undisclosed background network calls. The **only** allowed external network connections are:
+  1. The user's chosen AI provider and its web access (when invoked by the user),
+  2. Downloading or updating `eod-recomp` from GitHub Releases,
+  3. Ed25519-signed Creation Kit auto-updates from GitHub Releases,
+  4. Browsing, downloading, and uploading mods on the `eod-mods` Workshop,
+  5. Opt-in crash reports and anonymous usage telemetry (only when explicitly enabled by the user).
+
+### GitHub OAuth & Maintainer-Reviewed `eod-mods` Workshop Uploads
+- **Zero Sign-In for Browsing & Multiplayer:** Browsing the `eod-mods` Workshop, downloading mods, and live multiplayer auto-syncing require **no sign-in**.
+- **GitHub Device Flow OAuth for Uploads:** Uploading or publishing a `.eodmod` to the `eod-mods` Workshop requires **GitHub Device Flow OAuth** (**"Sign in with GitHub"** inside Creation Kit—never storing user passwords).
+- **3-Tier Creator Identity & Self-Promotion:** New projects auto-fill creator metadata in priority order: (1) signed-in GitHub OAuth profile (`author`, `@handle`, profile URL) when signed in, (2) the signed-in OS user's full name (`NSFullUserName()` on macOS) when not signed in, and (3) manual per-project override anytime in New Project / Mod Settings. Author/GitHub promo fields live strictly in `.eodproj` / `.eodmod` metadata and are never sent in crash reports or telemetry.
+- **Pre-Upload Gate & Maintainer Review:** Publishing runs **Track Check**, verifies all SHA-256 hashes, verifies **zero copyrighted retail disc assets** are bundled (`retail_refs` only), and submits the `.eodmod` under the creator's GitHub account as a **maintainer-reviewed submission / Pull Request** on `eod-mods`. Nothing goes live on the public CDN until the maintainer inspects and approves/merges it.
 
 ### Packaging, Signing & Auto-Updater
 - **macOS (First):** Sealed `EOD Creation Kit.app` (`EOD Creation Kit` + `eod-kit-mcp` + `eod-crash-reporter`) distributed via `.dmg` and `.pkg`. Fast unsigned builds for local dev/agent testing; GitHub Actions release pipeline handles Apple Developer signing/notarization (with documented ad-hoc fallback for early previews). All user data stays in `~/Library/Application Support/EODCreationKit/` with an in-app **Uninstall / Clean Reset** tool.

@@ -96,6 +96,10 @@ pub struct ProjectSettings {
     pub description: String,
     #[serde(default)]
     pub author: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_github: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_url: Option<String>,
     pub version: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail_path: Option<String>,
@@ -160,6 +164,8 @@ impl EodProjectFile {
                 slug: proj_slug,
                 description: description.into(),
                 author: author.into(),
+                author_github: None,
+                author_url: None,
                 version: version.into(),
                 thumbnail_path: None,
             },

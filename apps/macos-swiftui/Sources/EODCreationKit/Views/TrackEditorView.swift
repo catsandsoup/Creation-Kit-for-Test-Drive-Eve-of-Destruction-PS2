@@ -17,7 +17,7 @@ struct TrackEditorView: View {
                     toastBar(text: status, isError: false) { model.statusBanner = nil }
                 }
 
-                viewportCanvas
+                ViewportOverlayView(model: model, scene: scene)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if model.showAssetDrawer {
@@ -36,6 +36,10 @@ struct TrackEditorView: View {
         .navigationSplitViewStyle(.balanced)
         .navigationTitle(scene.projectName)
         .navigationSubtitle(scene.activeTrackId)
+        .onAppear {
+            model.startLivePolling()
+            Task { await model.connectOrLaunchLiveEod() }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button {
@@ -277,93 +281,6 @@ struct TrackEditorView: View {
             Task { await model.deleteEntity(entity.id) }
         }
         .disabled(entity.frozen)
-    }
-
-    private var viewportCanvas: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(white: 0.09), Color(white: 0.13)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            Canvas { ctx, size in
-                let step: CGFloat = 32
-                var path = Path()
-                var x: CGFloat = 0
-                while x <= size.width {
-                    path.move(to: CGPoint(x: x, y: 0))
-                    path.addLine(to: CGPoint(x: x, y: size.height))
-                    x += step
-                }
-                var y: CGFloat = 0
-                while y <= size.height {
-                    path.move(to: CGPoint(x: 0, y: y))
-                    path.addLine(to: CGPoint(x: size.width, y: y))
-                    y += step
-                }
-                ctx.stroke(path, with: .color(.white.opacity(0.045)), lineWidth: 1)
-            }
-
-            VStack {
-                HStack {
-                    HStack(spacing: 8) {
-                        Image(systemName: scene.mode.systemImage)
-                            .foregroundStyle(.orange)
-                        Text(scene.mode.title)
-                            .font(.caption.weight(.semibold))
-                        if scene.dirty {
-                            Text("Unsaved *")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.orange)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
-
-                    Spacer()
-
-                    HStack(spacing: 10) {
-                        Text("\(scene.permanentCount) Permanent")
-                            .font(.caption.monospacedDigit())
-                        Text("·")
-                            .foregroundStyle(.secondary)
-                        Text("\(scene.chaosCount) Chaos")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(scene.chaosCount > 0 ? .orange : .secondary)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
-                }
-                .padding(14)
-
-                Spacer()
-
-                VStack(spacing: 6) {
-                    Image(systemName: "view.3d")
-                        .font(.system(size: 30, weight: .light))
-                        .foregroundStyle(.secondary)
-                    Text("Live Metal Viewport Host Ready")
-                        .font(.headline)
-                    Text("Next slice (EOD-LIVE-01) attaches eod-recomp's MoltenVK IOSurface live feed here.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 14)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(.quaternary, lineWidth: 1)
-                )
-
-                Spacer()
-            }
-        }
     }
 
     @ViewBuilder

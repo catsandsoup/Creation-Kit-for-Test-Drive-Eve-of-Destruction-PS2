@@ -24,6 +24,9 @@ let package = Package(
                     "-L", "../../target/release",
                     "-leod_ffi"
                 ]),
+                .linkedFramework("Metal"),
+                .linkedFramework("MetalKit"),
+                .linkedFramework("IOSurface"),
                 .linkedFramework("Security"),
                 .linkedFramework("SystemConfiguration")
             ]

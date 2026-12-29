@@ -184,10 +184,10 @@ human_signoff = false
 
 [[item]]
 id = "WF2-PUBLISH-01"
-title = "Share Mod Packager (.eodmod Schema 2 with SHA-256 retail_refs & Preview Capture)"
+title = "Share Mod Packager (.eodmod Schema 2 with SHA-256 retail_refs, Preview Capture & GitHub OAuth Maintainer-Reviewed eod-mods Submission)"
 wf2_ref = "reference/wf2_modding/pages/test_publish.md"
 eod_ref = "reference/eod_contracts/eodmod_schema2.md"
-crates = ["eod-formats", "eod-core"]
+crates = ["eod-formats", "eod-core", "eod-bridge"]
 release = "v1.0"
 status = "planned"
 slice_kind = "core"
@@ -195,9 +195,14 @@ pass_criteria = [
     "Golden round-trip: packaged .eodmod Schema 2 USTAR archive matches mod_package.cpp contract and SHA-256 manifests.",
     "Atomic Undo/Redo: publish metadata updates are undoable in StudioState.",
     "Headless eod-cli parity: package/verify runs cleanly via eod-cli with zero GUI.",
+    "GitHub Device Flow OAuth & Maintainer-Reviewed Workshop Upload: browsing/downloading/multiplayer sync require zero sign-in; uploading requires GitHub Device Flow OAuth (never storing passwords), passes Track Check + SHA-256 verification + zero bundled retail disc assets (retail_refs only), and opens a maintainer-reviewed PR on eod-mods before anything goes live on the public CDN.",
+    "3-tier creator identity: new projects default author metadata to signed-in GitHub OAuth profile (name/@handle/URL for self-promotion) when signed in, falling back to signed-in OS user full name, always overridable per-project and never leaked into crash/telemetry payloads.",
 ]
 verify_tests = []
-negative_tests = []
+negative_tests = [
+    "negative_unauthenticated_workshop_upload_rejected",
+    "negative_bundled_retail_disc_asset_rejected_before_upload",
+]
 human_signoff = false
 
 # --- EOD LIVE-SIMULATED VIEWPORT, MULTIPLAYER FORGE & ASSETS (v1.0) ---
@@ -208,16 +213,21 @@ title = "Zero-Copy Shared GPU Viewport (IOSurface Metal / DXGI) + F4 Instant Edi
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
 crates = ["eod-bridge", "eod-viewport", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "bridge_sync"
 pass_criteria = [
     "Latency/frame-rate budget: >=60 FPS zero-copy IOSurface Metal viewport on Apple Silicon.",
     "Zero PIE reload: F4 toggles edit_live / drive instantaneously without restarting eod.",
     "Zero missing assets / state parity: camera matrix and active scene match live eod 1:1.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "loopback_live_link_roundtrip_and_f4_mode_toggle",
+    "eodf_frame_header_parses_valid_and_rejects_corrupt",
+]
+negative_tests = [
+    "negative_live_link_rejects_oversized_frame_and_unreachable_port",
+]
+human_signoff = true
 
 [[item]]
 id = "EOD-LIVE-02"
@@ -315,7 +325,7 @@ human_signoff = false
 
 [[item]]
 id = "PLAT-DELIV-01"
-title = "macOS .app/.dmg/.pkg Installer + Clean Uninstaller, Ed25519 Auto-Updater (10s Rollback), Out-of-Process Crash & Supabase Telemetry"
+title = "Zero-Prereqs Sealed macOS .app/.dmg/.pkg & Windows MSI/MSIX Installer, Clean Uninstaller, Ed25519 Auto-Updater (10s Rollback), Out-of-Process Crash & Opt-In Supabase Telemetry"
 platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#7"
 crates = ["eod-updater", "eod-telemetry", "eod-crash-reporter", "macos-swiftui"]
 release = "v1.0"
@@ -323,9 +333,13 @@ status = "planned"
 slice_kind = "ui_swiftui"
 pass_criteria = [
     "Apple HIG & Swift 6 compliance: native macOS .app bundle, Settings/Consent sheets, Swift 6 strict concurrency, spring animations + Reduce Motion, and verified Ed25519 signature + 10s rollback.",
+    "Zero-prereqs sealed distribution: end users install zero prerequisites (no Python, Rust, Homebrew, Xcode, or Vulkan SDK); all runtime dependencies are sealed inside the bundle (Homebrew lookup in supervisor.rs is strictly a dev fallback after official eod.app bundled libraries).",
+    "Strict external network allowlist: only (1) user's chosen AI provider, (2) eod-recomp GitHub Releases, (3) signed Creation Kit GitHub Releases auto-updates, (4) eod-mods Workshop browse/download/upload, and (5) opt-in crash/telemetry when enabled.",
 ]
 verify_tests = []
-negative_tests = []
+negative_tests = [
+    "negative_sealed_app_has_zero_external_dev_tool_dependencies",
+]
 human_signoff = false
 
 # --- DEFERRED RELEASES (BLOCKED IN v1.0 BY HARNESS) ---

@@ -198,6 +198,39 @@ actor StudioClient {
         try callDispatch(["cmd": "redo"])
     }
 
+    func liveConnectOrLaunch() throws -> LiveSessionStatus {
+        try callLive(["op": "connect_or_launch"])
+    }
+
+    func liveRelaunchAndResync() throws -> LiveSessionStatus {
+        try callLive(["op": "relaunch_and_resync"])
+    }
+
+    func liveSetSimMode(_ mode: SimMode) throws -> LiveSessionStatus {
+        try callLive(["op": "set_sim_mode", "mode": mode.rawValue])
+    }
+
+    func livePollStatus() throws -> LiveSessionStatus {
+        try callLive(["op": "poll_status"])
+    }
+
+    func liveStop() throws -> LiveSessionStatus {
+        try callLive(["op": "stop"])
+    }
+
+    private func callLive(_ body: [String: Any]) throws -> LiveSessionStatus {
+        let data = try JSONSerialization.data(withJSONObject: body)
+        let jsonStr = String(decoding: data, as: UTF8.self)
+        let rawResp = jsonStr.withCString { cstr -> String in
+            guard let ptr = eod_studio_live_json(handle, cstr) else {
+                return "{\"ok\":false,\"error\":\"null live response\"}"
+            }
+            defer { eod_string_free(ptr) }
+            return String(cString: ptr)
+        }
+        return try decodeEnvelope(rawResp)
+    }
+
     private func callQuery<T: Decodable & Sendable>(_ body: [String: Any]) throws -> T {
         let data = try JSONSerialization.data(withJSONObject: body)
         let jsonStr = String(decoding: data, as: UTF8.self)

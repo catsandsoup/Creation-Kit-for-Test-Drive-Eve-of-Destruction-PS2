@@ -2,8 +2,9 @@
 //!
 //! Zero business logic lives in this crate — every call delegates directly to `eod-core`.
 
+use eod_bridge::{EodSupervisor, SimMode};
 use eod_core::{execute_query, StudioCommand, StudioQuery, StudioState};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::sync::Mutex;
@@ -11,6 +12,17 @@ use std::sync::Mutex;
 /// Opaque thread-safe handle owned by the native UI shell.
 pub struct StudioHandle {
     state: Mutex<StudioState>,
+    supervisor: Mutex<EodSupervisor>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+enum LiveBridgeOp {
+    ConnectOrLaunch,
+    RelaunchAndResync,
+    SetSimMode { mode: SimMode },
+    PollStatus,
+    Stop,
 }
 
 #[derive(Serialize)]
@@ -26,6 +38,7 @@ struct FfiEnvelope<T: Serialize> {
 pub extern "C" fn eod_studio_new() -> *mut StudioHandle {
     Box::into_raw(Box::new(StudioHandle {
         state: Mutex::new(StudioState::new()),
+        supervisor: Mutex::new(EodSupervisor::default()),
     }))
 }
 
@@ -94,6 +107,52 @@ pub unsafe extern "C" fn eod_studio_query_json(
         Ok(resp) => to_c_json(FfiEnvelope {
             ok: true,
             data: Some(resp),
+            error: None,
+        }),
+        Err(e) => to_c_json(err_envelope(&e)),
+    }
+}
+
+/// # Safety
+/// `handle` must be valid and `req_json` must be a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn eod_studio_live_json(
+    handle: *mut StudioHandle,
+    req_json: *const c_char,
+) -> *mut c_char {
+    let Some(h) = handle.as_ref() else {
+        return to_c_json(err_envelope("null StudioHandle"));
+    };
+    let raw = match cstr_to_str(req_json) {
+        Ok(s) => s,
+        Err(e) => return to_c_json(err_envelope(&e)),
+    };
+    let op: LiveBridgeOp = match serde_json::from_str(raw) {
+        Ok(o) => o,
+        Err(e) => return to_c_json(err_envelope(&format!("invalid LiveBridgeOp JSON: {e}"))),
+    };
+    let active_track_hint: Option<String> = h
+        .state
+        .lock()
+        .ok()
+        .and_then(|st| st.active_template_environment());
+    let Ok(mut sup) = h.supervisor.lock() else {
+        return to_c_json(err_envelope("supervisor mutex poisoned"));
+    };
+    let res = match op {
+        LiveBridgeOp::ConnectOrLaunch => sup.connect_or_launch(active_track_hint.as_deref()),
+        LiveBridgeOp::RelaunchAndResync => sup.relaunch_and_resync(active_track_hint.as_deref()),
+        LiveBridgeOp::SetSimMode { mode } => sup.set_sim_mode(mode),
+        LiveBridgeOp::PollStatus => Ok(sup.poll_status()),
+        LiveBridgeOp::Stop => {
+            sup.stop();
+            Ok(sup.poll_status())
+        }
+    };
+    match res {
+        Ok(status) => to_c_json(FfiEnvelope {
+            ok: true,
+            data: Some(status),
             error: None,
         }),
         Err(e) => to_c_json(err_envelope(&e)),

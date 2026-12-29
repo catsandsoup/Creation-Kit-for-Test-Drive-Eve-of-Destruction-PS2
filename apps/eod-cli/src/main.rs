@@ -1,6 +1,7 @@
 //! Headless CLI proving 100% of `StudioCommand`s execute with zero GUI/GPU dependencies.
 
 use anyhow::{bail, Context, Result};
+use eod_bridge::{apply_sim_mode, parse_eodf_header, ping, EodSupervisor, SimMode, DEFAULT_LIVE_PORT};
 use eod_core::{execute_query, StudioCommand, StudioQuery, StudioState};
 use eod_formats::{
     compose_affine_mat4, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
@@ -29,6 +30,9 @@ fn main() -> Result<()> {
         "search-assets" => cmd_search_assets(&args[1..]),
         "spawn" => cmd_spawn(&args[1..]),
         "scene-status" => cmd_scene_status(&args[1..]),
+        "live-ping" => cmd_live_ping(&args[1..]),
+        "live-mode" => cmd_live_mode(&args[1..]),
+        "live-smoke" => cmd_live_smoke(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
             Ok(())
@@ -258,6 +262,71 @@ fn cmd_scene_status(args: &[String]) -> Result<()> {
     let snap = execute_query(&studio, StudioQuery::ActiveSceneSnapshot)
         .map_err(|e| anyhow::anyhow!(e))?;
     println!("{}", serde_json::to_string_pretty(&snap)?);
+    Ok(())
+}
+
+fn cmd_live_ping(args: &[String]) -> Result<()> {
+    let port: u16 = opt_flag(args, "--port")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(DEFAULT_LIVE_PORT);
+    let resp = ping(port, std::time::Duration::from_secs(2))?;
+    println!("{}", serde_json::to_string_pretty(&resp)?);
+    Ok(())
+}
+
+fn cmd_live_mode(args: &[String]) -> Result<()> {
+    let port: u16 = opt_flag(args, "--port")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(DEFAULT_LIVE_PORT);
+    let mode_str = args.first().map(String::as_str).unwrap_or("edit_live");
+    let mode = match mode_str {
+        "edit_live" => SimMode::EditLive,
+        "edit_paused" => SimMode::EditPaused,
+        "drive" => SimMode::Drive,
+        other => bail!("invalid mode `{other}` (expected edit_live, edit_paused, or drive)"),
+    };
+    let resp = apply_sim_mode(port, mode, std::time::Duration::from_secs(2))?;
+    println!("{}", serde_json::to_string_pretty(&resp)?);
+    Ok(())
+}
+
+fn cmd_live_smoke(args: &[String]) -> Result<()> {
+    let port: u16 = opt_flag(args, "--port")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(DEFAULT_LIVE_PORT);
+    let track = opt_flag(args, "--track");
+    let mut sup = EodSupervisor::new(port);
+    sup.connect_or_launch(track.as_deref())
+        .map_err(|e| anyhow::anyhow!(e))?;
+    let mut final_status = sup.poll_status();
+    let mut frame_seq = 0u64;
+    for _ in 0..40 {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        final_status = sup.poll_status();
+        if let Some(ref p) = final_status.surface.frame_stream_path {
+            if let Ok(bytes) = std::fs::read(p) {
+                if bytes.len() >= 32 {
+                    if let Ok(hdr) = parse_eodf_header(&bytes[..32]) {
+                        frame_seq = hdr.sequence;
+                    }
+                }
+            }
+        }
+        if final_status.crashed || (final_status.connected && frame_seq >= 10) {
+            break;
+        }
+    }
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "status": final_status,
+            "eodf_frame_sequence": frame_seq
+        }))?
+    );
+    sup.stop();
+    if final_status.crashed || !final_status.connected {
+        bail!("live-smoke failed: connected={}, crashed={}", final_status.connected, final_status.crashed);
+    }
     Ok(())
 }
 
