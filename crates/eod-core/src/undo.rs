@@ -135,6 +135,16 @@ impl StudioState {
         Ok(self.outcome("Redid change".to_string()))
     }
 
+    /// The scene as every Undo and Redo step remembers it.
+    pub(crate) fn history_scenes(&self) -> impl Iterator<Item = &TrackSceneFile> {
+        self.history.undo.iter().chain(&self.history.redo).filter_map(|s| s.scene.as_ref())
+    }
+
+    pub(crate) fn history_scenes_mut(&mut self) -> impl Iterator<Item = &mut TrackSceneFile> {
+        let history = &mut self.history;
+        history.undo.iter_mut().chain(&mut history.redo).filter_map(|s| s.scene.as_mut())
+    }
+
     pub(crate) fn clear_undo_history(&mut self) {
         self.history = UndoHistory::default();
     }

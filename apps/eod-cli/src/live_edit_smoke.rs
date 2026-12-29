@@ -1,5 +1,6 @@
 //! `live-edit-smoke`: edits a real running game and checks the result by looking into its world.
 
+use crate::live_track_check::check_track_objects;
 use anyhow::{ensure, Context, Result};
 use eod_bridge::{
     ground_heights, pick_world, set_freecam, Canvas, CanvasOp, CanvasReply, DeltaSyncReport,
@@ -7,7 +8,7 @@ use eod_bridge::{
 };
 use eod_core::{BatchSpawnItem, StudioCommand, StudioState, ViewportTool};
 use eod_formats::{
-    compose_affine_mat4, EntityKind, EntityLayer, GameMode, TrackOrigin, WeatherPreset,
+    compose_affine_mat4, EntityKind, EntityLayer, GameMode, Mat4, TrackOrigin, WeatherPreset,
 };
 use serde_json::json;
 use std::path::PathBuf;
@@ -65,6 +66,19 @@ impl Session {
         Ok(Session { studio: Mutex::new(studio), canvas: Canvas::default(), game, link })
     }
 
+    /// Sends the whole scene, as often as the game needs to get its track on screen.
+    fn sync_scene(&self) -> Result<DeltaSyncReport> {
+        let start = Instant::now();
+        loop {
+            let sync = self.game.sync_whole_scene(&self.studio).map_err(anyhow::Error::msg)?;
+            if !sync.track_loading {
+                return Ok(sync);
+            }
+            ensure!(start.elapsed() < Duration::from_secs(40), "the game did not show the track in 40 s");
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+
     fn canvas(&self, op: CanvasOp) -> Result<CanvasReply> {
         self.canvas.run(op, &self.studio, &self.link).map_err(anyhow::Error::msg)
     }
@@ -79,14 +93,23 @@ impl Session {
     }
 
     fn entity_at_center(&self) -> Result<Option<u64>> {
-        Ok(self.canvas(CanvasOp::Hover { u: 0.5, v: 0.5 })?.target.and_then(|t| t.entity_id))
+        self.entity_at(0.5, 0.5)
+    }
+
+    pub fn entity_at(&self, u: f32, v: f32) -> Result<Option<u64>> {
+        Ok(self.canvas(CanvasOp::Hover { u, v })?.target.and_then(|t| t.entity_id))
     }
 
     fn position(&self, id: u64) -> Result<[f32; 3]> {
+        let t = self.transform(id)?;
+        Ok([t[12], t[13], t[14]])
+    }
+
+    pub fn transform(&self, id: u64) -> Result<Mat4> {
         let studio = self.studio.lock().expect("studio lock");
         let entities = &studio.scene().context("no scene")?.entities;
         let e = entities.iter().find(|e| e.id == id).context("entity is gone")?;
-        Ok([e.transform[12], e.transform[13], e.transform[14]])
+        Ok(e.transform)
     }
 
     fn look_at(&self, port: u16, target: [f32; 3]) -> Result<()> {
@@ -108,9 +131,9 @@ pub fn cmd_live_edit_smoke(args: &[String]) -> Result<()> {
 }
 
 fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
-    let whole = s.studio.lock().expect("studio lock").build_full_resync_delta().context("no scene")?;
-    let sync = s.game.flush_deltas(None, &[whole]).map_err(anyhow::Error::msg)?;
+    let sync = s.sync_scene()?;
     ensure!(sync.failed_count == 0, "scene sync failed: {:?}", sync.problems);
+    let track_objects = check_track_objects(s, port)?;
 
     // An open, level spot near the start line.
     let car = s.game.query_race_cars().map_err(anyhow::Error::msg)?.first().context("no cars")?.pos;
@@ -206,6 +229,7 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     ensure!(on_barrier > 2.5, "a car dropped on a barrier fell to {on_barrier:.2} m");
     Ok(json!({
         "ok": true,
+        "track_objects": track_objects,
         "car_rests_m": rest,
         "car_rests_on_barrier_m": on_barrier,
         "slowest_drag_step_ms": slowest.as_secs_f64() * 1000.0,

@@ -2,6 +2,7 @@
 //! projects, so the editor never has to guess (`WF2-VIEW-01`).
 
 use crate::live_link::LiveLinkClient;
+use eod_core::TrackObjectInfo;
 use eod_formats::Mat4;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -147,6 +148,18 @@ pub fn show_marks(link: &GameLink, marks: &Value) -> Result<(), String> {
     let mut request = marks.clone();
     request["cmd"] = json!("scene.marks");
     ask(link, &request, QUERY_TIMEOUT).map(|_| ())
+}
+
+/// Every object of the track the game is running, and the name of that track.
+pub fn track_objects(link: &GameLink) -> Result<(String, Vec<TrackObjectInfo>), String> {
+    #[derive(Deserialize)]
+    struct Reply {
+        track: String,
+        objects: Vec<TrackObjectInfo>,
+    }
+    let reply = ask(link, &json!({"cmd": "scene.objects"}), PREVIEW_TIMEOUT)?;
+    let reply = Reply::deserialize(&reply).map_err(|e| format!("the game sent an unusable object list: {e}"))?;
+    Ok((reply.track, reply.objects))
 }
 
 /// The camera the game is drawing with right now.

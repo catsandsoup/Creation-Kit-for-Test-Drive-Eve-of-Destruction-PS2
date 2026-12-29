@@ -41,6 +41,8 @@ pub enum StudioError {
     NothingToRedo,
     #[error("retail disc folder not found — configure `eod-recomp` disc path first")]
     RetailDiscNotFound,
+    #[error("the running game shows {theirs}, but this project's track is {ours}")]
+    OtherTrack { ours: String, theirs: String },
     #[error("retail asset catalog not indexed yet — run IndexRetailAssets first")]
     CatalogNotIndexed,
     #[error("bundle error: {0}")]
@@ -294,6 +296,9 @@ impl StudioState {
             } => self.exec_update_entity_meta(entity_id, name, visible, frozen, layer),
             StudioCommand::DuplicateEntity { entity_id } => self.exec_duplicate_entity(entity_id),
             StudioCommand::DeleteEntity { entity_id } => self.exec_delete_entity(entity_id),
+            StudioCommand::AdoptTrackObjects { environment, objects } => {
+                self.exec_adopt_track_objects(environment, objects)
+            }
             StudioCommand::CleanChaos => self.exec_clean_chaos(),
             StudioCommand::SaveCurrentMode => self.exec_save_current_mode(),
             StudioCommand::SaveAll => self.exec_save_all(),

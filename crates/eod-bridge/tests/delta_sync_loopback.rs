@@ -54,7 +54,7 @@ fn edits_reach_the_game_in_order_without_reloading_the_track() {
     };
     let mut retail = prop(7, EntityLayer::Permanent);
     let origin = [7.0, 0.0, 10.0];
-    retail.retail_object = Some(RetailObjectRef { model_offset: 0x123c18, origin });
+    retail.retail_object = Some(RetailObjectRef { model_offset: 0x123c18, origin, axes: None });
     let folder = SceneEntity { kind: EntityKind::Group, asset_key: None, ..prop(8, EntityLayer::Permanent) };
     let barrier = SceneEntity { kind: EntityKind::InvisibleTrackBarrier, asset_key: None, ..prop(9, EntityLayer::Permanent) };
     let deltas = vec![

@@ -10,8 +10,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Plain model, optional terrain and moving-target model: the kinds the game can move live.
-/// Skies, crowds, flags and everything else that animates itself keeps its retail behavior.
+/// Plain model, optional terrain and moving-target model. Everything else on the track joins the
+/// scene the first time the game runs it, since only the game knows where those stand.
 const EDITABLE_SUBTYPES: [u32; 3] = [0, 20, 33];
 
 /// Loads the placed objects of a retail `.TRK` archive (e.g. `AFTON`, `ANOKA`, `SPRING_1`).
@@ -48,7 +48,7 @@ pub fn populate_scene_from_retail_template(
             transform,
             visible: true,
             frozen: false,
-            retail_object: Some(RetailObjectRef { model_offset: m.model_offset, origin }),
+            retail_object: Some(RetailObjectRef::at(m.model_offset, &transform)),
         });
         scene.next_entity_id += 1;
     }

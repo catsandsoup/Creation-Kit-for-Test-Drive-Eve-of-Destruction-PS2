@@ -245,7 +245,7 @@ pub fn execute_query(state: &StudioState, query: StudioQuery) -> Result<StudioQu
     }
 }
 
-fn resolve_catalog(
+pub(crate) fn resolve_catalog(
     cached: Option<&UniversalCatalog>,
     cache_dir: Option<PathBuf>,
 ) -> Result<UniversalCatalog, String> {

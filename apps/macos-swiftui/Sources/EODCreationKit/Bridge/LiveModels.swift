@@ -54,10 +54,13 @@ struct DeltaSyncReport: Decodable, Sendable, Equatable {
     let elapsedMs: Float
     /// Why the game refused, in plain words.
     let problems: [String]
+    /// The game has no track on screen yet; send the whole scene again.
+    let trackLoading: Bool
 
     enum CodingKeys: String, CodingKey {
         case appliedCount = "applied_count"
         case problems
+        case trackLoading = "track_loading"
         case failedCount = "failed_count"
         case elapsedMs = "elapsed_ms"
     }

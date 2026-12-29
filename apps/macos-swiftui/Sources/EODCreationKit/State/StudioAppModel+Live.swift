@@ -77,7 +77,13 @@ extension StudioAppModel {
     func resyncSceneToLiveEod() async {
         guard liveStatus?.connected == true else { return }
         do {
-            note(try await client.liveResyncScene())
+            let report = try await client.liveResyncScene()
+            if report.trackLoading {
+                gameHasScene = false   // the next poll sends it again
+                return
+            }
+            note(report)
+            await refreshActiveScene()   // it now lists the track's own objects too
             if resyncFailures >= Self.resyncTries { errorBanner = nil }
             resyncFailures = 0
         } catch {

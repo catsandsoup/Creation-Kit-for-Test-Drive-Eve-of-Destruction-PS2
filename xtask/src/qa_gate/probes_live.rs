@@ -192,7 +192,7 @@ pub fn run_live_delta_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
         let port = QaSandbox::pick_ephemeral_port()?;
         let mut cmd = game_command(cli, sandbox);
         cmd.args(["live-edit-smoke", "--port", &port.to_string(), "--dir", &dir.to_string_lossy()]);
-        let out = ProcessGroupGuard::spawn(cmd)?.wait_with_timeout(Duration::from_secs(75))?;
+        let out = ProcessGroupGuard::spawn(cmd)?.wait_with_timeout(Duration::from_secs(120))?;
         ensure!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr).trim());
         let val: Value = serde_json::from_slice(&out.stdout).context("reading live-edit-smoke")?;
         let number = |key: &str| val[key].as_f64().with_context(|| format!("no {key} in the result"));

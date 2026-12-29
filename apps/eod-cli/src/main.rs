@@ -3,6 +3,7 @@
 mod library_check;
 mod live_delta_cli;
 mod live_edit_smoke;
+mod live_track_check;
 
 use anyhow::{bail, Context, Result};
 use eod_bridge::{
@@ -69,7 +70,9 @@ fn print_usage() {
          \x20 use-game       <path to eod>|--auto\n\
          \x20 index-retail   [--disc <path>] [--cache <dir>]\n\
          \x20 list-templates [--cache <dir>]\n\
-         \x20 search-assets  --tab objects|materials|textures|decals|all [--q <query>] [--category <cat>] [--limit <n>] [--cache <dir>]"
+         \x20 search-assets  --tab objects|materials|textures|decals|all [--q <query>] [--category <cat>] [--limit <n>] [--cache <dir>]\n\
+         \x20 live-edit-smoke --dir <empty dir> --port <n>   (EOD_BIN=<game>) edits a running game and checks the result\n\
+         \x20 library-check  --dir <empty dir> --port <n> [--every <n>] [--find <text>] [--photos <dir>]"
     );
 }
 

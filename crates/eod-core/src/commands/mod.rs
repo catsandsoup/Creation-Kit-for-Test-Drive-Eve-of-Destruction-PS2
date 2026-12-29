@@ -3,6 +3,7 @@
 //! Every enum variant added here MUST carry a `/// ledger: <ID>` doc-comment tag
 //! referencing `reference/PARITY_LEDGER.toml` (enforced by `cargo xtask harness-check`).
 
+use crate::track_objects::TrackObjectInfo;
 use crate::live_delta::BatchSpawnItem;
 use crate::terrain_ops::{CoreTerrainBrush, CoreTerrainSculpt};
 use crate::viewport_state::{
@@ -177,6 +178,12 @@ pub enum StudioCommand {
         selection_display: Option<SelectionDisplayMode>,
         #[serde(default)]
         projection: Option<ViewportProjection>,
+    },
+    /// Lists every object of the running track in the scene, so each can be selected and edited.
+    /// ledger: WF2-VIEW-01
+    AdoptTrackObjects {
+        environment: String,
+        objects: Vec<TrackObjectInfo>,
     },
     /// ledger: EOD-LIVE-02
     BatchSpawnEntities {

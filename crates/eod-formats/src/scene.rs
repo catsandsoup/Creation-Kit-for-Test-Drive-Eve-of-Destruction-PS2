@@ -119,9 +119,32 @@ pub enum EntityKind {
 /// entity edits that object instead of adding a second one.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct RetailObjectRef {
+    /// The game's lasting number for the object. For scenery that is its model's offset.
     pub model_offset: u32,
     /// Where the object stands on the untouched track (middle of its base).
     pub origin: [f32; 3],
+    /// How the untouched track turns it: the three axes of its transform. Absent when not turned.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axes: Option<[[f32; 3]; 3]>,
+}
+
+impl RetailObjectRef {
+    pub fn at(model_offset: u32, home: &Mat4) -> Self {
+        let axis = |c: usize| [home[c * 4], home[c * 4 + 1], home[c * 4 + 2]];
+        let axes = [axis(0), axis(1), axis(2)];
+        let straight = axes == [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        Self { model_offset, origin: axis(3), axes: (!straight).then_some(axes) }
+    }
+
+    /// The object's transform on the untouched track.
+    pub fn home(&self) -> Mat4 {
+        let mut home = MAT4_IDENTITY;
+        for (c, axis) in self.axes.iter().flatten().enumerate() {
+            home[c * 4..c * 4 + 3].copy_from_slice(axis);
+        }
+        home[12..15].copy_from_slice(&self.origin);
+        home
+    }
 }
 
 /// A single entity in a track scene.
@@ -143,11 +166,7 @@ pub struct SceneEntity {
 impl SceneEntity {
     /// True for a retail object that still stands exactly where the retail track put it.
     pub fn is_untouched_retail(&self) -> bool {
-        self.retail_object.is_some_and(|r| {
-            let mut home = MAT4_IDENTITY;
-            home[12..15].copy_from_slice(&r.origin);
-            self.visible && self.transform == home
-        })
+        self.retail_object.is_some_and(|r| self.visible && self.transform == r.home())
     }
 }
 

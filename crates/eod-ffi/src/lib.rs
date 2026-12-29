@@ -212,18 +212,7 @@ pub unsafe extern "C" fn eod_studio_live_json(
             }
         }
         LiveBridgeOp::ResyncScene => {
-            let resync = h
-                .state
-                .lock()
-                .ok()
-                .and_then(|mut st| {
-                    // The whole scene already contains every waiting edit.
-                    st.take_pending_deltas();
-                    st.build_full_resync_delta()
-                })
-                .into_iter()
-                .collect::<Vec<_>>();
-            match sup.flush_deltas(bundle.as_deref(), &resync) {
+            match sup.sync_whole_scene(&h.state) {
                 Ok(report) => return to_c_json(FfiEnvelope { ok: true, data: Some(report), error: None }),
                 Err(e) => return to_c_json(err_envelope(&e)),
             }

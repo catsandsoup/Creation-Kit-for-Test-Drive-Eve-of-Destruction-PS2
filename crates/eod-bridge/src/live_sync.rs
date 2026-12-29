@@ -4,15 +4,19 @@
 use crate::delta_codec::coalesce_deltas;
 use crate::live_link::{LiveLinkClient, LiveLinkError};
 use crate::supervisor::EodSupervisor;
-use eod_core::LiveDeltaOp;
+use crate::world_query::track_objects;
+use eod_core::{LiveDeltaOp, StudioCommand, StudioState};
 use eod_formats::{EntityKind, SceneEntity};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// The first use of a retail archive loads its models, which takes the game a moment.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(10);
+/// The game's answer while it is still starting.
+const NO_TRACK_YET: &str = "No track is loaded";
 const MAX_PROBLEMS: usize = 8;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -25,6 +29,9 @@ pub struct DeltaSyncReport {
     pub elapsed_ms: f32,
     /// Plain-language reasons for the first few refusals.
     pub problems: Vec<String>,
+    /// The game has no track on screen yet, so the whole scene has to be sent again.
+    #[serde(default)]
+    pub track_loading: bool,
 }
 
 impl DeltaSyncReport {
@@ -146,6 +153,30 @@ fn resync_request(environment: &str, entities: &[SceneEntity], removed_retail: &
 }
 
 impl EodSupervisor {
+    /// Sends the whole scene after connecting, then adds the track's own objects to it so each of
+    /// them can be edited.
+    pub fn sync_whole_scene(&self, studio: &Mutex<StudioState>) -> Result<DeltaSyncReport, String> {
+        let lock = || studio.lock().map_err(|_| "studio lock poisoned".to_string());
+        let (bundle, whole) = {
+            let mut st = lock()?;
+            // The whole scene already contains every waiting edit.
+            st.take_pending_deltas();
+            (st.bundle_dir().map(Path::to_path_buf), st.build_full_resync_delta())
+        };
+        let Some(whole) = whole else { return Ok(DeltaSyncReport::default()) };
+        let report = self.flush_deltas(bundle.as_deref(), &[whole])?;
+        let (environment, objects) = match track_objects(&self.game_link()) {
+            Err(why) if why == NO_TRACK_YET => return Ok(DeltaSyncReport { track_loading: true, ..report }),
+            found => found?,
+        };
+        let news = {
+            let mut st = lock()?;
+            st.dispatch(StudioCommand::AdoptTrackObjects { environment, objects }).map_err(|e| e.to_string())?;
+            st.take_pending_deltas()
+        };
+        if news.is_empty() { Ok(report) } else { self.flush_deltas(bundle.as_deref(), &news) }
+    }
+
     /// Sends pending edits of the project at `bundle` to the running game (zero track reload).
     pub fn flush_deltas(&self, bundle: Option<&Path>, deltas: &[LiveDeltaOp]) -> Result<DeltaSyncReport, String> {
         if deltas.is_empty() {

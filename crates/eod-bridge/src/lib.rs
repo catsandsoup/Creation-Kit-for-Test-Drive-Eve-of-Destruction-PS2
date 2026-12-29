@@ -53,6 +53,6 @@ pub use mp_lobby::{
 pub use mp_lobby_client::DriverLobbyClient;
 pub use supervisor::{EodSupervisor, LiveSessionStatus};
 pub use world_query::{
-    game_view, ground_heights, pick_world, preview_asset, show_marks, CameraLens, GameLink, GameView,
+    game_view, ground_heights, pick_world, preview_asset, show_marks, track_objects, CameraLens, GameLink, GameView,
     GroundSamples, WorldHit,
 };
