@@ -169,17 +169,17 @@ pub unsafe extern "C" fn eod_studio_live_json(
             Err(e) => to_c_json(err_envelope(&e.to_string())),
         };
     }
-    let active_track_hint: Option<String> = h
+    let environment = h
         .state
         .lock()
-        .ok()
-        .and_then(|st| st.active_template_environment());
+        .map(|st| st.active_environment())
+        .unwrap_or_default();
     let Ok(mut sup) = h.supervisor.lock() else {
         return to_c_json(err_envelope("supervisor mutex poisoned"));
     };
     let res = match op {
-        LiveBridgeOp::ConnectOrLaunch => sup.connect_or_launch(active_track_hint.as_deref()),
-        LiveBridgeOp::RelaunchAndResync => sup.relaunch_and_resync(active_track_hint.as_deref()),
+        LiveBridgeOp::ConnectOrLaunch => sup.connect_or_launch(&environment),
+        LiveBridgeOp::RelaunchAndResync => sup.relaunch_and_resync(&environment),
         LiveBridgeOp::SetSimMode { mode } => sup.set_sim_mode(mode),
         LiveBridgeOp::SetFreecamPose { pos, yaw, pitch } => {
             match sup.stream_freecam_pose(pos, yaw, pitch) {

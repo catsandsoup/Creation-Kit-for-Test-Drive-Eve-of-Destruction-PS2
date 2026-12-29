@@ -1,13 +1,9 @@
 //! Hybrid JSON control + `EODB` compact little-endian binary delta codec (`EOD-LIVE-02`).
 
-use crate::live_link::{LiveLinkClient, LiveLinkError, MAX_FRAME_BYTES};
-use eod_cooker::{box_triangles, cook_local_bvh_patch, Aabb, BvhNode, LocalBvhPatch};
+use eod_cooker::{Aabb, BvhNode, LocalBvhPatch};
 use eod_core::{LiveDeltaOp, MAX_BATCH_SPAWN_COUNT};
 use eod_formats::{is_valid_affine_mat4, EntityKind, EntityLayer, Mat4, SceneEntity};
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
 use thiserror::Error;
 
 pub const EODB_MAGIC: [u8; 4] = *b"EODB";
@@ -31,15 +27,6 @@ pub enum DeltaCodecError {
     InvalidTransform,
     #[error("invalid UTF-8 string in binary delta payload")]
     InvalidUtf8,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct DeltaSyncReport {
-    pub applied_count: usize,
-    pub coalesced_count: usize,
-    pub bvh_patches_sent: usize,
-    pub elapsed_ms: f32,
-    pub engine_delta_supported: bool,
 }
 
 /// Encodes a batch of entities into compact little-endian `EODB` binary frame (opcode `0x0001`).
@@ -231,133 +218,6 @@ pub fn coalesce_deltas(deltas: &[LiveDeltaOp]) -> (Vec<LiveDeltaOp>, usize) {
         }
     }
     (out, coalesced)
-}
-
-/// Flushes a slice of `LiveDeltaOp`s over a persistent `TCP_NODELAY` `LiveLinkClient` using
-/// hybrid JSON control frames + `EODB` binary batch/BVH frames (zero PIE reload).
-pub fn flush_deltas_over_client(
-    client: &mut LiveLinkClient,
-    deltas: &[LiveDeltaOp],
-    timeout: Duration,
-) -> Result<DeltaSyncReport, LiveLinkError> {
-    let start = Instant::now();
-    let (ops, coalesced_count) = coalesce_deltas(deltas);
-    let mut applied_count = 0usize;
-    let mut bvh_patches_sent = 0usize;
-    let mut engine_delta_supported = true;
-
-    for op in &ops {
-        match op {
-            LiveDeltaOp::EntityBatchSpawn { entities } => {
-                let bin = encode_batch_spawn_binary(entities)
-                    .map_err(|_| LiveLinkError::InvalidFrameLength(0))?;
-                if bin.len() > MAX_FRAME_BYTES {
-                    return Err(LiveLinkError::InvalidFrameLength(bin.len()));
-                }
-                let reply = client.send_raw_frame(&bin, timeout)?;
-                if reply.get("ok").and_then(Value::as_bool) == Some(false) {
-                    engine_delta_supported = false;
-                }
-                applied_count += 1;
-            }
-            LiveDeltaOp::EntitySpawn { entity } => {
-                let req = json!({
-                    "cmd": "entity.spawn",
-                    "entity": entity,
-                });
-                let reply = client.send_request(&req, timeout)?;
-                if reply.get("ok").and_then(Value::as_bool) == Some(false) {
-                    engine_delta_supported = false;
-                }
-                applied_count += 1;
-                // Cook & send `<2ms` local BVH chunk for static Permanent props.
-                if entity.layer == EntityLayer::Permanent {
-                    let tris = box_triangles([1.0, 1.0, 1.0]);
-                    if let Ok(patch) = cook_local_bvh_patch(entity.id, &tris, &entity.transform) {
-                        if let Ok(bin) = encode_bvh_patch_binary(&patch) {
-                            if client.send_raw_frame(&bin, timeout).is_ok() {
-                                bvh_patches_sent += 1;
-                            }
-                        }
-                    }
-                }
-            }
-            LiveDeltaOp::EntityTransform {
-                entity_id,
-                transform,
-                grabbing,
-            } => {
-                let req = json!({
-                    "cmd": "entity.transform",
-                    "entity_id": entity_id,
-                    "transform": transform,
-                    "grabbing": grabbing,
-                });
-                let reply = client.send_request(&req, timeout)?;
-                if reply.get("ok").and_then(Value::as_bool) == Some(false) {
-                    engine_delta_supported = false;
-                }
-                applied_count += 1;
-            }
-            LiveDeltaOp::EntityMeta {
-                entity_id,
-                name,
-                visible,
-                frozen,
-                layer,
-            } => {
-                let req = json!({
-                    "cmd": "entity.meta",
-                    "entity_id": entity_id,
-                    "name": name,
-                    "visible": visible,
-                    "frozen": frozen,
-                    "layer": layer,
-                });
-                let reply = client.send_request(&req, timeout)?;
-                if reply.get("ok").and_then(Value::as_bool) == Some(false) {
-                    engine_delta_supported = false;
-                }
-                applied_count += 1;
-            }
-            LiveDeltaOp::EntityDelete { entity_id } => {
-                let req = json!({ "cmd": "entity.delete", "entity_id": entity_id });
-                let reply = client.send_request(&req, timeout)?;
-                if reply.get("ok").and_then(Value::as_bool) == Some(false) {
-                    engine_delta_supported = false;
-                }
-                applied_count += 1;
-            }
-            LiveDeltaOp::ChaosClean => {
-                let req = json!({ "cmd": "chaos.clean" });
-                let reply = client.send_request(&req, timeout)?;
-                if reply.get("ok").and_then(Value::as_bool) == Some(false) {
-                    engine_delta_supported = false;
-                }
-                applied_count += 1;
-            }
-            LiveDeltaOp::FullResync { track_id, entities } => {
-                let req = json!({
-                    "cmd": "scene.resync",
-                    "track_id": track_id,
-                    "entities": entities,
-                });
-                let reply = client.send_request(&req, timeout)?;
-                if reply.get("ok").and_then(Value::as_bool) == Some(false) {
-                    engine_delta_supported = false;
-                }
-                applied_count += 1;
-            }
-        }
-    }
-
-    Ok(DeltaSyncReport {
-        applied_count,
-        coalesced_count,
-        bvh_patches_sent,
-        elapsed_ms: start.elapsed().as_secs_f32() * 1000.0,
-        engine_delta_supported,
-    })
 }
 
 fn parse_eodb_header(bytes: &[u8]) -> Result<(u16, usize, usize), DeltaCodecError> {

@@ -8,9 +8,11 @@ pub mod input_socket;
 mod launch_env;
 pub mod live_cars;
 pub mod live_link;
+pub mod live_sync;
 pub mod mp_lobby;
 pub mod mp_lobby_client;
 pub mod supervisor;
+pub mod world_query;
 
 pub use agent_hook::{
     detect_agent_providers, register_mcp_server_config, run_stripped_api_key_subprocess,
@@ -20,8 +22,8 @@ pub use agent_hook::{
 pub use agent_socket::{send_studio_agent_request, AgentSocketError, StudioAgentSocketServer};
 pub use delta_codec::{
     coalesce_deltas, decode_batch_spawn_binary, decode_bvh_patch_binary,
-    encode_batch_spawn_binary, encode_bvh_patch_binary, flush_deltas_over_client, DeltaCodecError,
-    DeltaSyncReport, EODB_MAGIC, EODB_VERSION, OPCODE_BATCH_SPAWN, OPCODE_BVH_PATCH,
+    encode_batch_spawn_binary, encode_bvh_patch_binary, DeltaCodecError,
+    EODB_MAGIC, EODB_VERSION, OPCODE_BATCH_SPAWN, OPCODE_BVH_PATCH,
 };
 
 pub use frame_stream::{
@@ -38,9 +40,14 @@ pub use live_link::{
     write_frame, FreecamHandle, FreecamStreamer, LiveLinkClient, LiveLinkError, LiveWorldTelemetry,
     SimMode, DEFAULT_LIVE_PORT, MAX_FRAME_BYTES,
 };
+pub use live_sync::{flush_deltas_over_client, DeltaSyncReport};
 pub use mp_lobby::{
     DirectorLobbyHost, DriverPingMarker, LobbyConfig, LobbyDeltaEntry, LobbyError, LobbyMember,
     LobbyRole, LobbySnapshot,
 };
 pub use mp_lobby_client::DriverLobbyClient;
 pub use supervisor::{EodSupervisor, LiveSessionStatus};
+pub use world_query::{
+    camera_lens, ground_heights, pick_world, preview_asset, CameraLens, GameLink, GroundSamples,
+    WorldHit,
+};

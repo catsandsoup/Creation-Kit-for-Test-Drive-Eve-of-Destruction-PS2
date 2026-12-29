@@ -4,16 +4,18 @@
 use crate::frame_stream::{ViewportSurfaceDescriptor, EODF_MAX_HEIGHT, EODF_MAX_WIDTH};
 use crate::input_socket::EditorInputSender;
 use crate::launch_env::{
-    inject_macos_vulkan_env, normalize_direct_start_track, resolve_executable_in_bundle,
+    inject_macos_vulkan_env, direct_start, resolve_executable_in_bundle,
     resolve_working_dir,
 };
 use crate::live_link::{
     FreecamStreamer, LiveLinkClient, SimMode, DEFAULT_LIVE_PORT,
 };
+use crate::world_query::GameLink;
 use eod_formats::{default_kit_cache_dir, detect_retail_install};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::fs;
+use std::net::TcpListener;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -59,7 +61,8 @@ pub struct EodSupervisor {
     live_client: Arc<Mutex<LiveLinkClient>>,
     freecam_streamer: FreecamStreamer,
     freecam_auto_enabled: bool,
-    engine_delta_supported: Option<bool>,
+    /// Track the running game was started on.
+    environment: String,
     iosurface_id: Option<u32>,
     crashed: bool,
     exit_code: Option<i32>,
@@ -95,7 +98,7 @@ impl EodSupervisor {
             live_client,
             freecam_streamer,
             freecam_auto_enabled: false,
-            engine_delta_supported: None,
+            environment: String::new(),
             iosurface_id: None,
             crashed: false,
             exit_code: None,
@@ -106,27 +109,30 @@ impl EodSupervisor {
 
     /// Connects to an already-running `eod` Live Link server, or launches `eod` with
     /// macOS MoltenVK/Vulkan env vars, `EOD_DIRECT_START`, `EOD_LIVE_PORT`, and `EOD_EDITOR_FRAME_STREAM`.
-    pub fn connect_or_launch(&mut self, track_name: Option<&str>) -> Result<LiveSessionStatus, String> {
+    pub fn connect_or_launch(&mut self, environment: &str) -> Result<LiveSessionStatus, String> {
         self.crashed = false;
         self.exit_code = None;
         self.last_error = None;
 
-        // If our supervised child is already running or eod is already listening, return status.
+        // Keep our running game if it is already on this track; otherwise start it over there.
         if let Some(child) = self.child.as_mut() {
             if matches!(child.try_wait(), Ok(None)) {
-                return Ok(self.poll_status());
+                if self.environment == environment {
+                    return Ok(self.poll_status());
+                }
+                self.stop();
             }
         }
-        let already_live = self
-            .live_client
-            .lock()
-            .ok()
-            .is_some_and(|mut cli| {
-                cli.send_request(&serde_json::json!({ "cmd": "hello" }), Duration::from_millis(200))
-                    .is_ok()
-            });
-        if already_live {
-            return Ok(self.poll_status());
+        // Another game may already listen on this port. Its picture is not ours to show and its
+        // race is not ours to edit, so take a free port instead.
+        if TcpListener::bind(("127.0.0.1", self.port)).is_err() {
+            self.port = TcpListener::bind(("127.0.0.1", 0))
+                .and_then(|l| l.local_addr())
+                .map_err(|e| e.to_string())?
+                .port();
+        }
+        if let Ok(mut cli) = self.live_client.lock() {
+            *cli = LiveLinkClient::new(self.port);
         }
 
         if self.eod_binary.is_none() || self.disc_dir.is_none() {
@@ -160,18 +166,14 @@ impl EodSupervisor {
             let _ = fs::remove_file(sender.path());
         }
         self.freecam_auto_enabled = false;
-        self.engine_delta_supported = None;
 
-        let direct_track = normalize_direct_start_track(track_name);
-        let direct_start = format!(
-            "mode=action;track={direct_track};event=No-Rules Race;car=1;paint=0;ai=8;humans=1"
-        );
+        self.environment = environment.to_string();
 
         let mut cmd = Command::new(&exe_path);
         cmd.current_dir(&work_dir)
             .env("EOD_LIVE_PORT", self.port.to_string())
             .env("EOD_EDITOR_FRAME_STREAM", &self.frame_stream_path)
-            .env("EOD_DIRECT_START", &direct_start)
+            .env("EOD_DIRECT_START", direct_start(environment))
             .env("EOD_CRASH_SERVER", "off")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -213,9 +215,9 @@ impl EodSupervisor {
     }
 
     /// Relaunches `eod` after a crash or exit without touching Creation Kit's scene state.
-    pub fn relaunch_and_resync(&mut self, track_name: Option<&str>) -> Result<LiveSessionStatus, String> {
+    pub fn relaunch_and_resync(&mut self, environment: &str) -> Result<LiveSessionStatus, String> {
         self.stop();
-        self.connect_or_launch(track_name)
+        self.connect_or_launch(environment)
     }
 
     /// Switches between `edit_live`, `edit_paused`, and `drive` (`F4` toggle).
@@ -277,40 +279,9 @@ impl EodSupervisor {
             .map_err(|e| e.to_string())
     }
 
-    /// Flushes pending `LiveDeltaOp`s over the persistent `TCP_NODELAY` socket (zero PIE reload).
-    /// Caches engine delta support after the first probe so older `eod` builds never stall on drags.
-    pub fn flush_deltas(
-        &mut self,
-        deltas: &[eod_core::LiveDeltaOp],
-    ) -> Result<crate::delta_codec::DeltaSyncReport, String> {
-        if deltas.is_empty() {
-            return Ok(crate::delta_codec::DeltaSyncReport {
-                engine_delta_supported: self.engine_delta_supported.unwrap_or(true),
-                ..Default::default()
-            });
-        }
-        if self.engine_delta_supported == Some(false) {
-            // Engine binary doesn't expose C++20 delta RPCs yet: keep journaled locally in <1µs.
-            return Ok(crate::delta_codec::DeltaSyncReport {
-                applied_count: deltas.len(),
-                coalesced_count: 0,
-                bvh_patches_sent: 0,
-                elapsed_ms: 0.0,
-                engine_delta_supported: false,
-            });
-        }
-        let mut cli = self
-            .live_client
-            .lock()
-            .map_err(|_| "live client lock poisoned".to_string())?;
-        let report = crate::delta_codec::flush_deltas_over_client(
-            &mut cli,
-            deltas,
-            Duration::from_millis(250),
-        )
-        .map_err(|e| e.to_string())?;
-        self.engine_delta_supported = Some(report.engine_delta_supported);
-        Ok(report)
+    /// The connection to the game, for queries that must not wait on this supervisor.
+    pub fn game_link(&self) -> GameLink {
+        Arc::clone(&self.live_client)
     }
 
     /// Returns a cloneable, contention-free handle to the single-slot freecam pose coalescer.
@@ -436,7 +407,6 @@ impl EodSupervisor {
             cli.disconnect();
         }
         self.freecam_auto_enabled = false;
-        self.engine_delta_supported = None;
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
             let _ = child.wait();

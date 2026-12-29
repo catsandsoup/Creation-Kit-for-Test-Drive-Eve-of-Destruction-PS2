@@ -82,21 +82,24 @@ pub(crate) fn resolve_working_dir(bin_path: &Path, exe_path: &Path) -> PathBuf {
     bin_path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
 }
 
-pub(crate) fn normalize_direct_start_track(track_name: Option<&str>) -> String {
-    let raw = track_name.unwrap_or("Anoka").trim();
-    if raw.is_empty() || raw.eq_ignore_ascii_case("EMPTYT_1") || raw.eq_ignore_ascii_case("HOMEBASE") {
-        return "Anoka".to_string();
-    }
-    if raw.eq_ignore_ascii_case("SPRING_1") {
-        return "Spring Valley".to_string();
-    }
-    let mut chars = raw.chars();
-    match chars.next() {
-        Some(first) => format!(
-            "{}{}",
-            first.to_ascii_uppercase(),
-            chars.as_str().to_ascii_lowercase()
-        ),
-        None => "Anoka".to_string(),
+/// What the game should boot straight into so the editor shows the right track. Every retail
+/// archive name works as a track name; Home Base has no race of its own, so it opens on a derby.
+pub(crate) fn direct_start(environment: &str) -> String {
+    let env = environment.trim().to_ascii_uppercase();
+    let track = if env.is_empty() { "EMPTYT_1" } else { env.as_str() };
+    let event = if track == "HOMEBASE" { "Demolition Derby" } else { "No-Rules Race" };
+    format!("mode=action;track={track};event={event};car=1;paint=0;ai=8;humans=1")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::direct_start;
+
+    #[test]
+    fn direct_start_keeps_the_project_track() {
+        assert!(direct_start("AFTON").contains("track=AFTON;event=No-Rules Race"));
+        assert!(direct_start("homebase").contains("track=HOMEBASE;event=Demolition Derby"));
+        assert!(direct_start("SPRING_1").contains("track=SPRING_1;"));
+        assert!(direct_start("").contains("track=EMPTYT_1;"));
     }
 }

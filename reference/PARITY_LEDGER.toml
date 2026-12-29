@@ -314,7 +314,7 @@ pass_criteria = [
 verify_tests = [
     "batch_spawn_3000_chaos_and_undo_redo_delta_log",
     "local_bvh_patch_cooks_under_2ms_with_skew",
-    "loopback_hybrid_json_binary_deltas_and_resync",
+    "edits_reach_the_game_in_order_without_reloading_the_track",
 ]
 negative_tests = [
     "negative_bvh_patch_rejects_degenerate_and_singular_transform",

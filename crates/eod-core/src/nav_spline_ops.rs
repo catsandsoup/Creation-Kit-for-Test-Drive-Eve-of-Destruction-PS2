@@ -1,6 +1,7 @@
 //! Navigation (`WF2-NAV-01`) and Generic Spline / Object Placer (`WF2-SPLINE-01`) command handlers.
 
 use crate::commands::TrackEditMode;
+use crate::live_delta::LiveDeltaOp;
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use eod_formats::{
     compose_affine_mat4, EntityKind, EntityLayer, GenericSpline, NavObstacle, NavRoute,
@@ -209,6 +210,8 @@ impl StudioState {
         if layer == EntityLayer::Permanent {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
-        Ok(self.outcome(format!("Placed {placed} objects along spline #{spline_id}")))
+        let count = placed.len();
+        self.record_delta(LiveDeltaOp::EntityBatchSpawn { entities: placed });
+        Ok(self.outcome(format!("Placed {count} objects along spline #{spline_id}")))
     }
 }

@@ -323,7 +323,7 @@ fn cmd_live_smoke(args: &[String]) -> Result<()> {
         .unwrap_or(DEFAULT_LIVE_PORT);
     let track = opt_flag(args, "--track");
     let mut sup = EodSupervisor::new(port);
-    sup.connect_or_launch(track.as_deref())
+    sup.connect_or_launch(track.as_deref().unwrap_or("ANOKA"))
         .map_err(|e| anyhow::anyhow!(e))?;
     let mut final_status = sup.poll_status();
     let mut frame_seq = 0u64;
