@@ -50,6 +50,7 @@ Every user-facing workflow maps directly to an official guide on `modding.wreckf
 | **Navigation** (`navigation.html`, `tutorial_spline.html`) | Road spline & AI sectors, yellow race edges / orange outer edges, Curve tool, Optimize, Alt routes (pink diamonds), AI obstacles, Start line, Checkpoints, Starting grid, Track Check (Track Doctor) with click-to-jump, **live mid-race editing without reload**. | `eod-core`, `eod-cooker`, `eod-bridge` | v1.0 |
 | **Splines, Object Placer & Object Bend** | Generic splines + 4 road conformation modes (Mountain Cut-and-Fill, Embankment, Bridge/Viaduct, Tunnel portals) + place cones/tires/fences along splines + bend walls/curbs along curves. | `eod-core`, `eod-cooker` | v1.0 |
 | **Bring In Your Own Models & Surfaces** | Drag-drop `.obj` / `.gltf` / `.fbx` & custom materials → auto-collision BVH + EOD surface physics mapping (Asphalt, Dirt, Mud, Grass, Rock, Sand, Ice, Metal) + Day/Night lighting track. | `eod-formats`, `eod-cooker` | v1.0 |
+| **Blender 3.1 Round-Trip** (extends Bring In Your Own Models; `WF2-BLENDER-01`) | 1-click Export Track Scene to `.glb` (optional `.blend`) with named meshes, packed textures and guides for AI splines, start grid and barriers → edit in Blender → clean Re-Import that keeps AI splines, checkpoints and `.eodmode` data. See Section 3. | `eod-formats`, `eod-cooker`, `eod-core` | v1.0 |
 | **Test, Live Director-vs-Driver Lobby & Publish** | Instant `F4` live drive + **v1.0 Live Synchronous "Director vs. Driver" Online Lobby** (host edits roads/AI/objects live while friends drive in `eod` with zero downloads, AI backfill, 1-click Clean Chaos, instant respawn) + Track Check + `.eodmod` Schema 2 export. | `eod-formats`, `eod-bridge` | v1.0 |
 | **Modes, Career & Rules Tweaker** | Visual clone/edit of Wrangling & event scoring curves, 2-car targets, New Game+, Hardcore toggle, upgrade stat trade-offs, class mixing, planned Eve announcer queues, internal vehicle stats, Advanced `VALT`/`ILIN`/`SETU` tables. | `eod-core`, `eod-formats` | v1.1 |
 | **Simultaneous Multi-Builder Team Create** | **v2.0** Multiple Creation Kit users build the same track simultaneously, switch to driving (`F4`) or back to dropping rocks on friends at any instant, with Garry's Mod / UEFN roles (`Director`, `Co-Builder`, `Driver`, `Spectator`) and per-object colored soft locking. | `eod-core`, `eod-bridge`, `eod-viewport` | v2.0 |
@@ -72,6 +73,39 @@ Neither repository imports source files from the other. Both validate against fr
    - **Live Delta Operations (Host-Authoritative & Broadcastable):** `entity.spawn` / `entity.batch_spawn` (tagged `Permanent` or `Chaos`; 1 burst = 1 atomic undo step), `entity.grab` / `entity.transform` (60 Hz weightless) / `entity.release` (hands back to physics), `collider.patch_chunk` (`<2ms` local BVH patch), `spline.patch_segment` + `nav.patch_route` (mid-race road + AI waypoint update with zero reload), `asset.hot_inject` (injects a newly converted car/prop live into the active session), `chaos.clean` (1-click clutter wipe across all clients), `driver.ping`, `lobby.sync_log` (late-joiner delta catch-up), and `sim.mode` (`edit_live` | `edit_paused` | `drive`).
 
 *(Reserved schemas for v1.1/v2.0: `team_lock.json`, `mode_rules.json`, `career_preset.json`, `contraptions.json`.)*
+
+### Blender 3.1 Round-Trip (`WF2-BLENDER-01`)
+*Status: planned for v1.0; not built yet. Tracked and enforced through `reference/PARITY_LEDGER.toml`.*
+
+**Jobs To Be Done (JTBD)**
+1. **Edit the whole track in Blender:** *"When a shape is easier to model in Blender, let me export the track in one click and open it with every object named and textured, so I can start work without repairing anything."*
+2. **Bring it back safely:** *"When I finish in Blender, let me bring my changes back without losing the AI racing lines, checkpoints or game modes I already set up."*
+3. **See what I am building around:** *"While I am in Blender, show me the racing lines, start grid and barriers as guides, so I do not model something in the way."*
+
+**Functional Requirements (`FR-BLENDER-01` – `FR-BLENDER-06`)**
+- **`FR-BLENDER-01` Export Track Scene:** 1 click (and `eod-cli export-blender`) writes `.eodproj/source/tracks/<slug>/blender/<slug>.glb`, with separate named meshes, materials and packed textures.
+- **`FR-BLENDER-02` Optional `.blend`:** When Blender 3.1 is installed, its command line can also save `<slug>.blend` beside the `.glb`. Without Blender, `.glb` export still works.
+- **`FR-BLENDER-03` Guides:** AI splines, start grid and barriers are exported as named, non-renderable guides. They are reference only: re-import never turns them into track geometry.
+- **`FR-BLENDER-04` Clean Re-Import:** Matches objects by a stable id and updates geometry, textures and auto-BVH collision. Shows added, changed and removed objects before applying.
+- **`FR-BLENDER-05` Preserve Authoring Data:** Re-import never changes AI splines, checkpoints or `.eodmode` data.
+- **`FR-BLENDER-06` Command First:** Export and re-import are commands in `eod-core`, tested through `eod-cli` before any button exists. Re-import is 1 atomic Undo step.
+
+**Non-Functional Requirements (`NFR-BLENDER-01` – `NFR-BLENDER-05`)**
+- **`NFR-BLENDER-01` Speed:** Full retail track exports in `<5s` and re-imports in `<10s` on Apple Silicon, excluding Blender's start-up. The window never freezes and the work can be cancelled.
+- **`NFR-BLENDER-02` Accuracy:** An unedited round trip keeps names, triangle counts and textures, and positions within 1 mm. Axis and handedness conversion is undone exactly.
+- **`NFR-BLENDER-03` Safety:** A bad file changes nothing in the project and gives a plain-English reason. No panics.
+- **`NFR-BLENDER-04` Retail content stays local:** Exports may contain retail models and textures, so the `blender/` folder is never packed into a `.eodmod`, uploaded or synced to other players.
+- **`NFR-BLENDER-05` Pure Rust:** The `.glb` reader and writer are Rust, with no `.py` files in the repo. Blender is an optional outside program, never bundled.
+
+**QA Testing**
+| Check | Proves | Where |
+| :--- | :--- | :--- |
+| Round trip | Names, meshes, packed textures and guides survive; collision is rebuilt | `cargo test` |
+| Preservation | AI splines, checkpoints and modes are identical after re-import; 1 Undo restores everything | `cargo test` |
+| Bad input | Corrupt/truncated `.glb`, missing texture, invalid UVs, NaN/oversized transforms are refused and the project is untouched | paired negative tests |
+| Real Blender | `wf2_blender31_roundtrip_export_and_reimport` opens the export in `/Applications/Blender 3.1.app --background`, edits it, saves it, and re-imports the result; also saves and reopens the `.blend` | `cargo xtask qa-gate` |
+| Fresh machine | The probe reports `precondition_missing` (exit code 2) only when Blender 3.1 is not installed; any other problem is a failure | `cargo xtask qa-gate` |
+| By eye | The exported track looks right in Blender and the re-import looks right in the running game | Owner, before `done` |
 
 ## 4. Anti-Monolith Pure-Rust Core, Threading & Native UI Architecture
 

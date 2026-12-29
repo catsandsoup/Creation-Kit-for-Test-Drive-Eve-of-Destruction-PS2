@@ -253,6 +253,41 @@ qa_probes = [
 human_signoff = true
 
 [[item]]
+id = "WF2-BLENDER-01"
+title = "Blender 3.1 Round-Trip: Export Track Scene (.glb, optional .blend) & Clean Re-Import"
+wf2_ref = "reference/wf2_modding/pages/fbx_import.md"
+eod_ref = "reference/eod_contracts/eodproj.schema.json"
+platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#blender-31-round-trip-wf2-blender-01"
+crates = ["eod-formats", "eod-cooker", "eod-core"]
+release = "v1.0"
+status = "planned"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: exported .glb opens in real `/Applications/Blender 3.1.app --background` with zero errors; the object names, transforms and triangle counts Blender reports match the scene; every texture is packed and no material is missing.",
+    "Outcome parity: AI splines, start grid and barriers arrive in Blender as named non-renderable guides, and an optional .blend saves and reopens cleanly in Blender 3.1.",
+    "Outcome parity: re-importing the edited .glb updates geometry, textures and auto-BVH collision, and leaves AI splines, checkpoints and .eodmode data in the project identical, as one atomic Undo step.",
+    "Speed: exporting a full retail track to .glb takes <5s and re-importing it takes <10s (<10000ms) on Apple Silicon, excluding Blender's own start-up.",
+    "Stability: corrupt or truncated .glb, missing textures, invalid UVs and NaN/oversized transforms are rejected with a clear message, never panic, and leave the project untouched.",
+]
+verify_tests = [
+    "blender_glb_roundtrip_keeps_names_meshes_and_packed_textures",
+    "blender_guides_are_named_and_not_renderable",
+    "blender_reimport_updates_geometry_and_collision_but_keeps_splines_checkpoints_and_modes",
+    "blender_reimport_is_one_undo_step",
+    "eod-cli export-blender",
+    "eod-cli import-blender",
+]
+negative_tests = [
+    "negative_blender_reimport_rejects_corrupt_or_truncated_glb",
+    "negative_blender_reimport_reports_missing_texture_and_invalid_uvs",
+    "negative_blender_reimport_rejects_nan_and_oversized_transforms",
+]
+qa_probes = [
+    "wf2_blender31_roundtrip_export_and_reimport",
+]
+human_signoff = false
+
+[[item]]
 id = "WF2-PUBLISH-01"
 title = "Share Mod Packager (.eodmod Schema 2 with SHA-256 retail_refs, Preview Capture & GitHub OAuth Maintainer-Reviewed eod-mods Submission)"
 wf2_ref = "reference/wf2_modding/pages/test_publish.md"
