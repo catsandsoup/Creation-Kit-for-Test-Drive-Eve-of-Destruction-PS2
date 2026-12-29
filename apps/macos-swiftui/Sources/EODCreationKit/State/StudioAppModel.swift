@@ -58,18 +58,28 @@ final class StudioAppModel {
     var showAssetDrawer: Bool = true
     var liveStatus: LiveSessionStatus?
     var lastDeltaSync: DeltaSyncReport?
-    var liveCars: [LiveCarState] = []
     var grabbedCarSlot: UInt32?
     var grabbedCarPos: [Float] = [0, 0, 0]
     var grabbedCarVel: [Float] = [0, 0, 0]
-    var gizmoDragInFlight: Bool = false
-    var pendingGizmoDrag: (UInt64, AffineTRS)?
+    /// Counts drag steps, so what is drawn over the picture follows the object.
+    var dragTick: Int = 0
+    var hoveredName: String?
+    /// The asset being dragged over the viewport.
+    var draggedAsset: String?
+    /// Whether the race keeps going behind the editor. The Scene View pauses it otherwise.
+    var sceneViewRuns: Bool = false
+    /// The running game has this track's edits.
+    var gameHasScene: Bool = false
+    @ObservationIgnored var resyncFailures = 0
+    @ObservationIgnored private(set) lazy var pointer = ViewportPointer(model: self)
     var isLaunchingLive: Bool = false
     var freecamPose: FreecamPose = FreecamPose()
     var cameraSyncToken: Int = 0
-    var hasSeededLiveCamera: Bool = false
     var overlayFrame: OverlayFrame = .empty
+    /// Width to height of the game camera, which is not the shape of the window.
     var viewportAspect: Float = 16.0 / 9.0
+    /// How much of the window the picture fills, across and down.
+    var pictureScale: SIMD2<Float> = [1, 1]
     var viewportFocused: Bool = false
     var isEditingTrack: Bool { activeScene != nil }
 
@@ -212,7 +222,7 @@ final class StudioAppModel {
             projects = projData.projects
             selectedProject = projects.first { $0.bundleDir == outcome.bundleDir }
             activeScene = try await client.activeSceneSnapshot()
-            selectedEntityId = activeScene?.entities.first?.id
+            selectedEntityId = nil
             return true
         } catch {
             errorBanner = error.localizedDescription
@@ -225,7 +235,7 @@ final class StudioAppModel {
             _ = try await client.openProject(bundleDir: project.bundleDir)
             selectedProject = project
             activeScene = try await client.activeSceneSnapshot()
-            selectedEntityId = activeScene?.entities.first?.id
+            selectedEntityId = nil
             showStatusToast("Opened \(project.name)")
             errorBanner = nil
         } catch {
@@ -245,9 +255,10 @@ final class StudioAppModel {
             let snap = try await client.activeSceneSnapshot()
             activeScene = snap
             if let sel = selectedEntityId, !snap.entities.contains(where: { $0.id == sel }) {
-                selectedEntityId = snap.entities.last?.id
+                selectedEntityId = nil
             }
             await flushPendingDeltasIfLive()
+            pointer.send(.select(selectedEntityId))
         } catch {
             errorBanner = error.localizedDescription
         }
@@ -276,6 +287,7 @@ final class StudioAppModel {
             await refreshActiveScene()
             selectedEntityId = activeScene?.entities.last?.id
             inspectorPresented = true
+            InteractiveMetalView.takeKeys()
             showStatusToast(outcome.message)
         } catch {
             errorBanner = error.localizedDescription
@@ -285,10 +297,15 @@ final class StudioAppModel {
     func spawnBarrier(kind: EntityKind) async {
         do {
             let isHeight = kind == .invisibleHeightBarrier
+            // Where the view is looking, like any other new object.
+            let live = liveStatus?.connected == true
+            let spot = live ? try await pointer.link.run("place_at", ["u": 0.5, "v": 0.5]).pos : nil
+            let ground = spot
+                ?? freecamPose.raycastCursorPlacement(u: 0.5, v: 0.5, aspect: max(0.2, viewportAspect))
             let trs = AffineTRS(
-                posX: 0,
-                posY: isHeight ? 18 : 2,
-                posZ: 0,
+                posX: ground[0],
+                posY: ground[1] + (isHeight ? 18 : 0),
+                posZ: ground[2],
                 scaleX: isHeight ? 40 : 12,
                 scaleY: isHeight ? 1 : 4,
                 scaleZ: isHeight ? 40 : 1
@@ -303,6 +320,7 @@ final class StudioAppModel {
             await refreshActiveScene()
             selectedEntityId = activeScene?.entities.last?.id
             inspectorPresented = true
+            InteractiveMetalView.takeKeys()
             showStatusToast(outcome.message)
         } catch {
             errorBanner = error.localizedDescription
@@ -424,23 +442,12 @@ final class StudioAppModel {
     }
 
     func loadThumbnail(for item: AssetSearchItem) async -> NSImage? {
-        guard let arc = item.thumbArchiveRel, let member = item.thumbMember else {
+        if let cached = thumbCache[item.id] { return cached }
+        guard let path = await client.assetPicture(item), let image = NSImage(contentsOfFile: path) else {
             return nil
         }
-        let cacheKey = "\(arc)::\(member)"
-        if let cached = thumbCache[cacheKey] {
-            return cached
-        }
-        do {
-            let pngPath = try await client.textureThumbnail(archiveRel: arc, member: member)
-            if let img = NSImage(contentsOfFile: pngPath) {
-                thumbCache[cacheKey] = img
-                return img
-            }
-        } catch {
-            return nil
-        }
-        return nil
+        thumbCache[item.id] = image
+        return image
     }
 
     func countForTab(_ tab: AssetTab) -> Int {

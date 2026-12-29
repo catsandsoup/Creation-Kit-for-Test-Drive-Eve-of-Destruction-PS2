@@ -10,6 +10,7 @@ pub mod query;
 mod scene_ops;
 pub mod state;
 pub mod terrain_ops;
+mod thumbnails;
 mod undo;
 mod viewport_ops;
 pub mod viewport_state;
@@ -22,6 +23,8 @@ pub use query::{
 };
 pub use state::{CommandOutcome, StudioError, StudioState};
 pub use terrain_ops::{CoreTerrainBrush, CoreTerrainSculpt, TerrainSummary};
+pub use thumbnails::picture_query;
+pub use viewport_ops::align_mat4_up;
 pub use viewport_state::{
     GizmoSpace, RulerSegment, RulerState, SelectionDisplayMode, SnappingSettings,
     ViewportProjection, ViewportTool, ViewportToolState,

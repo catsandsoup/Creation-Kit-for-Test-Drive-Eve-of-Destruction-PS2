@@ -2,8 +2,8 @@
 //!
 //! Zero business logic lives in this crate — every call delegates directly to `eod-core`.
 
-use eod_bridge::{EodSupervisor, FreecamHandle, SimMode};
-use eod_core::{execute_query, StudioCommand, StudioQuery, StudioQueryResponse, StudioState};
+use eod_bridge::{Canvas, CanvasOp, EodSupervisor, FreecamHandle, GameLink, SimMode};
+use eod_core::{execute_query, picture_query, StudioCommand, StudioQuery, StudioQueryResponse, StudioState};
 use eod_viewport::{build_overlay_frame, FreecamPose};
 use serde::{Deserialize, Serialize};
 use std::ffi::{CStr, CString};
@@ -15,6 +15,8 @@ pub struct StudioHandle {
     state: Mutex<StudioState>,
     supervisor: Mutex<EodSupervisor>,
     freecam: FreecamHandle,
+    game: GameLink,
+    canvas: Canvas,
 }
 
 #[derive(Deserialize)]
@@ -66,10 +68,13 @@ struct FfiEnvelope<T: Serialize> {
 pub extern "C" fn eod_studio_new() -> *mut StudioHandle {
     let sup = EodSupervisor::default();
     let freecam = sup.freecam_handle();
+    let game = sup.game_link();
     Box::into_raw(Box::new(StudioHandle {
         state: Mutex::new(StudioState::new()),
         supervisor: Mutex::new(sup),
         freecam,
+        game,
+        canvas: Canvas::default(),
     }))
 }
 
@@ -131,10 +136,12 @@ pub unsafe extern "C" fn eod_studio_query_json(
         Ok(q) => q,
         Err(e) => return to_c_json(err_envelope(&format!("invalid StudioQuery JSON: {e}"))),
     };
-    let Ok(guard) = h.state.lock() else {
-        return to_c_json(err_envelope("studio mutex poisoned"));
-    };
-    match execute_query(&guard, query) {
+    // Pictures need no project, so they are made without holding up editing.
+    let answer = picture_query(&query).unwrap_or_else(|| match h.state.lock() {
+        Ok(guard) => execute_query(&guard, query),
+        Err(_) => Err("studio mutex poisoned".into()),
+    });
+    match answer {
         Ok(resp) => to_c_json(FfiEnvelope {
             ok: true,
             data: Some(resp),
@@ -209,7 +216,11 @@ pub unsafe extern "C" fn eod_studio_live_json(
                 .state
                 .lock()
                 .ok()
-                .and_then(|st| st.build_full_resync_delta())
+                .and_then(|mut st| {
+                    // The whole scene already contains every waiting edit.
+                    st.take_pending_deltas();
+                    st.build_full_resync_delta()
+                })
                 .into_iter()
                 .collect::<Vec<_>>();
             match sup.flush_deltas(&resync) {
@@ -279,6 +290,26 @@ pub unsafe extern "C" fn eod_studio_overlay_json(
         data: Some(frame),
         error: None,
     })
+}
+
+/// Runs one Scene View mouse action. Waits for the game, so call it off the main thread.
+///
+/// # Safety
+/// `handle` must be valid and `op_json` must be a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn eod_studio_canvas_json(
+    handle: *mut StudioHandle,
+    op_json: *const c_char,
+) -> *mut c_char {
+    let Some(h) = handle.as_ref() else {
+        return to_c_json(err_envelope("null StudioHandle"));
+    };
+    let op = cstr_to_str(op_json)
+        .and_then(|raw| serde_json::from_str::<CanvasOp>(raw).map_err(|e| format!("invalid CanvasOp JSON: {e}")));
+    match op.and_then(|op| h.canvas.run(op, &h.state, &h.game)) {
+        Ok(reply) => to_c_json(FfiEnvelope { ok: true, data: Some(reply), error: None }),
+        Err(e) => to_c_json(err_envelope(&e)),
+    }
 }
 
 /// # Safety

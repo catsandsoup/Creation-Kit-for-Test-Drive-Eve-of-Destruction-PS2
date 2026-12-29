@@ -15,10 +15,12 @@ struct LiveMetalViewportView: NSViewRepresentable {
     let sceneRevision: Int
     let cameraSyncToken: Int
     let syncedCameraPose: FreecamPose
+    /// Width to height of the game camera.
+    let cameraAspect: Float
     let buildOverlay: (FreecamPose, Float) -> OverlayFrame
     let onOverlayFrame: (OverlayFrame) -> Void
     let callbacks: InteractiveMetalView.Callbacks
-    let onAspectChanged: (Float) -> Void
+    let onPictureScale: (SIMD2<Float>) -> Void
 
     func makeCoordinator() -> MetalViewportCoordinator {
         MetalViewportCoordinator()
@@ -41,10 +43,11 @@ struct LiveMetalViewportView: NSViewRepresentable {
             iosurfaceId: iosurfaceId,
             frameStreamPath: frameStreamPath,
             isDriveMode: isDriveMode,
+            cameraAspect: cameraAspect,
             sceneRevision: sceneRevision,
             buildOverlay: buildOverlay,
             onOverlayFrame: onOverlayFrame,
-            onAspectChanged: onAspectChanged
+            onPictureScale: onPictureScale
         )
         return view
     }
@@ -59,10 +62,11 @@ struct LiveMetalViewportView: NSViewRepresentable {
             iosurfaceId: iosurfaceId,
             frameStreamPath: frameStreamPath,
             isDriveMode: isDriveMode,
+            cameraAspect: cameraAspect,
             sceneRevision: sceneRevision,
             buildOverlay: buildOverlay,
             onOverlayFrame: onOverlayFrame,
-            onAspectChanged: onAspectChanged
+            onPictureScale: onPictureScale
         )
     }
 }
@@ -102,8 +106,10 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
     private var buildOverlay: ((FreecamPose, Float) -> OverlayFrame)?
     private var onOverlayFrame: ((OverlayFrame) -> Void)?
     private var lastFrameTime: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()
-    private var lastReportedAspect: Float = 0
-    private var onAspectChanged: ((Float) -> Void)?
+    private var cameraAspect: Float = 16.0 / 9.0
+    private var pictureScale = SIMD2<Float>(1, 1)
+    private var overlayBuffer: MTLBuffer?
+    private var onPictureScale: ((SIMD2<Float>) -> Void)?
 
     private static let shaderSource = """
     #include <metal_stdlib>
@@ -178,16 +184,18 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
         iosurfaceId: UInt32?,
         frameStreamPath: String?,
         isDriveMode: Bool,
+        cameraAspect: Float,
         sceneRevision: Int,
         buildOverlay: @escaping (FreecamPose, Float) -> OverlayFrame,
         onOverlayFrame: @escaping (OverlayFrame) -> Void,
-        onAspectChanged: @escaping (Float) -> Void
+        onPictureScale: @escaping (SIMD2<Float>) -> Void
     ) {
         self.isDriveMode = isDriveMode
+        self.cameraAspect = cameraAspect
         self.sceneRevision = sceneRevision
         self.buildOverlay = buildOverlay
         self.onOverlayFrame = onOverlayFrame
-        self.onAspectChanged = onAspectChanged
+        self.onPictureScale = onPictureScale
         if self.iosurfaceId != iosurfaceId {
             self.iosurfaceId = iosurfaceId
             if let id = iosurfaceId {
@@ -202,18 +210,29 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
-        guard size.width > 1, size.height > 1 else { return }
-        let aspect = Float(size.width / size.height)
-        if abs(aspect - lastReportedAspect) > 0.01 {
-            lastReportedAspect = aspect
-            onAspectChanged?(aspect)
+        lastOverlayRev = -1
+    }
+
+    /// Fits the picture inside the window without stretching it.
+    private func fitPicture(_ view: MTKView) {
+        var scale = SIMD2<Float>(1, 1)
+        if let tex = liveTexture, view.drawableSize.width > 0, view.drawableSize.height > 0 {
+            let window = Float(view.drawableSize.width / view.drawableSize.height)
+            let picture = Float(tex.width) / Float(max(1, tex.height))
+            if window > picture { scale.x = picture / window } else { scale.y = window / picture }
         }
+        (view as? InteractiveMetalView)?.pictureScale = scale
+        guard scale != pictureScale else { return }
+        pictureScale = scale
+        lastOverlayRev = -1
+        onPictureScale?(scale)
     }
 
     func draw(in view: MTKView) {
         let now = CFAbsoluteTimeGetCurrent()
         let dt = Float(min(0.05, max(0.001, now - lastFrameTime)))
         lastFrameTime = now
+        fitPicture(view)
         if let iv = view as? InteractiveMetalView {
             iv.stepTick(dt: dt)
             syncLockstepOverlay(view: iv)
@@ -230,16 +249,8 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             return
         }
 
-        if let tex = liveTexture, let pso = blitPipeline, let samp = samplerState,
-           view.drawableSize.width > 0, view.drawableSize.height > 0 {
-            let viewAspect = Float(view.drawableSize.width / view.drawableSize.height)
-            let texAspect = Float(tex.width) / Float(max(1, tex.height))
-            var scale = SIMD2<Float>(1.0, 1.0)
-            if viewAspect > texAspect {
-                scale.x = texAspect / viewAspect
-            } else {
-                scale.y = viewAspect / texAspect
-            }
+        if let tex = liveTexture, let pso = blitPipeline, let samp = samplerState {
+            var scale = pictureScale
             enc.setRenderPipelineState(pso)
             enc.setVertexBytes(&scale, length: MemoryLayout<SIMD2<Float>>.size, index: 0)
             enc.setFragmentTexture(tex, index: 0)
@@ -247,14 +258,10 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
 
-        if !overlayVertices.isEmpty, let lpso = overlayPipeline {
+        if !overlayVertices.isEmpty, let overlayBuffer, let lpso = overlayPipeline {
             enc.setRenderPipelineState(lpso)
-            overlayVertices.withUnsafeBytes { raw in
-                if let base = raw.baseAddress {
-                    enc.setVertexBytes(base, length: raw.count, index: 0)
-                    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: overlayVertices.count)
-                }
-            }
+            enc.setVertexBuffer(overlayBuffer, offset: 0, index: 0)
+            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: overlayVertices.count)
         }
 
         enc.endEncoding()
@@ -269,7 +276,7 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             return
         }
         guard view.drawableSize.width > 1, view.drawableSize.height > 1 else { return }
-        let aspect = Float(view.drawableSize.width / view.drawableSize.height)
+        let aspect = cameraAspect
         let pose = view.cameraPose
         if pose == lastOverlayPose && sceneRevision == lastOverlayRev && abs(aspect - lastOverlayAspect) < 0.005 {
             return
@@ -294,10 +301,10 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             let len = max(1e-5, sqrt(dx * dx + dy * dy))
             let nx = (-dy / len) * halfW
             let ny = (dx / len) * halfH
-            let a = SIMD2<Float>(l.x0 - nx, l.y0 - ny)
-            let b = SIMD2<Float>(l.x0 + nx, l.y0 + ny)
-            let d = SIMD2<Float>(l.x1 - nx, l.y1 - ny)
-            let e = SIMD2<Float>(l.x1 + nx, l.y1 + ny)
+            let from = SIMD2<Float>(l.x0, l.y0) * pictureScale
+            let to = SIMD2<Float>(l.x1, l.y1) * pictureScale
+            let side = SIMD2<Float>(nx, ny)
+            let (a, b, d, e) = (from - side, from + side, to - side, to + side)
             verts.append(OverlayVertex(pos: a, color: c))
             verts.append(OverlayVertex(pos: b, color: c))
             verts.append(OverlayVertex(pos: e, color: c))
@@ -306,6 +313,10 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             verts.append(OverlayVertex(pos: d, color: c))
         }
         overlayVertices = verts
+        // A new buffer each time: the graphics chip may still be reading the last one.
+        overlayBuffer = verts.isEmpty ? nil : device?.makeBuffer(
+            bytes: verts, length: verts.count * MemoryLayout<OverlayVertex>.stride, options: .storageModeShared
+        )
 
         if frame.labels != lastOverlayLabels || frame.forgeSnapTargetId != lastForgeTargetId {
             lastOverlayLabels = frame.labels

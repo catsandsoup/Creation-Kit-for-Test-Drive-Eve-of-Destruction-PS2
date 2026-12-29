@@ -3,22 +3,19 @@
 //! The running game answers what is under the cursor and draws the outlines, so highlights fit the
 //! real shapes and hide behind solid things.
 
-use crate::canvas_math::{at, box_path, normal, ray_box};
+use crate::canvas_marks::{is_barrier, marks};
+use crate::canvas_math::{at, camera, ray_box, slide};
 use crate::live_sync::{flush_deltas_over_client, DeltaSyncReport};
 use crate::world_query::{
-    game_view, ground_heights, pick_world, preview_asset, show_marks, CameraLens, GameLink, GameView,
+    game_view, ground_heights, pick_world, preview_asset, show_marks, GameLink, GameView,
 };
-use eod_core::{SelectionDisplayMode, StudioCommand, StudioState, ViewportTool};
-use eod_formats::{EntityKind, Mat4, SceneEntity};
+use eod_core::{align_mat4_up, SelectionDisplayMode, StudioCommand, StudioState, TrackEditMode, ViewportTool};
+use eod_formats::{Mat4, SceneEntity};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-const HOVER: [f32; 4] = [1.0, 1.0, 1.0, 0.85];
-const SELECTED: [f32; 4] = [1.0, 0.58, 0.14, 1.0];
-const BARRIER: [f32; 4] = [0.45, 0.8, 1.0, 0.45];
-const RULER: [f32; 4] = [0.35, 0.65, 1.0, 1.0];
 /// Clicks this close together on the picture count as the same spot.
 const SAME_SPOT: f32 = 0.006;
 /// Where a drop lands when the cursor points at the sky.
@@ -42,9 +39,12 @@ pub enum CanvasOp {
         entity_id: u64,
         u: f32,
         v: f32,
-        /// Keep it on the ground under the cursor.
+        /// Follow the ground, up and down.
         #[serde(default)]
         on_ground: bool,
+        /// Follow the ground and lean with its slope.
+        #[serde(default)]
+        align: bool,
     },
     /// Ends a drag. `cancel` puts the object back.
     EndDrag {
@@ -61,8 +61,8 @@ pub enum CanvasOp {
     /// Where a drop lands, and takes the see-through copy away.
     PlaceAt { u: f32, v: f32 },
     ClearPreview,
-    /// How the game's camera projects.
-    Lens,
+    /// Where the game's camera is and how it projects.
+    Camera,
 }
 
 /// The thing under the cursor.
@@ -75,14 +75,26 @@ pub struct CanvasTarget {
     pub is_ground: bool,
 }
 
+/// The game's camera in the editor's terms.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct CanvasCamera {
+    pub pos: [f32; 3],
+    pub yaw: f32,
+    pub pitch: f32,
+    pub fov_deg: f32,
+    pub aspect: f32,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct CanvasReply {
     pub target: Option<CanvasTarget>,
+    /// The object a drag from here would move.
+    pub grab_id: Option<u64>,
     /// A car nearer than anything else under the cursor.
     pub car_slot: Option<u32>,
     pub pos: Option<[f32; 3]>,
     pub transform: Option<Mat4>,
-    pub lens: Option<CameraLens>,
+    pub camera: Option<CanvasCamera>,
     pub sync: Option<DeltaSyncReport>,
 }
 
@@ -91,8 +103,6 @@ struct Drag {
     start: Mat4,
     from: (f32, f32),
     view: GameView,
-    /// How far in front of the camera the object stands.
-    depth: f64,
 }
 
 #[derive(Default)]
@@ -119,7 +129,7 @@ impl Canvas {
                 let (target, _) = me.target(studio, link, u, v, &[])?;
                 me.hovered = target.as_ref().and_then(|t| t.entity_id);
                 let ruler = lock(studio)?.viewport().tool == ViewportTool::Ruler;
-                me.ruler_spot = target.as_ref().filter(|_| ruler).map(|t| t.pos);
+                me.ruler_spot = target.as_ref().filter(|t| ruler && t.is_ground).map(|t| t.pos);
                 reply.target = target;
                 me.draw(studio, link)?;
             }
@@ -136,16 +146,28 @@ impl Canvas {
             CanvasOp::Press { u, v } => {
                 let (target, view) = me.target(studio, link, u, v, &[])?;
                 let reach = target.as_ref().map_or(f64::MAX, |t| f64::from(t.distance));
-                reply.car_slot = view.and_then(|view| car_under(link, &view, u, v, reach));
+                let under = target.as_ref().and_then(|t| t.entity_id);
+                let moves = !matches!(lock(studio)?.viewport().tool, ViewportTool::Select | ViewportTool::Ruler);
+                reply.grab_id = under.filter(|id| moves && me.selected == Some(*id));
+                // The selected object wins over a car next to it.
+                if reply.grab_id.is_none() {
+                    reply.car_slot = view.and_then(|view| car_under(link, &view, u, v, reach));
+                }
                 reply.target = target;
+            }
+            CanvasOp::Click { u, v } if lock(studio)?.viewport().tool == ViewportTool::Ruler => {
+                let (target, _) = me.target(studio, link, u, v, &[])?;
+                let spot = target.filter(|t| t.is_ground).ok_or("The ruler measures between points on the ground")?;
+                lock(studio)?.dispatch(StudioCommand::AddRulerPoint { point: spot.pos }).map_err(|e| e.to_string())?;
+                me.draw(studio, link)?;
             }
             CanvasOp::Click { u, v } => {
                 reply.target = me.click(studio, link, u, v)?;
                 me.selected = reply.target.as_ref().and_then(|t| t.entity_id);
                 me.draw(studio, link)?;
             }
-            CanvasOp::Drag { entity_id, u, v, on_ground } => {
-                let transform = me.drag(studio, link, entity_id, u, v, on_ground)?;
+            CanvasOp::Drag { entity_id, u, v, on_ground, align } => {
+                let transform = me.drag(studio, link, entity_id, (u, v), on_ground || align, align)?;
                 lock(studio)?
                     .dispatch(StudioCommand::SetEntityTransform { entity_id, transform })
                     .map_err(|e| e.to_string())?;
@@ -180,7 +202,7 @@ impl Canvas {
                 reply.pos = Some(landing(link, u, v)?);
             }
             CanvasOp::ClearPreview => preview_asset(link, None)?,
-            CanvasOp::Lens => reply.lens = game_view(link)?.lens(),
+            CanvasOp::Camera => reply.camera = camera(&game_view(link)?),
         }
         Ok(reply)
     }
@@ -199,7 +221,8 @@ impl Inner {
         let hit = pick_world(link, u, v, skip)?;
         let guard = lock(studio)?;
         let entities = guard.scene().map(|s| s.entities.as_slice()).unwrap_or_default();
-        let shows_helpers = guard.viewport().selection_display == SelectionDisplayMode::Full;
+        let picks = guard.active_mode() == TrackEditMode::SceneEdit && guard.viewport().tool != ViewportTool::Ruler;
+        let shows_helpers = picks && guard.viewport().selection_display == SelectionDisplayMode::Full;
         let mut best = hit.hit.then(|| CanvasTarget {
             entity_id: hit.entity_id.filter(|_| !hit.is_ground),
             name: None,
@@ -225,6 +248,8 @@ impl Inner {
         }
         if let Some(target) = &mut best {
             let known = target.entity_id.and_then(|id| entities.iter().find(|e| e.id == id));
+            // Frozen objects cannot be clicked.
+            let known = known.filter(|e| picks && !e.frozen);
             target.entity_id = known.map(|e| e.id);
             target.name = known.map(|e| e.name.clone());
         }
@@ -254,9 +279,9 @@ impl Inner {
         studio: &Mutex<StudioState>,
         link: &GameLink,
         entity_id: u64,
-        u: f32,
-        v: f32,
+        (u, v): (f32, f32),
         on_ground: bool,
+        align: bool,
     ) -> Result<Mat4, String> {
         if self.drag.as_ref().is_none_or(|d| d.entity_id != entity_id) {
             let entity = find(studio, entity_id)?;
@@ -264,11 +289,9 @@ impl Inner {
                 return Err(format!("{} is frozen. Unfreeze it to move it.", entity.name));
             }
             let view = game_view(link)?;
-            let ahead = normal([view.w[0], view.w[1], view.w[2]]);
             let m = entity.transform;
-            let depth = (0..3).map(|k| (f64::from(m[12 + k]) - view.eye[k]) * ahead[k]).sum::<f64>().max(0.5);
             lock(studio)?.dispatch(StudioCommand::BeginGesture).map_err(|e| e.to_string())?;
-            self.drag = Some(Drag { entity_id, start: m, from: (u, v), view, depth });
+            self.drag = Some(Drag { entity_id, start: m, from: (u, v), view });
         }
         let d = self.drag.as_ref().ok_or("no drag in progress")?;
         let viewport = lock(studio)?.viewport().clone();
@@ -278,25 +301,20 @@ impl Inner {
         let (du, dv) = (u - d.from.0, v - d.from.1);
         let mut m = d.start;
         match viewport.tool {
-            ViewportTool::Move if on_ground => {
-                let hit = pick_world(link, u.clamp(0.0, 1.0), v.clamp(0.0, 1.0), &[entity_id])?;
-                if hit.hit {
-                    let step = viewport.snapping.move_step;
-                    m[12] = snap(hit.pos[0], step[0]);
-                    m[13] = hit.pos[1];
-                    m[14] = snap(hit.pos[2], step[2]);
-                }
-            }
             ViewportTool::Move => {
-                let ahead = normal([d.view.w[0], d.view.w[1], d.view.w[2]]);
-                let on_plane = |u: f32, v: f32| {
-                    let ray = d.view.ray(u, v);
-                    let along = (ray[0] * ahead[0] + ray[1] * ahead[1] + ray[2] * ahead[2]).max(1e-3);
-                    ray.map(|c| c * d.depth / along)
-                };
-                let (a, b) = (on_plane(d.from.0, d.from.1), on_plane(u, v));
-                for k in 0..3 {
-                    m[12 + k] += snap((b[k] - a[k]) as f32, viewport.snapping.move_step[k]);
+                let from = [m[12], m[13], m[14]].map(f64::from);
+                let to = slide(&d.view, from, (du, dv));
+                for k in [0, 2] {
+                    m[12 + k] += snap((to[k] - from[k]) as f32, viewport.snapping.move_step[k]);
+                }
+                if on_ground {
+                    let below = ground_heights(link, &[[d.start[12], d.start[14]], [m[12], m[14]]], d.start[13] + 3.0)?;
+                    if let [Some(was), Some(now)] = below.heights[..] {
+                        m[13] = d.start[13] + now - was;
+                    }
+                    if let Some(up) = below.normals.get(1).copied().flatten().filter(|_| align) {
+                        m = align_mat4_up(&m, up);
+                    }
                 }
             }
             ViewportTool::Rotate => {
@@ -327,7 +345,7 @@ impl Inner {
         let marks = {
             let guard = lock(studio)?;
             let entities = guard.scene().map(|s| s.entities.as_slice()).unwrap_or_default();
-            marks(entities, self, guard.viewport().selection_display == SelectionDisplayMode::Full)
+            marks(entities, self.selected, self.hovered, self.ruler_spot, guard.viewport())
         };
         if marks != self.shown {
             show_marks(link, &marks)?;
@@ -335,38 +353,6 @@ impl Inner {
         }
         Ok(())
     }
-}
-
-fn marks(entities: &[SceneEntity], on: &Inner, helpers: bool) -> Value {
-    let mut outlines = Vec::new();
-    let mut lines = Vec::new();
-    let paint = |id: u64| {
-        if on.selected == Some(id) {
-            Some((SELECTED, 3.0))
-        } else {
-            (on.hovered == Some(id)).then_some((HOVER, 2.0))
-        }
-    };
-    for e in entities.iter().filter(|e| e.visible) {
-        if is_barrier(e) {
-            let faint = helpers.then_some((BARRIER, 1.5));
-            if let Some((color, width)) = paint(e.id).or(faint) {
-                lines.push(json!({"points": box_path(&e.transform), "color": color, "width": width}));
-            }
-        } else if let Some((color, width)) = paint(e.id) {
-            outlines.push(json!({"entity_id": e.id, "color": color, "width": width}));
-        }
-    }
-    if let Some(c) = on.ruler_spot {
-        let ring: Vec<f32> = (0..=24)
-            .flat_map(|i| {
-                let (s, k) = (i as f32 / 24.0 * std::f32::consts::TAU).sin_cos();
-                [c[0] + 0.35 * k, c[1], c[2] + 0.35 * s]
-            })
-            .collect();
-        lines.push(json!({"points": ring, "color": RULER, "width": 2.5, "drape": true}));
-    }
-    json!({"outlines": outlines, "lines": lines})
 }
 
 /// The nearest car the ray passes through before `reach`.
@@ -377,7 +363,7 @@ fn car_under(link: &GameLink, view: &GameView, u: f32, v: f32, reach: f64) -> Op
         let to = [0, 1, 2].map(|k| f64::from(car.pos[k]) + if k == 1 { 0.7 } else { 0.0 } - view.eye[k]);
         let along = to[0] * dir[0] + to[1] * dir[1] + to[2] * dir[2];
         let off = (to[0] * to[0] + to[1] * to[1] + to[2] * to[2] - along * along).max(0.0).sqrt();
-        (off < 1.6 && along > 0.0 && along - 1.6 < reach).then_some((along, car.slot))
+        (off < 1.2 && along > 0.0 && along - 1.6 < reach).then_some((along, car.slot))
     });
     hits.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, slot)| slot)
 }
@@ -391,10 +377,6 @@ fn landing(link: &GameLink, u: f32, v: f32) -> Result<[f32; 3], String> {
     let view = hit.view.ok_or("the game sent an unusable camera")?;
     let dir = view.ray(u, v);
     Ok([0, 1, 2].map(|k| (view.eye[k] + dir[k] * SKY_DROP_M) as f32))
-}
-
-fn is_barrier(e: &SceneEntity) -> bool {
-    matches!(e.kind, EntityKind::InvisibleTrackBarrier | EntityKind::InvisibleHeightBarrier)
 }
 
 fn lock(studio: &Mutex<StudioState>) -> Result<MutexGuard<'_, StudioState>, String> {

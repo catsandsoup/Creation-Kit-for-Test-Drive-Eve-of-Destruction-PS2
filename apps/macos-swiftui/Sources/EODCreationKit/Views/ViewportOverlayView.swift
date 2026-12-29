@@ -24,6 +24,7 @@ struct ViewportOverlayView: View {
                 sceneRevision: overlayRev,
                 cameraSyncToken: model.cameraSyncToken,
                 syncedCameraPose: model.freecamPose,
+                cameraAspect: model.viewportAspect,
                 buildOverlay: { pose, aspect in
                     model.buildLockstepOverlay(pose: pose, aspect: aspect)
                 },
@@ -31,8 +32,8 @@ struct ViewportOverlayView: View {
                     model.overlayFrame = frame
                 },
                 callbacks: makeInputCallbacks(),
-                onAspectChanged: { aspect in
-                    model.viewportAspect = aspect
+                onPictureScale: { scale in
+                    model.pictureScale = scale
                 }
             )
 
@@ -47,8 +48,8 @@ struct ViewportOverlayView: View {
                             .background(.ultraThinMaterial, in: Capsule())
                             .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
                             .position(
-                                x: CGFloat(label.u) * geo.size.width,
-                                y: CGFloat(label.v) * geo.size.height
+                                x: (0.5 + (CGFloat(label.u) - 0.5) * CGFloat(model.pictureScale.x)) * geo.size.width,
+                                y: (0.5 + (CGFloat(label.v) - 0.5) * CGFloat(model.pictureScale.y)) * geo.size.height
                             )
                     }
                 }
@@ -56,7 +57,7 @@ struct ViewportOverlayView: View {
             }
 
             VStack(spacing: 8) {
-                topHudBar(live: live, isConnected: isConnected)
+                topHudBar
 
                 if !isDrive {
                     SceneViewToolbarPill(model: model, viewport: scene.viewport)
@@ -71,7 +72,7 @@ struct ViewportOverlayView: View {
                 if !isConnected && (live?.processRunning ?? false) {
                     HStack(spacing: 10) {
                         ProgressView().controlSize(.small)
-                        Text("Starting live Eve of Destruction viewport...")
+                        Text("Starting the game…")
                             .font(.caption.weight(.medium))
                     }
                     .padding(.horizontal, 16)
@@ -87,18 +88,10 @@ struct ViewportOverlayView: View {
                 bottomControlsHint(isDrive: isDrive)
             }
         }
-        .dropDestination(for: String.self) { keys, location in
-            guard !isDrive, let key = keys.first,
-                  viewportGeo.size.width > 1, viewportGeo.size.height > 1 else {
-                return false
-            }
-            let u = Float(location.x / viewportGeo.size.width)
-            let v = Float(location.y / viewportGeo.size.height)
-            Task { await model.dropAssetByKey(key, atNormalized: u, v: v) }
-            return true
-        }
+        .onDrop(of: [.utf8PlainText], delegate: AssetDropDelegate(model: model, size: viewportGeo.size))
         }
         .onChange(of: model.selectedEntityId) { _, _ in
+            model.pointer.send(.select(model.selectedEntityId))
             Task { await model.refreshOverlayFrame() }
         }
         .onChange(of: scene.entities) { _, _ in
@@ -109,6 +102,7 @@ struct ViewportOverlayView: View {
     private func computeOverlayRevision(scene: ActiveSceneSnapshot, selectedId: UInt64?) -> Int {
         var hasher = Hasher()
         hasher.combine(selectedId)
+        hasher.combine(model.dragTick)
         hasher.combine(scene.viewport.tool.rawValue)
         hasher.combine(scene.viewport.gizmoSpace.rawValue)
         hasher.combine(scene.viewport.selectionDisplay.rawValue)
@@ -125,8 +119,8 @@ struct ViewportOverlayView: View {
     private func makeInputCallbacks() -> InteractiveMetalView.Callbacks {
         var cb = InteractiveMetalView.Callbacks()
         cb.isDriveMode = { model.liveStatus?.simMode == .drive }
-        cb.isRulerTool = { scene.viewport.tool == .ruler }
-        cb.activeTool = { scene.viewport.tool }
+        cb.onPointer = { step in model.pointer.send(step) }
+        cb.onClearSelection = { model.selectedEntityId = nil }
         cb.orbitPivot = {
             if let ent = model.selectedEntity, ent.transform.count >= 15 {
                 return [ent.transform[12], ent.transform[13], ent.transform[14]]
@@ -139,19 +133,14 @@ struct ViewportOverlayView: View {
         cb.onToggleSnapping = { Task { await model.toggleSnapping() } }
         cb.onDropToGround = { align in Task { await model.dropSelectedToGround(alignNormal: align) } }
         cb.onFocusSelected = { model.focusSelectedEntity() }
-        cb.onGizmoDragDelta = { dx, dy, commit in model.applyViewportGizmoDrag(dx: dx, dy: dy, commit: commit) }
-        cb.onLeftClickPick = { u, v, px, py in
-            model.pickOrGrabAtViewport(u: u, v: v, pixelX: px, pixelY: py)
-        }
         cb.onToggleSelectionDisplay = { Task { await model.toggleSelectionDisplay() } }
-        cb.onRulerClickWorld = { pt in Task { await model.addRulerPoint(pt) } }
         cb.onCameraPoseChanged = { pose in model.streamFreecamPose(pose) }
         cb.onDriveKeysChanged = { focused, vks in model.sendDriveInput(focused: focused, vkKeys: vks) }
         cb.onFocusChanged = { focused in model.viewportFocused = focused }
         return cb
     }
 
-    private func topHudBar(live: LiveSessionStatus?, isConnected: Bool) -> some View {
+    private var topHudBar: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: scene.mode.systemImage)
@@ -169,46 +158,9 @@ struct ViewportOverlayView: View {
             .background(.ultraThinMaterial, in: Capsule())
             .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
 
-            if isConnected, let simMode = live?.simMode {
-                Button {
-                    Task { await model.toggleF4DriveMode() }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: simMode.systemImage)
-                            .foregroundStyle(simMode == .drive ? .green : .orange)
-                        Text(simMode.title)
-                            .font(.caption.weight(.medium))
-                        Text("F4")
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .help("Toggle Scene View / Game View Drive (F4)")
-            }
-
             Spacer()
 
             HStack(spacing: 10) {
-                if isConnected, let live {
-                    Circle().fill(.green).frame(width: 7, height: 7)
-                    Text(String(format: "%.0f FPS · %@", live.fps, live.rendererBackend))
-                        .font(.caption.monospacedDigit())
-                    if let sync = model.lastDeltaSync, sync.appliedCount > 0 {
-                        Text("·").foregroundStyle(.secondary)
-                        Text(
-                            sync.engineDeltaSupported
-                                ? String(format: "Δ %.1f ms", sync.elapsedMs)
-                                : "Δ Journaled"
-                        )
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(sync.engineDeltaSupported ? .green : .orange)
-                    }
-                }
                 Text("\(scene.permanentCount) Permanent")
                     .font(.caption.monospacedDigit())
                 Text("·").foregroundStyle(.secondary)
@@ -232,11 +184,14 @@ struct ViewportOverlayView: View {
                 .frame(width: 6, height: 6)
             Text(
                 isDrive
-                    ? "Game View (Drive): WASD / Arrows steer & throttle · Space brake · F4 return to Scene View"
-                    : "Scene View: RMB+WASD/Q/E fly · Option+2-finger orbit · Shift+2-finger pan · Pinch dolly · Q/W/E/R/X/K/G · F4 Drive"
+                    ? "WASD or arrows drive · Space brakes · F4 returns to the Scene View"
+                    : "Click selects · Drag moves · ⌃ drag follows the ground · ⌥ drag also tilts · Right mouse + WASD flies · F frames · F4 drives"
             )
             .font(.caption2)
             .foregroundStyle(.secondary)
+            if !isDrive, let name = model.hoveredName {
+                Text(name).font(.caption2.weight(.semibold))
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
@@ -253,7 +208,7 @@ struct ViewportOverlayView: View {
             Text(live?.lastError ?? "Game exited unexpectedly — your track edits are safe.")
                 .font(.caption.weight(.medium))
                 .lineLimit(2)
-            Button("Relaunch & Re-sync") {
+            Button("Restart Game") {
                 Task { await model.relaunchAndResyncLiveEod() }
             }
             .buttonStyle(.borderedProminent)
@@ -263,7 +218,7 @@ struct ViewportOverlayView: View {
                 Button("Copy Error Log") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(tail.joined(separator: "\n"), forType: .string)
-                    model.showStatusToast("Copied eod error log to clipboard")
+                    model.showStatusToast("Copied the error log")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -284,9 +239,9 @@ struct ViewportOverlayView: View {
             Image(systemName: "view.3d")
                 .font(.system(size: 30, weight: .light))
                 .foregroundStyle(.orange)
-            Text("Live EOD Viewport Offline")
+            Text("The Game Is Not Running")
                 .font(.headline)
-            Text(live?.lastError ?? "Connect to eod-recomp on 127.0.0.1:47777 for live Metal viewport streaming.")
+            Text(live?.lastError ?? "Start it to see your track and edit it in the running game.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -295,7 +250,7 @@ struct ViewportOverlayView: View {
                 Task { await model.connectOrLaunchLiveEod() }
             } label: {
                 Label(
-                    model.isLaunchingLive ? "Starting eod..." : "Retry Launch Live eod",
+                    model.isLaunchingLive ? "Starting…" : "Start Game",
                     systemImage: "play.fill"
                 )
             }

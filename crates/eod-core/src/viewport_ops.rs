@@ -306,7 +306,8 @@ impl StudioState {
 }
 
 /// Aligns the Y-up basis of an affine `Mat4` to `up` while preserving column scales and translation.
-fn align_mat4_up(m: &Mat4, up: [f32; 3]) -> Mat4 {
+/// Turns a transform so its up direction follows `up`, keeping position and size.
+pub fn align_mat4_up(m: &Mat4, up: [f32; 3]) -> Mat4 {
     let len = |v: [f32; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-4);
     let cross = |a: [f32; 3], b: [f32; 3]| {
         [

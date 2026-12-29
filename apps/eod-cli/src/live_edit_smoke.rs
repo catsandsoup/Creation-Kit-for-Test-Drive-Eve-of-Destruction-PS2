@@ -131,7 +131,7 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     let id = s.studio.lock().expect("studio lock").scene().and_then(|sc| sc.entities.last().map(|e| e.id)).context("no entity")?;
     ensure!(s.entity_at_center()? == Some(id), "the cursor does not find the placed object");
     ensure!(s.canvas(CanvasOp::Click { u: 0.5, v: 0.5 })?.target.and_then(|t| t.entity_id) == Some(id), "clicking did not select it");
-    let rest = drop_car(s, place)? - place[1];
+    let rest = drop_car(s, place, PROP_HEIGHT)? - place[1];
     ensure!(rest > PROP_HEIGHT - 0.5, "a car dropped on the object came to rest {rest:.2} m up, so it is not solid");
 
     // One drag in several steps, then one Undo.
@@ -140,7 +140,7 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     for step in 1..=6 {
         let t = Instant::now();
         let u = 0.5 + step as f32 * 0.05;
-        s.canvas(CanvasOp::Drag { entity_id: id, u, v: 0.5, on_ground: false })?;
+        s.canvas(CanvasOp::Drag { entity_id: id, u, v: 0.5, on_ground: true, align: false })?;
         slowest = slowest.max(t.elapsed());
     }
     s.canvas(CanvasOp::EndDrag { cancel: false })?;
@@ -152,7 +152,7 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     ensure!(s.entity_at_center()? == Some(id), "Undo did not reach the game");
 
     // Cancelled drags leave nothing behind.
-    s.canvas(CanvasOp::Drag { entity_id: id, u: 0.8, v: 0.5, on_ground: false })?;
+    s.canvas(CanvasOp::Drag { entity_id: id, u: 0.8, v: 0.5, on_ground: false, align: false })?;
     s.canvas(CanvasOp::EndDrag { cancel: true })?;
     ensure!(s.position(id)? == place && s.entity_at_center()? == Some(id), "cancelling did not put it back");
 
@@ -183,9 +183,24 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     s.look_at(port, spot)?;
     s.edit(StudioCommand::DeleteEntity { entity_id: id })?;
     ensure!(s.entity_at_center()?.is_none(), "the deleted object is still in the game");
+
+    // The game never draws a barrier, but the cursor finds it and cars cannot pass it.
+    let wall = StudioCommand::SpawnEntity {
+        name: "Smoke Barrier".into(),
+        kind: EntityKind::InvisibleTrackBarrier,
+        layer: EntityLayer::Permanent,
+        asset_key: None,
+        transform: compose_affine_mat4(spot, [0.0; 3], [20.0, 2.0, 20.0], [0.0; 3]),
+    };
+    let made = s.edit(wall)?;
+    ensure!((made.applied_count, made.failed_count) == (1, 0), "barrier: {:?}", made.problems);
+    ensure!(s.entity_at_center()?.is_some(), "the cursor does not find the barrier");
+    let on_barrier = drop_car(s, spot, 3.0)? - spot[1];
+    ensure!(on_barrier > 2.5, "a car dropped on a barrier fell to {on_barrier:.2} m");
     Ok(json!({
         "ok": true,
         "car_rests_m": rest,
+        "car_rests_on_barrier_m": on_barrier,
         "slowest_drag_step_ms": slowest.as_secs_f64() * 1000.0,
         "batch_count": batch.applied_count,
         "batch_ms": batch.elapsed_ms,
@@ -193,13 +208,13 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
 }
 
 /// Drops the player's car onto a spot with the race running. Returns the height it settles at.
-fn drop_car(s: &mut Session, at: [f32; 3]) -> Result<f32> {
+fn drop_car(s: &mut Session, at: [f32; 3], height: f32) -> Result<f32> {
     let cars = |s: &Session| s.game.query_race_cars().map_err(anyhow::Error::msg);
     let slot = cars(s)?.iter().find(|c| c.human).context("no player car")?.slot;
     let put = |s: &Session, pos| s.game.set_car_pose(slot, pos, None, true).map_err(anyhow::Error::msg);
     s.game.set_sim_mode(SimMode::EditLive).map_err(anyhow::Error::msg)?;
-    put(s, [at[0], at[1] + PROP_HEIGHT + 1.5, at[2]])?;
-    std::thread::sleep(Duration::from_millis(2500));
+    put(s, [at[0], at[1] + height + 1.5, at[2]])?;
+    std::thread::sleep(Duration::from_millis(1800));
     let rest = cars(s)?.iter().find(|c| c.slot == slot).context("the car is gone")?.pos[1];
     put(s, [at[0] + 40.0, at[1] + 1.0, at[2] + 40.0])?;
     s.game.set_sim_mode(SimMode::EditPaused).map_err(anyhow::Error::msg)?;

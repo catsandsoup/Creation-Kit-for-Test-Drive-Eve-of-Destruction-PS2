@@ -4,6 +4,7 @@ pub mod bundle;
 pub mod decals;
 pub mod eodmod;
 pub mod foliage;
+pub mod model_picture;
 pub mod navigation;
 pub mod obj_import;
 pub mod project;
@@ -39,6 +40,7 @@ pub use foliage::{
     load_foliage_painter, save_foliage_painter, FoliageError, FoliageInstance, FoliagePainterFile,
     FOLIAGE_FILENAME, FOLIAGE_SCHEMA_VERSION,
 };
+pub use model_picture::{draw_archive_models, draw_model, picture_file, MODEL_PICTURE_SIZE};
 pub use navigation::{
     load_navigation, save_navigation, NavObstacle, NavRoute, NavSplinePoint, NavigationError,
     NavigationFile, TrackCheckIssue, TrackCheckSeverity, NAV_FILENAME, NAV_SCHEMA_VERSION,

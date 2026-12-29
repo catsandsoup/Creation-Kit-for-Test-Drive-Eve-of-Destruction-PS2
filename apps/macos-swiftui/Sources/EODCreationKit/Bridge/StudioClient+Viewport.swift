@@ -34,20 +34,6 @@ extension StudioClient {
         try callDispatch(["cmd": "toggle_snapping"])
     }
 
-    func dropEntityToGround(
-        entityId: UInt64,
-        groundY: Float = 0.0,
-        alignNormal: [Float]? = nil
-    ) throws -> CommandOutcome {
-        var body: [String: Any] = [
-            "cmd": "drop_entity_to_ground",
-            "entity_id": entityId,
-            "ground_y": groundY
-        ]
-        if let alignNormal { body["align_normal"] = alignNormal }
-        return try callDispatch(body)
-    }
-
     func snapEntityToForgeSocket(
         entityId: UInt64,
         targetEntityId: UInt64,
@@ -59,10 +45,6 @@ extension StudioClient {
             "target_entity_id": targetEntityId,
             "offset_local": offsetLocal
         ])
-    }
-
-    func addRulerPoint(_ point: [Float]) throws -> CommandOutcome {
-        try callDispatch(["cmd": "add_ruler_point", "point": point])
     }
 
     func clearRuler() throws -> CommandOutcome {
@@ -166,17 +148,6 @@ extension StudioClient {
             body["zero_vel"] = false
         }
         let _: Bool = try callLiveGeneric(body)
-    }
-
-    func liveInspectClick(x: Int, y: Int) throws {
-        let body: [String: Any] = ["op": "inspect_click", "x": x, "y": y]
-        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return }
-        let jsonStr = String(decoding: data, as: UTF8.self)
-        jsonStr.withCString { cstr in
-            if let ptr = eod_studio_live_json(handle, cstr) {
-                eod_string_free(ptr)
-            }
-        }
     }
 
     func buildOverlayFrame(

@@ -52,10 +52,10 @@ fn freecam_fly_orbit_pan_dolly_and_overlay_projection() {
     assert!(ndc[0].abs() < 1e-4);
     assert!(ndc[1].abs() < 1e-4);
 
-    // Ruler overlay emits projected lines and 3.00 m label.
+    // The game draws the ruler line itself; the overlay adds its length.
     let snap = sample_snapshot(ViewportTool::Ruler);
     let overlay = build_overlay_frame(&snap, &cam, None, 16.0 / 9.0);
-    assert!(!overlay.lines.is_empty());
+    assert!(overlay.lines.is_empty());
     assert_eq!(overlay.labels.len(), 1);
     assert_eq!(overlay.labels[0].text, "3.00 m");
 
@@ -136,7 +136,7 @@ fn cursor_drop_raycast_ground_and_sky_fallback_and_visible_entity_gizmo() {
     let dist = (dx * dx + dy * dy + dz * dz).sqrt();
     assert!((dist - 20.0).abs() < 1e-2);
 
-    // Spawned entity at ground_hit produces visible 3D wireframe box + Move gizmo + name label.
+    // Spawned entity at ground_hit produces a Move gizmo and nothing that hides it.
     let mut snap = sample_snapshot(ViewportTool::Move);
     let mut m = [
         1.0, 0.0, 0.0, 0.0,
@@ -156,7 +156,7 @@ fn cursor_drop_raycast_ground_and_sky_fallback_and_visible_entity_gizmo() {
     });
     snap.entities.push(serde_json::from_value(ent_json).unwrap());
     let overlay = build_overlay_frame(&snap, &cam, Some(7), 16.0 / 9.0);
-    // 12 wireframe box edges + 3 axes + 6 arrowhead barbs = 21 lines minimum.
-    assert!(overlay.lines.len() >= 21, "expected visible box + gizmo lines, got {}", overlay.lines.len());
-    assert!(overlay.labels.iter().any(|l| l.text == "Dropped Ramp"));
+    // 3 axes and 6 arrowhead barbs. No stand-in box: the game outlines the real shape.
+    assert_eq!(overlay.lines.len(), 9);
+    assert!(overlay.labels.iter().all(|l| l.text != "Dropped Ramp"), "no name tag covers the selected object");
 }

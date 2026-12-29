@@ -74,11 +74,9 @@ pub fn flush_deltas_over_client(
 
     for op in &ops {
         let (request, count, wait) = match op {
+            // The game has nothing to show for a folder.
+            LiveDeltaOp::EntitySpawn { entity } if !in_game(entity) => continue,
             LiveDeltaOp::EntitySpawn { entity } => {
-                if !has_model(entity) {
-                    report.refuse(1, "Barriers and folders are saved but the running game does not show them");
-                    continue;
-                }
                 (json!({"cmd": "entity.spawn", "entity": entity}), 1, load_timeout)
             }
             LiveDeltaOp::EntityBatchSpawn { entities } => (
@@ -113,8 +111,8 @@ pub fn flush_deltas_over_client(
     Ok(report)
 }
 
-fn has_model(e: &SceneEntity) -> bool {
-    e.kind == EntityKind::AssetProp
+fn in_game(e: &SceneEntity) -> bool {
+    e.kind != EntityKind::Group
 }
 
 /// The whole scene in one message. Untouched retail objects are already on the track, so only
@@ -127,7 +125,7 @@ fn resync_request(environment: &str, entities: &[SceneEntity], removed_retail: &
         .collect();
     let changed: Vec<&SceneEntity> = entities
         .iter()
-        .filter(|e| has_model(e) && !e.is_untouched_retail())
+        .filter(|e| in_game(e) && !e.is_untouched_retail())
         .collect();
     json!({
         "cmd": "scene.resync",

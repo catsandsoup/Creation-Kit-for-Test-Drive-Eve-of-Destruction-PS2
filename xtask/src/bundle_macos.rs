@@ -83,15 +83,33 @@ pub fn run(root: &Path) -> Result<()> {
         .arg(&app_dir)
         .status();
 
+    let identity = signing_identity();
+    if identity.is_none() {
+        println!("No signing certificate on this Mac: macOS will ask for folder access again after every build.");
+    }
     let sign_status = Command::new("/usr/bin/codesign")
-        .args(["--force", "--deep", "--sign", "-"])
+        .args(["--force", "--deep", "--sign", identity.as_deref().unwrap_or("-")])
         .arg(&app_dir)
         .status()
-        .context("ad-hoc signing EOD Creation Kit.app")?;
+        .context("signing EOD Creation Kit.app")?;
     if !sign_status.success() {
-        bail!("codesign --force --deep --sign - failed on {}", app_dir.display());
+        bail!("codesign failed on {}", app_dir.display());
     }
 
     println!("Bundled macOS app at: {}", app_dir.display());
     Ok(())
+}
+
+/// The developer certificate on this Mac. macOS remembers folder access per signature, and a
+/// throwaway one changes with every build, so it would ask the player again each time.
+fn signing_identity() -> Option<String> {
+    let found = Command::new("/usr/bin/security")
+        .args(["find-identity", "-v", "-p", "codesigning"])
+        .output()
+        .ok()?;
+    let list = String::from_utf8_lossy(&found.stdout).into_owned();
+    let line = ["Developer ID Application", "Apple Development"]
+        .iter()
+        .find_map(|kind| list.lines().find(|l| l.contains(kind)))?;
+    line.split_whitespace().nth(1).map(str::to_string)
 }

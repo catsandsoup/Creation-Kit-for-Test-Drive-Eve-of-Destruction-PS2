@@ -1,5 +1,7 @@
 //! Geometry behind the Scene View cursor (`canvas`).
 
+use crate::canvas::CanvasCamera;
+use crate::world_query::GameView;
 use eod_formats::Mat4;
 
 /// Barriers are boxes 1.5 m a side before scaling, standing on their origin.
@@ -51,6 +53,41 @@ pub(crate) fn ray_box(eye: &[f64; 3], dir: &[f64; 3], m: &Mat4) -> Option<f64> {
     (near <= far && near > 0.0).then_some(near)
 }
 
+/// Where the object standing at `from` goes when the cursor has moved by `(du, dv)`: always level,
+/// so a plain drag never lifts it or pushes it into the ground.
+pub(crate) fn slide(view: &GameView, from: [f64; 3], (du, dv): (f32, f32)) -> [f64; 3] {
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let held = [0, 1, 2].map(|k| from[k] - view.eye[k]);
+    let reach = dot(held, held).sqrt();
+    let on_screen = |row: &[f64; 4]| dot([row[0], row[1], row[2]], from) + row[3];
+    let depth = on_screen(&view.w);
+    if depth <= 1e-3 {
+        return from;
+    }
+    let (u, v) = ((on_screen(&view.u) / depth) as f32, (on_screen(&view.v) / depth) as f32);
+    let ray = view.ray(u + du, v + dv);
+    let ahead = normal([view.w[0], view.w[1], view.w[2]]);
+    // Something at eye height has no floor to slide on; it goes sideways only.
+    let floor = (held[1] / reach.max(1e-9)).abs() > 0.02;
+    let t = if floor { held[1] / ray[1] } else { dot(held, ahead) / dot(ray, ahead).max(1e-3) };
+    // Past the horizon the floor never comes; stop at a sensible distance instead of flying off.
+    let far = 8.0 * reach + 50.0;
+    let t = if t.is_finite() && t > 0.0 { t.min(far) } else { far };
+    [view.eye[0] + ray[0] * t, from[1], view.eye[2] + ray[2] * t]
+}
+
+pub(crate) fn camera(view: &GameView) -> Option<CanvasCamera> {
+    let lens = view.lens()?;
+    let ahead = normal([view.w[0], view.w[1], view.w[2]]);
+    Some(CanvasCamera {
+        pos: view.eye.map(|c| c as f32),
+        yaw: ahead[0].atan2(ahead[2]) as f32,
+        pitch: ahead[1].asin() as f32,
+        fov_deg: lens.fov_deg,
+        aspect: lens.aspect,
+    })
+}
+
 pub(crate) fn at(p: [f32; 3]) -> Mat4 {
     let mut m = eod_formats::MAT4_IDENTITY;
     m[12..15].copy_from_slice(&p);
@@ -79,5 +116,44 @@ mod tests {
         let flat = compose_affine_mat4([0.0; 3], [0.0; 3], [1.0, 0.0, 1.0], [0.0; 3]);
         assert!(ray_box(&[0.0, 1.0, -5.0], &ahead, &flat).is_none(), "squashed flat");
         assert_eq!(box_path(&wall).len(), 16 * 3);
+    }
+
+    /// A camera 10 m up looking down +z at 45 degrees, with a 90 degree lens.
+    fn looking_down() -> GameView {
+        let s = std::f64::consts::FRAC_1_SQRT_2;
+        let row = |a: [f64; 3], b: [f64; 3], sign: f64| {
+            let r = [0, 1, 2].map(|k| 0.5 * a[k] + 0.5 * sign * b[k]);
+            [r[0], r[1], r[2], -10.0 * r[1]]
+        };
+        let (right, up, ahead) = ([1.0, 0.0, 0.0], [0.0, s, s], [0.0, -s, s]);
+        GameView {
+            u: row(ahead, right, 1.0),
+            v: row(ahead, up, -1.0),
+            w: [ahead[0], ahead[1], ahead[2], -10.0 * ahead[1]],
+            eye: [0.0, 10.0, 0.0],
+        }
+    }
+
+    #[test]
+    fn dragging_stays_level_under_the_cursor_and_never_flies_off() {
+        let view = looking_down();
+        let cam = camera(&view).unwrap();
+        assert!(cam.yaw.abs() < 1e-5 && (cam.pitch + 0.7854).abs() < 1e-3 && (cam.fov_deg - 90.0).abs() < 1e-3, "{cam:?}");
+        let close = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-6);
+        let grip = [0.0, 0.0, 10.0];
+        assert!(close(slide(&view, grip, (0.0, 0.0)), grip), "no movement, no change");
+        let right = slide(&view, grip, (0.25, 0.0));
+        assert!(right[0] > 5.0 && right[1] == 0.0, "{right:?}");
+        // At and above the horizon it stays level and within reach.
+        for dv in [-0.5, -1.0] {
+            let up = slide(&view, grip, (0.0, dv));
+            assert!(up.iter().all(|c| c.is_finite() && c.abs() < 200.0) && up[1] == 0.0, "{up:?}");
+        }
+        // Pulling something far away towards the viewer keeps it on its floor, even near eye height.
+        for y in [10.0, 9.9, 9.0] {
+            let near = slide(&view, [0.0, y, 25.0], (0.1, 0.2));
+            assert!(near[1] == y && near.iter().all(|c| c.is_finite()), "{near:?}");
+        }
+        assert!(close(slide(&view, [0.0, 0.0, -30.0], (0.1, 0.1)), [0.0, 0.0, -30.0]), "behind the camera");
     }
 }

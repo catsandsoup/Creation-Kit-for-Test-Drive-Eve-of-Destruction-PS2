@@ -84,6 +84,8 @@ verify_tests = [
     "one_drag_is_one_undo_step_and_cancel_leaves_nothing",
     "cursor_hits_a_turned_and_skewed_barrier_only_where_it_is",
     "cursor_pick_reads_the_games_own_camera_lens",
+    "dragging_stays_level_under_the_cursor_and_never_flies_off",
+    "outlines_follow_hover_and_selection_and_none_hides_helpers",
 ]
 negative_tests = [
     "negative_scene_view_rejects_invalid_snapping_ruler_and_frozen_drops",
@@ -367,11 +369,14 @@ pass_criteria = [
 ]
 verify_tests = [
     "synthetic_direct_rgba_tex_decodes_and_exports_png_thumbnail",
+    "model_picture_shows_the_textured_object_with_near_parts_in_front",
+    "real_track_objects_all_get_pictures",
     "synthetic_rst0_archive_parses_and_verifies_crc",
     "real_local_retail_disc_indexes_all_templates_models_skies_and_textures",
 ]
 negative_tests = [
     "truncated_and_corrupt_rst0_tex_and_graf_return_errors_without_panicking",
+    "broken_or_empty_models_give_no_picture_and_never_panic",
 ]
 qa_probes = [
     "eod_retail_catalog_sanity",
@@ -386,7 +391,7 @@ title = "In-App AI Assistant (Xcode Popover + Collapsible Side Pane), Pure-Rust 
 platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#6"
 crates = ["eod-bridge", "eod-kit-mcp", "macos-swiftui"]
 release = "v1.0"
-status = "done"
+status = "in_progress"
 slice_kind = "bridge_sync"
 pass_criteria = [
     "Latency/frame-rate budget: local Unix socket & subprocess dispatch run off-main-thread (<20ms local round-trip) without blocking the 60-120 Hz viewport.",

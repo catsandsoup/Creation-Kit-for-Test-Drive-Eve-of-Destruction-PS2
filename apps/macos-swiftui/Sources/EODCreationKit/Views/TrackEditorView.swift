@@ -16,19 +16,17 @@ struct TrackEditorView: View {
         } detail: {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    if let err = model.errorBanner {
-                        toastBar(text: err, isError: true) { model.errorBanner = nil }
-                    } else if let status = model.statusBanner {
-                        toastBar(text: status, isError: false) { model.statusBanner = nil }
-                    }
-
+                    ViewportTabBar(model: model)
+                    Divider()
                     ViewportOverlayView(model: model, scene: scene)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // Over the picture, so a message never moves what the cursor is pointing at.
+                        .overlay(alignment: .bottom) { toast.padding(.bottom, 44) }
 
                     if model.showAssetDrawer {
                         Divider()
                         AssetLibraryView(model: model) { item in
-                            Task { await model.spawnRetailAsset(item) }
+                            Task { await model.placeAsset(item) }
                         }
                         .frame(minHeight: 220, idealHeight: 265, maxHeight: 330)
                     }
@@ -343,14 +341,22 @@ struct TrackEditorView: View {
         }
     }
 
+    @ViewBuilder
+    private var toast: some View {
+        if let err = model.errorBanner {
+            toastBar(text: err, isError: true) { model.errorBanner = nil }
+        } else if let status = model.statusBanner {
+            toastBar(text: status, isError: false) { model.statusBanner = nil }
+        }
+    }
+
     private func toastBar(text: String, isError: Bool, dismiss: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Image(systemName: isError ? "exclamationmark.octagon.fill" : "checkmark.circle.fill")
                 .foregroundStyle(isError ? .red : .green)
             Text(text)
                 .font(.caption)
-                .lineLimit(2)
-            Spacer()
+                .lineLimit(3)
             Button(action: dismiss) {
                 Image(systemName: "xmark").font(.caption2)
             }
@@ -358,6 +364,7 @@ struct TrackEditorView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.ultraThinMaterial)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(maxWidth: 520)
     }
 }

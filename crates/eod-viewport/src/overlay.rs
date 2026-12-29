@@ -39,10 +39,7 @@ const COLOR_Y: [f32; 4] = [0.22, 0.90, 0.38, 1.0];
 const COLOR_Z: [f32; 4] = [0.24, 0.58, 1.00, 1.0];
 const COLOR_GRAY: [f32; 4] = [0.55, 0.57, 0.62, 0.85];
 const COLOR_ORANGE: [f32; 4] = [1.0, 0.58, 0.14, 1.0];
-const COLOR_PROXY_PERM: [f32; 4] = [0.88, 0.92, 0.98, 0.55];
-const COLOR_PROXY_CHAOS: [f32; 4] = [1.0, 0.56, 0.16, 0.72];
 const COLOR_WHITE: [f32; 4] = [1.0, 1.0, 1.0, 0.95];
-const COLOR_RULER_PT: [f32; 4] = [0.08, 0.22, 0.88, 1.0];
 const COLOR_FORGE_GUIDE: [f32; 4] = [0.20, 0.90, 0.96, 0.95];
 
 /// Builds all 3D overlay lines and labels from immutable `ActiveSceneSnapshot` + `FreecamPose`.
@@ -62,26 +59,8 @@ pub fn build_overlay_frame(
         return frame;
     }
 
-    // 0. 3D proxy bounding boxes for all visible placed entities so dropped props are immediately visible.
-    for ent in &scene.entities {
-        if !ent.visible {
-            continue;
-        }
-        let is_sel = selected_entity_id == Some(ent.id);
-        let box_color = if is_sel {
-            COLOR_ORANGE
-        } else if format!("{:?}", ent.layer) == "Chaos" {
-            COLOR_PROXY_CHAOS
-        } else {
-            COLOR_PROXY_PERM
-        };
-        push_entity_box(&mut frame.lines, camera, aspect, &ent.transform, box_color);
-        if is_sel {
-            let label_pt = [ent.transform[12], ent.transform[13] + 1.35, ent.transform[14]];
-            push_label(&mut frame.labels, camera, aspect, label_pt, ent.name.clone(), COLOR_ORANGE);
-        }
-    }
-
+    // The running game outlines objects and draws the ruler itself, so those lines fit the real
+    // shapes and hide behind solid things. Only what sits on top of the picture is made here.
     // 1. Selected entity gizmo & Forge snap guide.
     if let Some(sel_id) = selected_entity_id {
         if let Some(ent) = scene.entities.iter().find(|e| e.id == sel_id) {
@@ -155,21 +134,8 @@ pub fn build_overlay_frame(
         }
     }
 
-    // 2. 3D Ruler polyline & segment labels (raised 10cm above terrain per WF2 scene_view.md).
-    let lifted: Vec<[f32; 3]> = scene
-        .viewport
-        .ruler
-        .points
-        .iter()
-        .map(|p| [p[0], p[1] + 0.10, p[2]])
-        .collect();
-    for pt in &lifted {
-        push_cross_marker(&mut frame.lines, camera, aspect, *pt, 0.25, COLOR_RULER_PT);
-    }
+    // 2. Ruler segment lengths.
     for seg in scene.viewport.ruler.segments() {
-        let a = [seg.start[0], seg.start[1] + 0.10, seg.start[2]];
-        let b = [seg.end[0], seg.end[1] + 0.10, seg.end[2]];
-        push_world_line(&mut frame.lines, camera, aspect, a, b, COLOR_WHITE);
         let mid = [seg.midpoint[0], seg.midpoint[1] + 0.28, seg.midpoint[2]];
         push_label(
             &mut frame.labels,
@@ -205,35 +171,6 @@ fn push_axis(
     let head_r = len * 0.09;
     push_world_line(lines, camera, aspect, tip, add_scaled(back, side, head_r), color);
     push_world_line(lines, camera, aspect, tip, add_scaled(back, side, -head_r), color);
-}
-
-fn push_entity_box(
-    lines: &mut Vec<OverlayLine>,
-    camera: &FreecamPose,
-    aspect: f32,
-    m: &[f32; 16],
-    color: [f32; 4],
-) {
-    let xform = |lx: f32, ly: f32, lz: f32| -> [f32; 3] {
-        [
-            m[0] * lx + m[4] * ly + m[8] * lz + m[12],
-            m[1] * lx + m[5] * ly + m[9] * lz + m[13],
-            m[2] * lx + m[6] * ly + m[10] * lz + m[14],
-        ]
-    };
-    let h = 0.75f32;
-    let c = [
-        xform(-h, 0.0, -h), xform(h, 0.0, -h), xform(h, 0.0, h), xform(-h, 0.0, h),
-        xform(-h, 1.5, -h), xform(h, 1.5, -h), xform(h, 1.5, h), xform(-h, 1.5, h),
-    ];
-    let edges = [
-        (0, 1), (1, 2), (2, 3), (3, 0),
-        (4, 5), (5, 6), (6, 7), (7, 4),
-        (0, 4), (1, 5), (2, 6), (3, 7),
-    ];
-    for (i, j) in edges {
-        push_world_line(lines, camera, aspect, c[i], c[j], color);
-    }
 }
 
 fn push_ring(

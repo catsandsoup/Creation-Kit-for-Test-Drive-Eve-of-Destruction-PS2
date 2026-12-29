@@ -9,9 +9,9 @@ enum SimMode: String, CaseIterable, Codable, Sendable, Identifiable {
 
     var title: String {
         switch self {
-        case .editLive: "Scene View (Live)"
+        case .editLive: "Scene View (Running)"
         case .editPaused: "Scene View (Paused)"
-        case .drive: "Game View (Drive)"
+        case .drive: "Game View"
         }
     }
 
@@ -50,17 +50,16 @@ struct LiveCarState: Decodable, Sendable, Equatable, Identifiable {
 
 struct DeltaSyncReport: Decodable, Sendable, Equatable {
     let appliedCount: Int
-    let coalescedCount: Int
-    let bvhPatchesSent: Int
+    let failedCount: Int
     let elapsedMs: Float
-    let engineDeltaSupported: Bool
+    /// Why the game refused, in plain words.
+    let problems: [String]
 
     enum CodingKeys: String, CodingKey {
         case appliedCount = "applied_count"
-        case coalescedCount = "coalesced_count"
-        case bvhPatchesSent = "bvh_patches_sent"
+        case problems
+        case failedCount = "failed_count"
         case elapsedMs = "elapsed_ms"
-        case engineDeltaSupported = "engine_delta_supported"
     }
 }
 

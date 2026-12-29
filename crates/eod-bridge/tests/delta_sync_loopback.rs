@@ -55,7 +55,10 @@ fn edits_reach_the_game_in_order_without_reloading_the_track() {
     let mut retail = prop(7, EntityLayer::Permanent);
     let origin = [7.0, 0.0, 10.0];
     retail.retail_object = Some(RetailObjectRef { model_offset: 0x123c18, origin });
+    let folder = SceneEntity { kind: EntityKind::Group, asset_key: None, ..prop(8, EntityLayer::Permanent) };
+    let barrier = SceneEntity { kind: EntityKind::InvisibleTrackBarrier, asset_key: None, ..prop(9, EntityLayer::Permanent) };
     let deltas = vec![
+        LiveDeltaOp::EntitySpawn { entity: folder.clone() },
         LiveDeltaOp::EntitySpawn { entity: prop(1, EntityLayer::Permanent) },
         moved(10.0, true),
         moved(12.0, false),
@@ -71,7 +74,7 @@ fn edits_reach_the_game_in_order_without_reloading_the_track() {
     let resync = [LiveDeltaOp::FullResync {
         track_id: "track_1".into(),
         environment: "ANOKA".into(),
-        entities: vec![prop(1, EntityLayer::Permanent), retail],
+        entities: vec![prop(1, EntityLayer::Permanent), retail, folder, barrier],
         removed_retail: vec![0x2af0],
     }];
     flush_deltas_over_client(&mut client, &resync, wait).expect("send whole scene");
@@ -82,7 +85,9 @@ fn edits_reach_the_game_in_order_without_reloading_the_track() {
     assert_eq!(sent[1]["transform"][12], 12.0, "only the newest drag position travels");
     // An untouched retail object is named to the game but not placed a second time.
     assert_eq!(sent[4]["environment"], "ANOKA");
-    assert_eq!(sent[4]["entities"].as_array().unwrap().len(), 1);
+    // Folders stay in the editor; invisible barriers are solid in the game, so they travel.
+    let ids: Vec<_> = sent[4]["entities"].as_array().unwrap().iter().map(|e| e["id"].clone()).collect();
+    assert_eq!(ids, [json!(1), json!(9)]);
     assert_eq!(sent[4]["retail_ids"], json!([7, 0x123c18]));
     assert_eq!(sent[4]["removed_retail"], json!([0x2af0]));
 }

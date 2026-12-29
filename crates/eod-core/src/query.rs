@@ -4,11 +4,12 @@
 use crate::commands::TrackEditMode;
 use crate::state::StudioState;
 use crate::terrain_ops::TerrainSummary;
+use crate::thumbnails::picture_query;
 use crate::viewport_state::ViewportToolState;
 use eod_formats::{
-    decode_texture, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
-    load_project_bundle, query_catalog, write_png_thumbnail, AssetQuery, AssetSearchResult,
-    EntityLayer, EodProjectFile, RetailInstallStatus, RetailTrackTemplate, Rst0Archive,
+    default_kit_cache_dir, detect_retail_install, load_catalog_cache,
+    load_project_bundle, query_catalog, AssetQuery, AssetSearchResult,
+    EntityLayer, EodProjectFile, RetailInstallStatus, RetailTrackTemplate,
     SceneEntity, UniversalCatalog,
 };
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,15 @@ pub enum StudioQuery {
         cache_dir: Option<PathBuf>,
         archive_rel: String,
         member: String,
+    },
+    /// The finished object with its textures on, as Wreckfest's Asset Library shows it.
+    ObjectThumbnail {
+        #[serde(default)]
+        disc_dir: Option<PathBuf>,
+        #[serde(default)]
+        cache_dir: Option<PathBuf>,
+        archive_rel: String,
+        key: String,
     },
     ActiveSceneSnapshot,
 }
@@ -184,19 +194,8 @@ pub fn execute_query(state: &StudioState, query: StudioQuery) -> Result<StudioQu
                 projects,
             })
         }
-        StudioQuery::TextureThumbnail {
-            disc_dir,
-            cache_dir,
-            archive_rel,
-            member,
-        } => {
-            let status = detect_retail_install(disc_dir.as_deref());
-            let disc = status
-                .disc_dir
-                .ok_or_else(|| "retail disc directory not found".to_string())?;
-            let cache = cache_dir.unwrap_or_else(default_kit_cache_dir);
-            let png_path = export_texture_thumb(&disc, &cache, &archive_rel, &member)?;
-            Ok(StudioQueryResponse::Thumbnail { png_path })
+        StudioQuery::TextureThumbnail { .. } | StudioQuery::ObjectThumbnail { .. } => {
+            picture_query(&query).unwrap_or_else(|| Err("not a picture".into()))
         }
         StudioQuery::ActiveSceneSnapshot => {
             let bundle_dir = state
@@ -299,32 +298,3 @@ fn scan_projects_dir(dir: &Path) -> Vec<ProjectCardSummary> {
     out
 }
 
-fn export_texture_thumb(
-    disc_dir: &Path,
-    cache_dir: &Path,
-    archive_rel: &str,
-    member: &str,
-) -> Result<PathBuf, String> {
-    let thumbs_dir = cache_dir.join("thumbs");
-    fs::create_dir_all(&thumbs_dir).map_err(|e| e.to_string())?;
-    let safe_key: String = format!("{archive_rel}__{member}")
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect();
-    let out_path = thumbs_dir.join(format!("{safe_key}.png"));
-    if out_path.is_file() {
-        return Ok(out_path);
-    }
-
-    let arc_path = disc_dir.join(archive_rel);
-    let arc = Rst0Archive::open(&arc_path, false).map_err(|e| e.to_string())?;
-    let entry = arc
-        .find(member)
-        .ok_or_else(|| format!("member `{member}` not found in `{archive_rel}`"))?;
-    let bytes = arc
-        .member_bytes(entry)
-        .ok_or_else(|| format!("member `{member}` out of bounds"))?;
-    let decoded = decode_texture(bytes, true).map_err(|e| e.to_string())?;
-    write_png_thumbnail(&decoded, 128, &out_path).map_err(|e| e.to_string())?;
-    Ok(out_path)
-}

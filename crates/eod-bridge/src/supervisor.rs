@@ -329,11 +329,9 @@ impl EodSupervisor {
                         .ok()
                         .and_then(|r| r.back().cloned());
                     if self.crashed {
-                        let detail = match last_line {
-                            Some(line) => format!(" (code {:?}): {line}", status.code()),
-                            None => format!(" (code {:?})", status.code()),
-                        };
-                        self.last_error = Some(format!("Game exited unexpectedly{detail}"));
+                        // `status` reads "exit status: 1" or "signal: 11 (SIGSEGV)".
+                        let detail = last_line.map(|line| format!(": {line}")).unwrap_or_default();
+                        self.last_error = Some(format!("The game stopped unexpectedly ({status}){detail}"));
                     }
                     self.child = None;
                 }

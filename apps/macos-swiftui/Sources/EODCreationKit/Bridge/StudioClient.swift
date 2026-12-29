@@ -1,3 +1,4 @@
+import AppKit
 import CEodFfi
 import Foundation
 
@@ -22,6 +23,10 @@ actor StudioClient {
             fatalError("Failed to allocate Rust StudioHandle")
         }
         self.handle = ptr
+        // Otherwise the game would keep running in the background with no window.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: nil
+        ) { [weak self] _ in self?.stopGameBeforeQuitting() }
     }
 
     deinit {
@@ -68,13 +73,31 @@ actor StudioClient {
         return (payload.projectsDir, payload.projects)
     }
 
-    func textureThumbnail(archiveRel: String, member: String) throws -> String {
-        let payload: ThumbnailPayload = try callQuery([
-            "query": "texture_thumbnail",
-            "archive_rel": archiveRel,
-            "member": member
-        ])
-        return payload.pngPath
+    private static let pictureQueue = DispatchQueue(label: "com.eod.creation-kit.pictures", qos: .utility)
+
+    /// Objects are drawn whole with their textures on. The first one from an archive takes a
+    /// moment, so pictures wait in their own line and never hold up editing.
+    nonisolated func assetPicture(_ item: AssetSearchItem) async -> String? {
+        let query: [String: String]
+        if item.tab == .objects {
+            query = ["query": "object_thumbnail", "archive_rel": item.archiveRel, "key": item.key]
+        } else if let archive = item.thumbArchiveRel, let member = item.thumbMember {
+            query = ["query": "texture_thumbnail", "archive_rel": archive, "member": member]
+        } else {
+            return nil
+        }
+        guard let json = try? JSONEncoder().encode(query) else { return nil }
+        return await withCheckedContinuation { done in
+            Self.pictureQueue.async { [self] in
+                let answer = String(decoding: json, as: UTF8.self).withCString { eod_studio_query_json(handle, $0) }
+                guard let answer else { return done.resume(returning: nil) }
+                defer { eod_string_free(answer) }
+                let reply = try? JSONDecoder().decode(
+                    FfiEnvelope<ThumbnailPayload>.self, from: Data(String(cString: answer).utf8)
+                )
+                done.resume(returning: reply?.data?.pngPath)
+            }
+        }
     }
 
     func indexRetailAssets() throws -> CommandOutcome {
@@ -212,6 +235,13 @@ actor StudioClient {
 
     func livePollStatus() throws -> LiveSessionStatus {
         try callLive(["op": "poll_status"])
+    }
+
+    /// For quitting: the app is about to end, so this waits instead of going through the actor.
+    nonisolated func stopGameBeforeQuitting() {
+        if let answer = "{\"op\":\"stop\"}".withCString({ eod_studio_live_json(handle, $0) }) {
+            eod_string_free(answer)
+        }
     }
 
     func liveStop() throws -> LiveSessionStatus {

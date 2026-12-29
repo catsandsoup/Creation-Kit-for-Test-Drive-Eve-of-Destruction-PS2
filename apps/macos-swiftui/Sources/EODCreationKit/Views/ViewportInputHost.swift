@@ -8,8 +8,6 @@ import MetalKit
 final class InteractiveMetalView: MTKView {
     struct Callbacks {
         var isDriveMode: () -> Bool = { false }
-        var isRulerTool: () -> Bool = { false }
-        var activeTool: () -> ViewportTool = { .select }
         var orbitPivot: () -> [Float] = { [0, 0, 0] }
         var onToggleF4: () -> Void = {}
         var onSelectTool: (ViewportTool) -> Void = { _ in }
@@ -17,10 +15,9 @@ final class InteractiveMetalView: MTKView {
         var onToggleSnapping: () -> Void = {}
         var onDropToGround: (Bool) -> Void = { _ in }
         var onFocusSelected: () -> Void = {}
-        var onGizmoDragDelta: (Float, Float, Bool) -> Void = { _, _, _ in }
-        var onLeftClickPick: (Float, Float, Int, Int) -> Bool = { _, _, _, _ in false }
+        var onPointer: (ViewportPointer.Step) -> Void = { _ in }
+        var onClearSelection: () -> Void = {}
         var onToggleSelectionDisplay: () -> Void = {}
-        var onRulerClickWorld: ([Float]) -> Void = { _ in }
         var onCameraPoseChanged: (FreecamPose) -> Void = { _ in }
         var onDriveKeysChanged: (Bool, [UInt8]) -> Void = { _, _ in }
         var onFocusChanged: (Bool) -> Void = { _ in }
@@ -30,13 +27,32 @@ final class InteractiveMetalView: MTKView {
     var cameraPose = FreecamPose()
 
     private var rightMouseHeld = false
-    private var leftDraggingGizmo = false
-    private var lastLeftDragLoc: NSPoint = .zero
+    /// How much of this view the picture fills, across and down. The rest is letterbox.
+    var pictureScale = SIMD2<Float>(1, 1)
+    private enum LeftButton { case up, pressed, dragging, cancelled }
+    private var leftButton = LeftButton.up
+    private var pressedAt: NSPoint = .zero
+    private var lastDragAt: NSPoint = .zero
+    private var cameraMovedAt: TimeInterval?
     private var heldKeyCodes: Set<UInt16> = []
     private var heldShift = false
     private var lastDriveKeepalive: TimeInterval = 0
 
+    private static weak var onScreen: InteractiveMetalView?
+
+    /// Sends the keyboard to the picture, so its keys work without clicking in it first.
+    static func takeKeys() {
+        onScreen?.window?.makeFirstResponder(onScreen)
+    }
+
     override var acceptsFirstResponder: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        Self.onScreen = self
+        Self.takeKeys()
+    }
 
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
@@ -50,52 +66,100 @@ final class InteractiveMetalView: MTKView {
         let ok = super.resignFirstResponder()
         heldKeyCodes.removeAll()
         rightMouseHeld = false
+        cancelDrag()
         callbacks.onDriveKeysChanged(false, [])
         callbacks.onFocusChanged(false)
         return ok
     }
 
+    /// Where a spot in the window falls on the picture, 0 to 1 from the top left.
+    private func picturePoint(_ inWindow: NSPoint) -> (u: Float, v: Float) {
+        let at = convert(inWindow, from: nil)
+        let x = Float(at.x / max(1, bounds.width)) * 2 - 1
+        let y = Float(at.y / max(1, bounds.height)) * 2 - 1
+        return ((x / pictureScale.x + 1) / 2, (1 - y / pictureScale.y) / 2)
+    }
+
+    private static func isInside(_ p: (u: Float, v: Float)) -> Bool {
+        (0...1).contains(p.u) && (0...1).contains(p.v)
+    }
+
+    private func hover(at inWindow: NSPoint) {
+        guard !callbacks.isDriveMode(), leftButton == .up, !rightMouseHeld else { return }
+        let p = picturePoint(inWindow)
+        callbacks.onPointer(Self.isInside(p) ? .hover(p.u, p.v) : .leave)
+    }
+
+    private func cameraMoved() {
+        if cameraMovedAt == nil { callbacks.onPointer(.leave) }
+        cameraMovedAt = CFAbsoluteTimeGetCurrent()
+        callbacks.onCameraPoseChanged(cameraPose)
+    }
+
+    private func cancelDrag() {
+        if leftButton == .dragging { callbacks.onPointer(.endDrag(cancel: true)) }
+        if leftButton != .up { leftButton = .cancelled }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        let options: NSTrackingArea.Options = [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect]
+        addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        hover(at: event.locationInWindow)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if !callbacks.isDriveMode(), leftButton == .up { callbacks.onPointer(.leave) }
+    }
+
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        let loc = convert(event.locationInWindow, from: nil)
-        if !callbacks.isDriveMode(), callbacks.isRulerTool() {
-            let pt = raycastGroundPlane(viewPoint: loc)
-            if let pt {
-                callbacks.onRulerClickWorld(pt)
-            }
-            return
-        }
-        if !callbacks.isDriveMode(), bounds.width > 1, bounds.height > 1 {
-            let u = Float(loc.x / bounds.width)
-            let v = Float(1.0 - loc.y / bounds.height)
-            let px = Int(u * 1280.0)
-            let py = Int(v * 720.0)
-            // First try grabbing a live AI car or selecting an entity/retail object.
-            let grabbedCar = callbacks.onLeftClickPick(u, v, px, py)
-            let tool = callbacks.activeTool()
-            if grabbedCar || tool == .move || tool == .rotate || tool == .scale || tool == .skew {
-                leftDraggingGizmo = true
-                lastLeftDragLoc = loc
-            }
-        }
+        let p = picturePoint(event.locationInWindow)
+        guard !callbacks.isDriveMode(), Self.isInside(p) else { return }
+        leftButton = .pressed
+        pressedAt = event.locationInWindow
+        lastDragAt = pressedAt
+        callbacks.onPointer(.press(p.u, p.v))
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard leftDraggingGizmo, !callbacks.isDriveMode() else { return }
-        let loc = convert(event.locationInWindow, from: nil)
-        let dx = Float(loc.x - lastLeftDragLoc.x)
-        let dy = Float(loc.y - lastLeftDragLoc.y)
-        lastLeftDragLoc = loc
-        if dx != 0 || dy != 0 {
-            callbacks.onGizmoDragDelta(dx, dy, false)
-        }
+        guard leftButton == .pressed || leftButton == .dragging else { return }
+        let at = event.locationInWindow
+        // A hand that trembles while clicking does not move things.
+        if leftButton == .pressed, hypot(at.x - pressedAt.x, at.y - pressedAt.y) < 3 { return }
+        leftButton = .dragging
+        let p = picturePoint(at)
+        let flags = event.modifierFlags
+        callbacks.onPointer(.drag(
+            u: p.u, v: p.v, dx: Float(at.x - lastDragAt.x), dy: Float(at.y - lastDragAt.y),
+            ground: flags.contains(.control), align: flags.contains(.option)
+        ))
+        lastDragAt = at
     }
 
     override func mouseUp(with event: NSEvent) {
-        if leftDraggingGizmo {
-            leftDraggingGizmo = false
-            callbacks.onGizmoDragDelta(0, 0, true)
+        defer { leftButton = .up }
+        switch leftButton {
+        case .pressed:
+            let p = picturePoint(pressedAt)
+            callbacks.onPointer(.click(p.u, p.v))
+        case .dragging:
+            callbacks.onPointer(.endDrag(cancel: false))
+        case .up, .cancelled:
+            break
         }
+    }
+
+    override func otherMouseDragged(with event: NSEvent) {
+        guard !callbacks.isDriveMode() else { return }
+        let distance = max(4, Self.dist3(cameraPose.pos, callbacks.orbitPivot()))
+        let perPoint = 2 * distance * tan(cameraPose.fovDeg * .pi / 360) / max(240, Float(bounds.height))
+        cameraPose.applyPan(dx: -Float(event.deltaX) * perPoint, dy: Float(event.deltaY) * perPoint)
+        cameraMoved()
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -110,7 +174,7 @@ final class InteractiveMetalView: MTKView {
         let dy = Float(-event.deltaY)
         if dx == 0 && dy == 0 { return }
         cameraPose.applyLook(dyaw: dx * 0.0045, dpitch: dy * 0.0045)
-        callbacks.onCameraPoseChanged(cameraPose)
+        cameraMoved()
     }
 
     override func rightMouseUp(with event: NSEvent) {
@@ -119,6 +183,12 @@ final class InteractiveMetalView: MTKView {
 
     override func scrollWheel(with event: NSEvent) {
         guard !callbacks.isDriveMode() else { return }
+        // The wheel sets the flying speed while looking around.
+        if rightMouseHeld {
+            let step: Float = event.scrollingDeltaY > 0 ? 1.1 : (event.scrollingDeltaY < 0 ? 1 / 1.1 : 1)
+            cameraPose.moveSpeed = min(400, max(1, cameraPose.moveSpeed * step))
+            return
+        }
         // Kill macOS trackpad coasting inertia so camera stops dead the instant fingers lift.
         if !event.momentumPhase.isEmpty { return }
 
@@ -146,7 +216,7 @@ final class InteractiveMetalView: MTKView {
                 // Crisp proportional two-finger scroll dolly along camera forward axis.
                 cameraPose.applyDolly(dy * (pivotDist / viewH) * 2.2)
             }
-            callbacks.onCameraPoseChanged(cameraPose)
+            cameraMoved()
         } else {
             let dx = Float(event.scrollingDeltaX)
             let dy = Float(event.scrollingDeltaY)
@@ -159,7 +229,7 @@ final class InteractiveMetalView: MTKView {
             } else {
                 cameraPose.applyDolly(dy * pivotDist * 0.12)
             }
-            callbacks.onCameraPoseChanged(cameraPose)
+            cameraMoved()
         }
     }
 
@@ -170,7 +240,7 @@ final class InteractiveMetalView: MTKView {
         // Proportional MacBook pinch-to-dolly scaled to current pivot distance.
         let pivotDist = max(4.0, Self.dist3(cameraPose.pos, callbacks.orbitPivot()))
         cameraPose.applyDolly(mag * pivotDist * 1.15)
-        callbacks.onCameraPoseChanged(cameraPose)
+        cameraMoved()
     }
 
     private static func dist3(_ a: [Float], _ b: [Float]) -> Float {
@@ -197,6 +267,12 @@ final class InteractiveMetalView: MTKView {
         if event.keyCode == 118 {
             heldKeyCodes.removeAll()
             callbacks.onToggleF4()
+            return
+        }
+
+        // Escape cancels a drag, or clears the selection.
+        if event.keyCode == 53, !callbacks.isDriveMode() {
+            if leftButton == .dragging { cancelDrag() } else { callbacks.onClearSelection() }
             return
         }
 
@@ -249,6 +325,12 @@ final class InteractiveMetalView: MTKView {
             return
         }
 
+        // Look again at what is under the cursor once the camera has come to rest.
+        if let moved = cameraMovedAt, CFAbsoluteTimeGetCurrent() - moved > 0.15 {
+            cameraMovedAt = nil
+            if let window { hover(at: window.mouseLocationOutsideOfEventStream) }
+        }
+
         guard rightMouseHeld, !heldKeyCodes.isEmpty else { return }
         var fwd: Float = 0
         var right: Float = 0
@@ -262,7 +344,7 @@ final class InteractiveMetalView: MTKView {
 
         if fwd != 0 || right != 0 || up != 0 {
             cameraPose.applyFly(forward: fwd, right: right, up: up, dt: dt, boost: heldShift)
-            callbacks.onCameraPoseChanged(cameraPose)
+            cameraMoved()
         }
     }
 
@@ -281,26 +363,6 @@ final class InteractiveMetalView: MTKView {
         }
         if heldShift { vks.append(0x10) }
         callbacks.onDriveKeysChanged(focused, vks)
-    }
-
-    private func raycastGroundPlane(viewPoint: NSPoint) -> [Float]? {
-        guard bounds.width > 1, bounds.height > 1 else { return nil }
-        let ndcX = Float((viewPoint.x / bounds.width) * 2.0 - 1.0)
-        let ndcY = Float((viewPoint.y / bounds.height) * 2.0 - 1.0)
-        let aspect = Float(bounds.width / bounds.height)
-        let tanHalf = tan(cameraPose.fovDeg * .pi / 360.0)
-        let (r, u, f) = cameraPose.basis()
-        let dirX = f.0 + r.0 * (ndcX * tanHalf * aspect) + u.0 * (ndcY * tanHalf)
-        let dirY = f.1 + r.1 * (ndcX * tanHalf * aspect) + u.1 * (ndcY * tanHalf)
-        let dirZ = f.2 + r.2 * (ndcX * tanHalf * aspect) + u.2 * (ndcY * tanHalf)
-        if abs(dirY) < 1e-4 { return nil }
-        let t = -cameraPose.pos[1] / dirY
-        guard t > 0.2 && t < 5000.0 else { return nil }
-        return [
-            cameraPose.pos[0] + dirX * t,
-            0.0,
-            cameraPose.pos[2] + dirZ * t
-        ]
     }
 
     /// Maps macOS virtual keyCodes to Windows VK codes expected by `eod-recomp/runtime/platform/keyboard_input.h`.

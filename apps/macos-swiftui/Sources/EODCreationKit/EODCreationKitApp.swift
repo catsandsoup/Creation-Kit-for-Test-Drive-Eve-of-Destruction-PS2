@@ -110,25 +110,25 @@ struct EODCreationKitApp: App {
             }
 
             CommandMenu("Live") {
-                Button("Connect / Launch Live eod") {
+                Button("Start Game") {
                     Task { await model.connectOrLaunchLiveEod() }
                 }
                 .disabled(!model.isEditingTrack)
 
-                Button("Toggle Scene View / Drive (F4)") {
+                Button("Switch Between Game View and Scene View") {
                     Task { await model.toggleF4DriveMode() }
                 }
                 .keyboardShortcut(.init("\u{F707}"), modifiers: [])
                 .disabled(!(model.liveStatus?.connected ?? false))
 
-                Button("Relaunch & Re-sync eod") {
+                Button("Restart Game") {
                     Task { await model.relaunchAndResyncLiveEod() }
                 }
                 .disabled(!model.isEditingTrack)
 
                 Divider()
 
-                Button("Stop Live eod") {
+                Button("Stop Game") {
                     Task { await model.stopLiveEod() }
                 }
                 .disabled(!(model.liveStatus?.processRunning ?? false))
