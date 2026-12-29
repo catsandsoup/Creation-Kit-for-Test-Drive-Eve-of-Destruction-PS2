@@ -90,4 +90,66 @@ fn negative_viewport_rejects_behind_camera_and_invalid_aspect() {
     let frame = build_overlay_frame(&snap, &bad_cam, None, 16.0 / 9.0);
     assert!(frame.lines.is_empty());
     assert!(frame.labels.is_empty());
+
+    // Negative cursor raycast tests: NaN cursor or zero aspect must return None.
+    assert!(cam.raycast_cursor_placement(f32::NAN, 0.0, 1.6, 0.0).is_none());
+    assert!(cam.raycast_cursor_placement(0.0, 0.0, 0.0, 0.0).is_none());
+}
+
+#[test]
+fn cursor_drop_raycast_ground_and_sky_fallback_and_visible_entity_gizmo() {
+    let cam = FreecamPose {
+        pos: [0.0, 10.0, -20.0],
+        yaw: 0.0,
+        pitch: -0.35,
+        fov_deg: 60.0,
+        move_speed: 24.0,
+    };
+    // Center cursor looking down hits ground y = 0.0 cleanly in front of camera.
+    let ground_hit = cam
+        .raycast_cursor_placement(0.0, 0.0, 16.0 / 9.0, 0.0)
+        .expect("center downward ray hits ground");
+    assert!((ground_hit[1] - 0.0).abs() < 1e-4);
+    assert!(ground_hit[2] > cam.pos[2]);
+
+    // Cursor aimed at the sky falls back to exactly 20 m ahead along the cursor ray (WF2 rule).
+    let sky_cam = FreecamPose {
+        pos: [0.0, 10.0, -20.0],
+        yaw: 0.0,
+        pitch: 0.5,
+        fov_deg: 60.0,
+        move_speed: 24.0,
+    };
+    let sky_hit = sky_cam
+        .raycast_cursor_placement(0.0, 0.2, 16.0 / 9.0, 0.0)
+        .expect("sky ray falls back to 20m");
+    let dx = sky_hit[0] - sky_cam.pos[0];
+    let dy = sky_hit[1] - sky_cam.pos[1];
+    let dz = sky_hit[2] - sky_cam.pos[2];
+    let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+    assert!((dist - 20.0).abs() < 1e-2);
+
+    // Spawned entity at ground_hit produces visible 3D wireframe box + Move gizmo + name label.
+    let mut snap = sample_snapshot(ViewportTool::Move);
+    let mut m = [
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        ground_hit[0], ground_hit[1], ground_hit[2], 1.0,
+    ];
+    m[12] = ground_hit[0];
+    let ent_json = serde_json::json!({
+        "id": 7,
+        "name": "Dropped Ramp",
+        "kind": "asset_prop",
+        "layer": "permanent",
+        "transform": m,
+        "visible": true,
+        "frozen": false
+    });
+    snap.entities.push(serde_json::from_value(ent_json).unwrap());
+    let overlay = build_overlay_frame(&snap, &cam, Some(7), 16.0 / 9.0);
+    // 12 wireframe box edges + 3 axes + 6 arrowhead barbs = 21 lines minimum.
+    assert!(overlay.lines.len() >= 21, "expected visible box + gizmo lines, got {}", overlay.lines.len());
+    assert!(overlay.labels.iter().any(|l| l.text == "Dropped Ramp"));
 }

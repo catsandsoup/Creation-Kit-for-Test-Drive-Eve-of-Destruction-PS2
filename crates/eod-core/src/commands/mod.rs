@@ -3,6 +3,7 @@
 //! Every enum variant added here MUST carry a `/// ledger: <ID>` doc-comment tag
 //! referencing `reference/PARITY_LEDGER.toml` (enforced by `cargo xtask harness-check`).
 
+use crate::live_delta::BatchSpawnItem;
 use crate::viewport_state::{
     GizmoSpace, SelectionDisplayMode, ViewportProjection, ViewportTool,
 };
@@ -167,6 +168,11 @@ pub enum StudioCommand {
         selection_display: Option<SelectionDisplayMode>,
         #[serde(default)]
         projection: Option<ViewportProjection>,
+    },
+    /// ledger: EOD-LIVE-02
+    BatchSpawnEntities {
+        layer: EntityLayer,
+        items: Vec<BatchSpawnItem>,
     },
 }
 

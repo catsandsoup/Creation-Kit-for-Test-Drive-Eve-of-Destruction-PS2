@@ -57,8 +57,17 @@ final class StudioAppModel {
     var placementLayer: EntityLayer = .permanent
     var showAssetDrawer: Bool = true
     var liveStatus: LiveSessionStatus?
+    var lastDeltaSync: DeltaSyncReport?
+    var liveCars: [LiveCarState] = []
+    var grabbedCarSlot: UInt32?
+    var grabbedCarPos: [Float] = [0, 0, 0]
+    var grabbedCarVel: [Float] = [0, 0, 0]
+    var gizmoDragInFlight: Bool = false
+    var pendingGizmoDrag: (UInt64, AffineTRS)?
     var isLaunchingLive: Bool = false
     var freecamPose: FreecamPose = FreecamPose()
+    var cameraSyncToken: Int = 0
+    var hasSeededLiveCamera: Bool = false
     var overlayFrame: OverlayFrame = .empty
     var viewportAspect: Float = 16.0 / 9.0
     var viewportFocused: Bool = false
@@ -238,6 +247,7 @@ final class StudioAppModel {
             if let sel = selectedEntityId, !snap.entities.contains(where: { $0.id == sel }) {
                 selectedEntityId = snap.entities.last?.id
             }
+            await flushPendingDeltasIfLive()
         } catch {
             errorBanner = error.localizedDescription
         }
@@ -252,10 +262,10 @@ final class StudioAppModel {
         }
     }
 
-    func spawnRetailAsset(_ item: AssetSearchItem) async {
+    func spawnRetailAsset(_ item: AssetSearchItem, at worldPos: [Float]? = nil) async {
         do {
-            let count = activeScene?.entities.count ?? 0
-            let trs = AffineTRS(posX: Float(count % 6) * 4.0, posY: 0, posZ: Float(count / 6) * 4.0)
+            let pos = worldPos ?? freecamPose.raycastCursorPlacement(u: 0.5, v: 0.5, aspect: max(0.2, viewportAspect))
+            let trs = AffineTRS(posX: pos[0], posY: pos[1], posZ: pos[2])
             let outcome = try await client.spawnEntity(
                 name: item.name,
                 kind: .assetProp,

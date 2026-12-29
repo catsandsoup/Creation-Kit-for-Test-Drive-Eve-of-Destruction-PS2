@@ -24,14 +24,15 @@ fn loopback_live_link_roundtrip_and_f4_mode_toggle() {
             let cmd = req.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
             let reply = match cmd {
                 "hello" => json!({"ok": true, "version": 1}),
-                "world.full_state" => json!({
+                "state" | "world.full_state" => json!({
                     "ok": true,
                     "screen": "race",
                     "map_name": "ANOKA",
                     "renderer_backend": "plume_vulkan",
                     "fps": 120.0,
                     "frame_time_ms": 8.3,
-                    "paused": false
+                    "paused": false,
+                    "camera": {"pos": [120.0, 14.0, -340.0]}
                 }),
                 "sim" | "freecam" => json!({"ok": true}),
                 _ => json!({"ok": false}),

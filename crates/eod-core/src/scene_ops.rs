@@ -1,6 +1,7 @@
 //! Scene-graph mutation handlers for `WF2-EDIT-01`.
 
 use crate::commands::TrackEditMode;
+use crate::live_delta::LiveDeltaOp;
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use eod_formats::{
     is_valid_affine_mat4, save_project_bundle, save_track_scene, EntityKind, EntityLayer, Mat4,
@@ -38,10 +39,11 @@ impl StudioState {
             visible: true,
             frozen: false,
         };
-        scene.entities.push(entity);
+        scene.entities.push(entity.clone());
         if layer == EntityLayer::Permanent {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
+        self.record_delta(LiveDeltaOp::EntitySpawn { entity });
         Ok(self.outcome(format!("Placed `{name}` (#{id})")))
     }
 
@@ -76,6 +78,11 @@ impl StudioState {
         if is_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
+        self.record_delta(LiveDeltaOp::EntityTransform {
+            entity_id,
+            transform,
+            grabbing: false,
+        });
         Ok(self.outcome(format!("Updated transform for entity #{entity_id}")))
     }
 
@@ -113,10 +120,18 @@ impl StudioState {
         if let Some(l) = layer {
             ent.layer = l;
         }
+        let (m_name, m_vis, m_frz, m_layer) = (ent.name.clone(), ent.visible, ent.frozen, ent.layer);
         let now_perm = ent.layer == EntityLayer::Permanent;
         if was_perm || now_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
+        self.record_delta(LiveDeltaOp::EntityMeta {
+            entity_id,
+            name: m_name,
+            visible: m_vis,
+            frozen: m_frz,
+            layer: m_layer,
+        });
         Ok(self.outcome(format!("Updated entity #{entity_id}")))
     }
 
@@ -143,10 +158,11 @@ impl StudioState {
         copy.frozen = false;
         copy.transform[12] += 2.0; // offset +2m along X so duplicate is immediately visible
         let is_perm = copy.layer == EntityLayer::Permanent;
-        scene.entities.push(copy);
+        scene.entities.push(copy.clone());
         if is_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
+        self.record_delta(LiveDeltaOp::EntitySpawn { entity: copy });
         Ok(self.outcome(format!("Duplicated entity #{entity_id} -> #{new_id}")))
     }
 
@@ -172,6 +188,7 @@ impl StudioState {
         if is_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
+        self.record_delta(LiveDeltaOp::EntityDelete { entity_id });
         Ok(self.outcome(format!("Deleted entity #{entity_id}")))
     }
 
@@ -190,6 +207,7 @@ impl StudioState {
         self.push_undo_snapshot()?;
         let scene = self.scene.as_mut().ok_or(StudioError::NoProjectOpen)?;
         scene.entities.retain(|e| e.layer != EntityLayer::Chaos);
+        self.record_delta(LiveDeltaOp::ChaosClean);
         Ok(self.outcome(format!("Cleaned {chaos_count} Chaos entit{}", if chaos_count == 1 { "y" } else { "ies" })))
     }
 
@@ -242,4 +260,21 @@ pub(crate) fn active_track_folder(proj: &eod_formats::EodProjectFile) -> String 
         .first()
         .map(|t| t.folder.clone())
         .unwrap_or_else(|| "source/tracks/track_1/".to_string())
+}
+
+pub(crate) fn initial_scene_for_project(
+    proj: &eod_formats::EodProjectFile,
+    tid: &str,
+) -> eod_formats::TrackSceneFile {
+    let active = proj
+        .tracks
+        .iter()
+        .find(|t| t.track_id == tid)
+        .or_else(|| proj.tracks.first());
+    if let Some(trk) = active {
+        if let eod_formats::TrackOrigin::Template { environment, .. } = &trk.origin {
+            return eod_formats::populate_scene_from_retail_template(None, environment, tid);
+        }
+    }
+    eod_formats::TrackSceneFile::empty(tid)
 }

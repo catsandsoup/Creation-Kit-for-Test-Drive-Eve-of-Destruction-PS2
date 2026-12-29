@@ -142,6 +142,43 @@ extension StudioClient {
         ])
     }
 
+    func liveFlushDeltas() throws -> DeltaSyncReport {
+        try callLiveGeneric(["op": "flush_deltas"])
+    }
+
+    func liveResyncScene() throws -> DeltaSyncReport {
+        try callLiveGeneric(["op": "resync_scene"])
+    }
+
+    func liveQueryRaceCars() throws -> [LiveCarState] {
+        try callLiveGeneric(["op": "query_race_cars"])
+    }
+
+    func liveSetCarPose(slot: UInt32, pos: [Float], vel: [Float]? = nil, zeroVel: Bool = true) throws {
+        var body: [String: Any] = [
+            "op": "set_car_pose",
+            "slot": Int(slot),
+            "pos": pos,
+            "zero_vel": zeroVel
+        ]
+        if let vel {
+            body["vel"] = vel
+            body["zero_vel"] = false
+        }
+        let _: Bool = try callLiveGeneric(body)
+    }
+
+    func liveInspectClick(x: Int, y: Int) throws {
+        let body: [String: Any] = ["op": "inspect_click", "x": x, "y": y]
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return }
+        let jsonStr = String(decoding: data, as: UTF8.self)
+        jsonStr.withCString { cstr in
+            if let ptr = eod_studio_live_json(handle, cstr) {
+                eod_string_free(ptr)
+            }
+        }
+    }
+
     func buildOverlayFrame(
         camera: FreecamPose,
         selectedEntityId: UInt64?,

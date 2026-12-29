@@ -14,6 +14,7 @@ struct ViewportOverlayView: View {
 
         let overlayRev = computeOverlayRevision(scene: scene, selectedId: model.selectedEntityId)
 
+        GeometryReader { viewportGeo in
         ZStack {
             LiveMetalViewportView(
                 iosurfaceId: live?.surface.iosurfaceId,
@@ -21,6 +22,8 @@ struct ViewportOverlayView: View {
                 connected: isConnected,
                 isDriveMode: isDrive,
                 sceneRevision: overlayRev,
+                cameraSyncToken: model.cameraSyncToken,
+                syncedCameraPose: model.freecamPose,
                 buildOverlay: { pose, aspect in
                     model.buildLockstepOverlay(pose: pose, aspect: aspect)
                 },
@@ -84,6 +87,17 @@ struct ViewportOverlayView: View {
                 bottomControlsHint(isDrive: isDrive)
             }
         }
+        .dropDestination(for: String.self) { keys, location in
+            guard !isDrive, let key = keys.first,
+                  viewportGeo.size.width > 1, viewportGeo.size.height > 1 else {
+                return false
+            }
+            let u = Float(location.x / viewportGeo.size.width)
+            let v = Float(location.y / viewportGeo.size.height)
+            Task { await model.dropAssetByKey(key, atNormalized: u, v: v) }
+            return true
+        }
+        }
         .onChange(of: model.selectedEntityId) { _, _ in
             Task { await model.refreshOverlayFrame() }
         }
@@ -112,6 +126,7 @@ struct ViewportOverlayView: View {
         var cb = InteractiveMetalView.Callbacks()
         cb.isDriveMode = { model.liveStatus?.simMode == .drive }
         cb.isRulerTool = { scene.viewport.tool == .ruler }
+        cb.activeTool = { scene.viewport.tool }
         cb.orbitPivot = {
             if let ent = model.selectedEntity, ent.transform.count >= 15 {
                 return [ent.transform[12], ent.transform[13], ent.transform[14]]
@@ -123,6 +138,11 @@ struct ViewportOverlayView: View {
         cb.onToggleGizmoSpace = { Task { await model.toggleGizmoSpace() } }
         cb.onToggleSnapping = { Task { await model.toggleSnapping() } }
         cb.onDropToGround = { align in Task { await model.dropSelectedToGround(alignNormal: align) } }
+        cb.onFocusSelected = { model.focusSelectedEntity() }
+        cb.onGizmoDragDelta = { dx, dy, commit in model.applyViewportGizmoDrag(dx: dx, dy: dy, commit: commit) }
+        cb.onLeftClickPick = { u, v, px, py in
+            model.pickOrGrabAtViewport(u: u, v: v, pixelX: px, pixelY: py)
+        }
         cb.onToggleSelectionDisplay = { Task { await model.toggleSelectionDisplay() } }
         cb.onRulerClickWorld = { pt in Task { await model.addRulerPoint(pt) } }
         cb.onCameraPoseChanged = { pose in model.streamFreecamPose(pose) }
@@ -178,6 +198,16 @@ struct ViewportOverlayView: View {
                     Circle().fill(.green).frame(width: 7, height: 7)
                     Text(String(format: "%.0f FPS · %@", live.fps, live.rendererBackend))
                         .font(.caption.monospacedDigit())
+                    if let sync = model.lastDeltaSync, sync.appliedCount > 0 {
+                        Text("·").foregroundStyle(.secondary)
+                        Text(
+                            sync.engineDeltaSupported
+                                ? String(format: "Δ %.1f ms", sync.elapsedMs)
+                                : "Δ Journaled"
+                        )
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(sync.engineDeltaSupported ? .green : .orange)
+                    }
                 }
                 Text("\(scene.permanentCount) Permanent")
                     .font(.caption.monospacedDigit())

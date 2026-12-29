@@ -1,9 +1,18 @@
 //! Hybrid JSON/binary Live Link client, `eod` process supervisor, and shared viewport frame contract.
 
+pub mod delta_codec;
 pub mod frame_stream;
 pub mod input_socket;
+mod launch_env;
+pub mod live_cars;
 pub mod live_link;
 pub mod supervisor;
+
+pub use delta_codec::{
+    coalesce_deltas, decode_batch_spawn_binary, decode_bvh_patch_binary,
+    encode_batch_spawn_binary, encode_bvh_patch_binary, flush_deltas_over_client, DeltaCodecError,
+    DeltaSyncReport, EODB_MAGIC, EODB_VERSION, OPCODE_BATCH_SPAWN, OPCODE_BVH_PATCH,
+};
 
 pub use frame_stream::{
     parse_eodf_header, EodfHeader, FrameStreamError, ViewportSurfaceDescriptor, EODF_HEADER_SIZE,
@@ -13,6 +22,7 @@ pub use input_socket::{
     encode_input_packet, EditorInputSender, InputSocketError, INPUT_PACKET_SIZE,
     MAX_UNIX_SOCKET_PATH_BYTES,
 };
+pub use live_cars::LiveCarState;
 pub use live_link::{
     apply_sim_mode, ping, query_world_telemetry, read_frame, send_request, set_freecam,
     write_frame, FreecamHandle, FreecamStreamer, LiveLinkClient, LiveLinkError, LiveWorldTelemetry,

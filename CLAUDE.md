@@ -38,11 +38,12 @@ Before editing or creating any file, present a concise plain-English plan to the
 Wait for owner confirmation before writing code on any new feature, schema change, or cross-crate change.
 
 ## 4. Verification Before Marking Anything Done
-Every change must pass all four checks (tiny bugfixes/refactors that do not add or complete a ledger item stay exempt from ledger `done` gates):
-1. `cargo xtask harness-check` (all 7 guardrails: root lock, zero `.py`/loose scripts, 450-LOC cap, dependency DAG, ledger citations + domain-specific `pass_criteria`, `verify_tests` & paired `negative_tests` symbol existence, `human_signoff` for `ui_swiftui`, UI vocabulary lint, and Anti-Cheat Test Lint banning zero-assertion tests, `assert!(true)`, `#[ignore]`, `todo!()`/`unimplemented!()`, `mock_` in integration/E2E tests, and unapproved edits/deletions to `tests/fixtures/`).
+Every change must pass all five checks (tiny bugfixes/refactors that do not add or complete a ledger item stay exempt from ledger `done` gates):
+1. `cargo xtask harness-check` (all 7 guardrails: root lock, zero `.py`/loose scripts, 450-LOC cap, dependency DAG, ledger citations + domain-specific `pass_criteria`, `verify_tests`, paired `negative_tests` & `qa_probes` registry coverage, `human_signoff` for `ui_swiftui`, UI vocabulary lint, and Anti-Cheat Test Lint over `crates/`, `apps/`, and `xtask/src/qa_gate/` banning zero-assertion tests, `assert!(true)`, `#[ignore]`, `todo!()`/`unimplemented!()`, `mock_` in integration/E2E/QA probes, and unapproved edits/deletions to `tests/fixtures/`).
 2. `cargo test --workspace` (unit + golden contract round-trip + paired negative/corrupt-input tests).
 3. Headless `eod-cli` / `eod-kit-mcp` parity test executing the new `StudioCommand` with zero GUI.
-4. For any `ui_swiftui` or viewport/gizmo/Live Link change: real macOS `.app` launch connected to live `eod` with visual/frame-rate verification (`human_signoff = true` required before marking `ui_swiftui` items `done`; label subjective GUI/GPU feel `"Awaiting Human Visual/Feel Sign-Off"`).
+4. Automated E2E QA Gate: run `cargo xtask qa-gate` for every slice and `cargo xtask qa-gate --release` (including cold retail index, `bundle-macos`, `otool -L`, `plutil -lint`, and Finder stripped-env `EODCreationKit --qa-smoke`) before handing any test build, pre-release, or release to the owner. Collect and fix **all** failures and re-run until exit code `0` (if the exact same `failure_fingerprint` repeats 3 consecutive passes, stop and escalate to the owner).
+5. For any `ui_swiftui` or viewport/gizmo/Live Link change: real macOS `.app` visual/feel verification (`human_signoff = true` required before marking `ui_swiftui` items `done`; label subjective GUI/GPU feel `"Awaiting Human Visual/Feel Sign-Off"`).
 
 ## 5. Talking to the Owner
 - Always explain decisions in **plain English** first; skip jargon walls and terminal recipes for the owner.

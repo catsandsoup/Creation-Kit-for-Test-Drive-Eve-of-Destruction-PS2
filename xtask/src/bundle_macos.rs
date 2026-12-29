@@ -40,6 +40,8 @@ pub fn run(root: &Path) -> Result<()> {
     fs::create_dir_all(&resources_dir)?;
 
     let bin_dst = macos_dir.join("EODCreationKit");
+    // Remove before copy so APFS allocates a fresh inode/vnode (avoids stale kernel cs_blob SIGKILL).
+    let _ = fs::remove_file(&bin_dst);
     fs::copy(&bin_src, &bin_dst)
         .with_context(|| format!("copying {} -> {}", bin_src.display(), bin_dst.display()))?;
 
@@ -75,6 +77,20 @@ pub fn run(root: &Path) -> Result<()> {
 </plist>
 "#;
     fs::write(contents_dir.join("Info.plist"), plist)?;
+
+    let _ = Command::new("/usr/bin/xattr")
+        .args(["-cr"])
+        .arg(&app_dir)
+        .status();
+
+    let sign_status = Command::new("/usr/bin/codesign")
+        .args(["--force", "--deep", "--sign", "-"])
+        .arg(&app_dir)
+        .status()
+        .context("ad-hoc signing EOD Creation Kit.app")?;
+    if !sign_status.success() {
+        bail!("codesign --force --deep --sign - failed on {}", app_dir.display());
+    }
 
     println!("Bundled macOS app at: {}", app_dir.display());
     Ok(())

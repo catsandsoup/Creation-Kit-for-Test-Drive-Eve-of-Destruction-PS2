@@ -13,6 +13,8 @@ struct LiveMetalViewportView: NSViewRepresentable {
     let connected: Bool
     let isDriveMode: Bool
     let sceneRevision: Int
+    let cameraSyncToken: Int
+    let syncedCameraPose: FreecamPose
     let buildOverlay: (FreecamPose, Float) -> OverlayFrame
     let onOverlayFrame: (OverlayFrame) -> Void
     let callbacks: InteractiveMetalView.Callbacks
@@ -27,12 +29,14 @@ struct LiveMetalViewportView: NSViewRepresentable {
         view.device = MTLCreateSystemDefaultDevice()
         view.colorPixelFormat = .bgra8Unorm
         view.clearColor = MTLClearColor(red: 0.08, green: 0.09, blue: 0.11, alpha: 1.0)
-        view.preferredFramesPerSecond = 60
+        view.preferredFramesPerSecond = 120
         view.enableSetNeedsDisplay = false
         view.isPaused = false
         view.delegate = context.coordinator
         view.callbacks = callbacks
+        view.cameraPose = syncedCameraPose
         context.coordinator.configure(device: view.device)
+        context.coordinator.lastCameraSyncToken = cameraSyncToken
         context.coordinator.update(
             iosurfaceId: iosurfaceId,
             frameStreamPath: frameStreamPath,
@@ -47,6 +51,10 @@ struct LiveMetalViewportView: NSViewRepresentable {
 
     func updateNSView(_ nsView: InteractiveMetalView, context: Context) {
         nsView.callbacks = callbacks
+        if context.coordinator.lastCameraSyncToken != cameraSyncToken {
+            context.coordinator.lastCameraSyncToken = cameraSyncToken
+            nsView.cameraPose = syncedCameraPose
+        }
         context.coordinator.update(
             iosurfaceId: iosurfaceId,
             frameStreamPath: frameStreamPath,
@@ -81,6 +89,7 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
     private var liveTexture: MTLTexture?
     private var texWidth: Int = 0
     private var texHeight: Int = 0
+    private var stagingBuffer: [UInt8] = []
     private var overlayVertices: [OverlayVertex] = []
     private var isDriveMode: Bool = false
     private var sceneRevision: Int = -1
@@ -89,6 +98,7 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
     private var lastOverlayAspect: Float = 0
     private var lastOverlayLabels: [OverlayLabel] = []
     private var lastForgeTargetId: UInt64?
+    var lastCameraSyncToken: Int = -1
     private var buildOverlay: ((FreecamPose, Float) -> OverlayFrame)?
     private var onOverlayFrame: ((OverlayFrame) -> Void)?
     private var lastFrameTime: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()
@@ -242,7 +252,7 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             overlayVertices.withUnsafeBytes { raw in
                 if let base = raw.baseAddress {
                     enc.setVertexBytes(base, length: raw.count, index: 0)
-                    enc.drawPrimitives(type: .line, vertexStart: 0, vertexCount: overlayVertices.count)
+                    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: overlayVertices.count)
                 }
             }
         }
@@ -269,14 +279,31 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
         lastOverlayAspect = aspect
 
         guard let frame = buildOverlay?(pose, aspect) else { return }
+        // Expand each 2D NDC line into a crisp 3.5px screen-space quad (2 triangles) so gizmos
+        // and entity boxes are unmistakably visible on Retina displays (Metal .line is 1px only).
+        let halfW = Float(3.5 / max(1.0, view.drawableSize.width))
+        let halfH = Float(3.5 / max(1.0, view.drawableSize.height))
         var verts: [OverlayVertex] = []
-        verts.reserveCapacity(frame.lines.count * 2)
+        verts.reserveCapacity(frame.lines.count * 6)
         for l in frame.lines {
             let c = l.color.count >= 4
                 ? SIMD4<Float>(l.color[0], l.color[1], l.color[2], l.color[3])
                 : SIMD4<Float>(1, 1, 1, 1)
-            verts.append(OverlayVertex(pos: SIMD2<Float>(l.x0, l.y0), color: c))
-            verts.append(OverlayVertex(pos: SIMD2<Float>(l.x1, l.y1), color: c))
+            let dx = l.x1 - l.x0
+            let dy = l.y1 - l.y0
+            let len = max(1e-5, sqrt(dx * dx + dy * dy))
+            let nx = (-dy / len) * halfW
+            let ny = (dx / len) * halfH
+            let a = SIMD2<Float>(l.x0 - nx, l.y0 - ny)
+            let b = SIMD2<Float>(l.x0 + nx, l.y0 + ny)
+            let d = SIMD2<Float>(l.x1 - nx, l.y1 - ny)
+            let e = SIMD2<Float>(l.x1 + nx, l.y1 + ny)
+            verts.append(OverlayVertex(pos: a, color: c))
+            verts.append(OverlayVertex(pos: b, color: c))
+            verts.append(OverlayVertex(pos: e, color: c))
+            verts.append(OverlayVertex(pos: a, color: c))
+            verts.append(OverlayVertex(pos: e, color: c))
+            verts.append(OverlayVertex(pos: d, color: c))
         }
         overlayVertices = verts
 
@@ -328,18 +355,32 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
         }
 
         guard let base = mappedPtr, mappedFd >= 0 else { return }
-        if flock(mappedFd, LOCK_SH | LOCK_NB) != 0 { return }
-        defer { flock(mappedFd, LOCK_UN) }
+        // Fast lock-free sequence check first so we NEVER contend with eod's LOCK_EX when idle.
+        let peekSeq = base.load(fromByteOffset: 24, as: UInt64.self)
+        if peekSeq == lastSequence { return }
 
+        if flock(mappedFd, LOCK_SH | LOCK_NB) != 0 { return }
         let magic = base.load(as: UInt32.self)
-        guard magic == 0x4644_4F45 else { return }
         let width = Int(base.load(fromByteOffset: 12, as: UInt32.self))
         let height = Int(base.load(fromByteOffset: 16, as: UInt32.self))
         let stride = Int(base.load(fromByteOffset: 20, as: UInt32.self))
         let seq = base.load(fromByteOffset: 24, as: UInt64.self)
-
-        guard seq != lastSequence, width > 0, height > 0, width <= 1280, height <= 720,
-              32 + stride * height <= mappedSize else { return }
+        let byteCount = stride * height
+        guard magic == 0x4644_4F45, seq != lastSequence, width > 0, height > 0,
+              width <= 1280, height <= 720, byteCount > 0, 32 + byteCount <= mappedSize else {
+            flock(mappedFd, LOCK_UN)
+            return
+        }
+        if stagingBuffer.count < byteCount {
+            stagingBuffer = [UInt8](repeating: 0, count: byteCount)
+        }
+        // Fast unified-memory memcpy (~0.15ms), then IMMEDIATELY release flock before Metal upload!
+        stagingBuffer.withUnsafeMutableBytes { dst in
+            if let dstBase = dst.baseAddress {
+                memcpy(dstBase, base.advanced(by: 32), byteCount)
+            }
+        }
+        flock(mappedFd, LOCK_UN)
 
         if liveTexture == nil || texWidth != width || texHeight != height {
             let desc = MTLTextureDescriptor.texture2DDescriptor(
@@ -354,13 +395,16 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             texHeight = height
         }
         guard let tex = liveTexture else { return }
-        let pixels = base.advanced(by: 32)
-        tex.replace(
-            region: MTLRegionMake2D(0, 0, width, height),
-            mipmapLevel: 0,
-            withBytes: pixels,
-            bytesPerRow: stride
-        )
+        stagingBuffer.withUnsafeBytes { src in
+            if let srcBase = src.baseAddress {
+                tex.replace(
+                    region: MTLRegionMake2D(0, 0, width, height),
+                    mipmapLevel: 0,
+                    withBytes: srcBase,
+                    bytesPerRow: stride
+                )
+            }
+        }
         lastSequence = seq
     }
 

@@ -9,12 +9,16 @@ final class InteractiveMetalView: MTKView {
     struct Callbacks {
         var isDriveMode: () -> Bool = { false }
         var isRulerTool: () -> Bool = { false }
+        var activeTool: () -> ViewportTool = { .select }
         var orbitPivot: () -> [Float] = { [0, 0, 0] }
         var onToggleF4: () -> Void = {}
         var onSelectTool: (ViewportTool) -> Void = { _ in }
         var onToggleGizmoSpace: () -> Void = {}
         var onToggleSnapping: () -> Void = {}
         var onDropToGround: (Bool) -> Void = { _ in }
+        var onFocusSelected: () -> Void = {}
+        var onGizmoDragDelta: (Float, Float, Bool) -> Void = { _, _, _ in }
+        var onLeftClickPick: (Float, Float, Int, Int) -> Bool = { _, _, _, _ in false }
         var onToggleSelectionDisplay: () -> Void = {}
         var onRulerClickWorld: ([Float]) -> Void = { _ in }
         var onCameraPoseChanged: (FreecamPose) -> Void = { _ in }
@@ -26,6 +30,8 @@ final class InteractiveMetalView: MTKView {
     var cameraPose = FreecamPose()
 
     private var rightMouseHeld = false
+    private var leftDraggingGizmo = false
+    private var lastLeftDragLoc: NSPoint = .zero
     private var heldKeyCodes: Set<UInt16> = []
     private var heldShift = false
     private var lastDriveKeepalive: TimeInterval = 0
@@ -51,11 +57,44 @@ final class InteractiveMetalView: MTKView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        let loc = convert(event.locationInWindow, from: nil)
         if !callbacks.isDriveMode(), callbacks.isRulerTool() {
-            let pt = raycastGroundPlane(viewPoint: convert(event.locationInWindow, from: nil))
+            let pt = raycastGroundPlane(viewPoint: loc)
             if let pt {
                 callbacks.onRulerClickWorld(pt)
             }
+            return
+        }
+        if !callbacks.isDriveMode(), bounds.width > 1, bounds.height > 1 {
+            let u = Float(loc.x / bounds.width)
+            let v = Float(1.0 - loc.y / bounds.height)
+            let px = Int(u * 1280.0)
+            let py = Int(v * 720.0)
+            // First try grabbing a live AI car or selecting an entity/retail object.
+            let grabbedCar = callbacks.onLeftClickPick(u, v, px, py)
+            let tool = callbacks.activeTool()
+            if grabbedCar || tool == .move || tool == .rotate || tool == .scale || tool == .skew {
+                leftDraggingGizmo = true
+                lastLeftDragLoc = loc
+            }
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard leftDraggingGizmo, !callbacks.isDriveMode() else { return }
+        let loc = convert(event.locationInWindow, from: nil)
+        let dx = Float(loc.x - lastLeftDragLoc.x)
+        let dy = Float(loc.y - lastLeftDragLoc.y)
+        lastLeftDragLoc = loc
+        if dx != 0 || dy != 0 {
+            callbacks.onGizmoDragDelta(dx, dy, false)
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if leftDraggingGizmo {
+            leftDraggingGizmo = false
+            callbacks.onGizmoDragDelta(0, 0, true)
         }
     }
 
@@ -186,6 +225,7 @@ final class InteractiveMetalView: MTKView {
         case "x": callbacks.onToggleGizmoSpace()
         case "k": callbacks.onToggleSnapping()
         case "g": callbacks.onDropToGround(event.modifierFlags.contains(.option))
+        case "f": callbacks.onFocusSelected()
         case "h": callbacks.onToggleSelectionDisplay()
         default: break
         }

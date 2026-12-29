@@ -38,6 +38,32 @@ struct ViewportSurfaceDescriptor: Decodable, Sendable, Equatable {
     }
 }
 
+struct LiveCarState: Decodable, Sendable, Equatable, Identifiable {
+    let slot: UInt32
+    let pos: [Float]
+    let vel: [Float]
+    let damage: Float
+    let wrecked: Bool
+    let human: Bool
+    var id: UInt32 { slot }
+}
+
+struct DeltaSyncReport: Decodable, Sendable, Equatable {
+    let appliedCount: Int
+    let coalescedCount: Int
+    let bvhPatchesSent: Int
+    let elapsedMs: Float
+    let engineDeltaSupported: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case appliedCount = "applied_count"
+        case coalescedCount = "coalesced_count"
+        case bvhPatchesSent = "bvh_patches_sent"
+        case elapsedMs = "elapsed_ms"
+        case engineDeltaSupported = "engine_delta_supported"
+    }
+}
+
 struct LiveSessionStatus: Decodable, Sendable, Equatable {
     let connected: Bool
     let processRunning: Bool
@@ -51,6 +77,7 @@ struct LiveSessionStatus: Decodable, Sendable, Equatable {
     let frameTimeMs: Float
     let rendererBackend: String
     let mapName: String
+    let cameraPos: [Float]?
     let stderrTail: [String]
     let lastError: String?
 
@@ -63,6 +90,7 @@ struct LiveSessionStatus: Decodable, Sendable, Equatable {
         case frameTimeMs = "frame_time_ms"
         case rendererBackend = "renderer_backend"
         case mapName = "map_name"
+        case cameraPos = "camera_pos"
         case stderrTail = "stderr_tail"
         case lastError = "last_error"
     }

@@ -179,6 +179,27 @@ struct FreecamPose: Codable, Sendable, Equatable {
         pos[1] += f.1 * delta
         pos[2] += f.2 * delta
     }
+
+    /// Raycasts normalized screen coordinates (`u, v in [0, 1]`, top-left origin) onto `y = groundY`,
+    /// falling back to 20 m ahead along the cursor ray when pointing at the sky (WF2 rule).
+    func raycastCursorPlacement(u: Float, v: Float, aspect: Float, groundY: Float = 0.0) -> [Float] {
+        let ndcX = u * 2.0 - 1.0
+        let ndcY = 1.0 - v * 2.0
+        let tanHalf = tan(fovDeg * .pi / 360.0)
+        let (r, up, f) = basis()
+        let rawX = f.0 + r.0 * (ndcX * tanHalf * aspect) + up.0 * (ndcY * tanHalf)
+        let rawY = f.1 + r.1 * (ndcX * tanHalf * aspect) + up.1 * (ndcY * tanHalf)
+        let rawZ = f.2 + r.2 * (ndcX * tanHalf * aspect) + up.2 * (ndcY * tanHalf)
+        let len = max(1e-5, sqrt(rawX * rawX + rawY * rawY + rawZ * rawZ))
+        let dx = rawX / len, dy = rawY / len, dz = rawZ / len
+        if abs(dy) > 1e-4 {
+            let t = (groundY - pos[1]) / dy
+            if t > 0.5 && t <= 180.0 {
+                return [pos[0] + dx * t, groundY, pos[2] + dz * t]
+            }
+        }
+        return [pos[0] + dx * 20.0, pos[1] + dy * 20.0, pos[2] + dz * 20.0]
+    }
 }
 
 struct OverlayLine: Decodable, Sendable, Equatable {

@@ -3,6 +3,10 @@
 
 use crate::frame_stream::{ViewportSurfaceDescriptor, EODF_MAX_HEIGHT, EODF_MAX_WIDTH};
 use crate::input_socket::EditorInputSender;
+use crate::launch_env::{
+    inject_macos_vulkan_env, normalize_direct_start_track, resolve_executable_in_bundle,
+    resolve_working_dir,
+};
 use crate::live_link::{
     FreecamStreamer, LiveLinkClient, SimMode, DEFAULT_LIVE_PORT,
 };
@@ -11,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::fs;
 use std::io::{BufRead, BufReader};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -35,6 +39,8 @@ pub struct LiveSessionStatus {
     pub frame_time_ms: f32,
     pub renderer_backend: String,
     pub map_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_pos: Option<[f32; 3]>,
     #[serde(default)]
     pub stderr_tail: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -53,6 +59,7 @@ pub struct EodSupervisor {
     live_client: Arc<Mutex<LiveLinkClient>>,
     freecam_streamer: FreecamStreamer,
     freecam_auto_enabled: bool,
+    engine_delta_supported: Option<bool>,
     iosurface_id: Option<u32>,
     crashed: bool,
     exit_code: Option<i32>,
@@ -88,6 +95,7 @@ impl EodSupervisor {
             live_client,
             freecam_streamer,
             freecam_auto_enabled: false,
+            engine_delta_supported: None,
             iosurface_id: None,
             crashed: false,
             exit_code: None,
@@ -152,6 +160,7 @@ impl EodSupervisor {
             let _ = fs::remove_file(sender.path());
         }
         self.freecam_auto_enabled = false;
+        self.engine_delta_supported = None;
 
         let direct_track = normalize_direct_start_track(track_name);
         let direct_start = format!(
@@ -231,6 +240,79 @@ impl EodSupervisor {
         Ok(self.poll_status())
     }
 
+    /// Queries live car positions/velocities (`race.cars`) for AI car grabbing.
+    pub fn query_race_cars(&self) -> Result<Vec<crate::live_cars::LiveCarState>, String> {
+        let mut cli = self
+            .live_client
+            .lock()
+            .map_err(|_| "live client lock poisoned".to_string())?;
+        cli.query_race_cars(Duration::from_millis(120))
+            .map_err(|e| e.to_string())
+    }
+
+    /// Moves/grabs/throws a live AI or player car (`car.pose`).
+    pub fn set_car_pose(
+        &self,
+        slot: u32,
+        pos: [f32; 3],
+        vel: Option<[f32; 3]>,
+        zero_vel: bool,
+    ) -> Result<(), String> {
+        let mut cli = self
+            .live_client
+            .lock()
+            .map_err(|_| "live client lock poisoned".to_string())?;
+        cli.set_car_pose(slot, pos, vel, zero_vel, Duration::from_millis(80))
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
+    /// Triggers `inspect.click` at viewport pixel `(x, y)` on live `eod`.
+    pub fn inspect_click(&self, x: i32, y: i32) -> Result<serde_json::Value, String> {
+        let mut cli = self
+            .live_client
+            .lock()
+            .map_err(|_| "live client lock poisoned".to_string())?;
+        cli.inspect_click(x, y, Duration::from_millis(200))
+            .map_err(|e| e.to_string())
+    }
+
+    /// Flushes pending `LiveDeltaOp`s over the persistent `TCP_NODELAY` socket (zero PIE reload).
+    /// Caches engine delta support after the first probe so older `eod` builds never stall on drags.
+    pub fn flush_deltas(
+        &mut self,
+        deltas: &[eod_core::LiveDeltaOp],
+    ) -> Result<crate::delta_codec::DeltaSyncReport, String> {
+        if deltas.is_empty() {
+            return Ok(crate::delta_codec::DeltaSyncReport {
+                engine_delta_supported: self.engine_delta_supported.unwrap_or(true),
+                ..Default::default()
+            });
+        }
+        if self.engine_delta_supported == Some(false) {
+            // Engine binary doesn't expose C++20 delta RPCs yet: keep journaled locally in <1µs.
+            return Ok(crate::delta_codec::DeltaSyncReport {
+                applied_count: deltas.len(),
+                coalesced_count: 0,
+                bvh_patches_sent: 0,
+                elapsed_ms: 0.0,
+                engine_delta_supported: false,
+            });
+        }
+        let mut cli = self
+            .live_client
+            .lock()
+            .map_err(|_| "live client lock poisoned".to_string())?;
+        let report = crate::delta_codec::flush_deltas_over_client(
+            &mut cli,
+            deltas,
+            Duration::from_millis(250),
+        )
+        .map_err(|e| e.to_string())?;
+        self.engine_delta_supported = Some(report.engine_delta_supported);
+        Ok(report)
+    }
+
     /// Returns a cloneable, contention-free handle to the single-slot freecam pose coalescer.
     pub fn freecam_handle(&self) -> crate::live_link::FreecamHandle {
         self.freecam_streamer.handle()
@@ -288,7 +370,7 @@ impl EodSupervisor {
             }
         }
 
-        let (connected, fps, frame_time_ms, renderer_backend, map_name) = {
+        let (connected, fps, frame_time_ms, renderer_backend, map_name, camera_pos) = {
             let telemetry_res = self
                 .live_client
                 .lock()
@@ -304,9 +386,9 @@ impl EodSupervisor {
                             }
                         }
                     }
-                    (true, t.fps, t.frame_time_ms, t.renderer_backend, t.map_name)
+                    (true, t.fps, t.frame_time_ms, t.renderer_backend, t.map_name, t.camera_pos)
                 }
-                _ => (false, 0.0, 0.0, "plume_vulkan".to_string(), String::new()),
+                _ => (false, 0.0, 0.0, "plume_vulkan".to_string(), String::new(), None),
             }
         };
 
@@ -341,6 +423,7 @@ impl EodSupervisor {
             frame_time_ms,
             renderer_backend,
             map_name,
+            camera_pos,
             stderr_tail,
             last_error: self.last_error.clone(),
         }
@@ -353,6 +436,7 @@ impl EodSupervisor {
             cli.disconnect();
         }
         self.freecam_auto_enabled = false;
+        self.engine_delta_supported = None;
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
             let _ = child.wait();
@@ -367,101 +451,5 @@ impl EodSupervisor {
 impl Drop for EodSupervisor {
     fn drop(&mut self) {
         self.stop();
-    }
-}
-
-fn inject_macos_vulkan_env(cmd: &mut Command, bin_path: &Path) {
-    #[cfg(target_os = "macos")]
-    {
-        let mut icd_candidates = vec![
-            PathBuf::from("/opt/homebrew/opt/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json"),
-            PathBuf::from("/usr/local/opt/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json"),
-        ];
-        if bin_path.is_dir() && bin_path.extension().and_then(|s| s.to_str()) == Some("app") {
-            icd_candidates.insert(
-                0,
-                bin_path.join("Contents/Resources/vulkan/icd.d/MoltenVK_icd.json"),
-            );
-        }
-        if std::env::var_os("VK_DRIVER_FILES").is_none() {
-            if let Some(icd) = icd_candidates.into_iter().find(|p| p.is_file()) {
-                cmd.env("VK_DRIVER_FILES", &icd);
-                if std::env::var_os("VK_ICD_FILENAMES").is_none() {
-                    cmd.env("VK_ICD_FILENAMES", &icd);
-                }
-            }
-        }
-
-        let lib_candidates = [
-            "/opt/homebrew/opt/vulkan-loader/lib",
-            "/opt/homebrew/opt/molten-vk/lib",
-            "/opt/homebrew/opt/sdl3/lib",
-            "/usr/local/opt/vulkan-loader/lib",
-            "/usr/local/opt/molten-vk/lib",
-            "/usr/local/opt/sdl3/lib",
-        ];
-        let mut dirs: Vec<String> = lib_candidates
-            .iter()
-            .filter(|p| Path::new(p).is_dir())
-            .map(|p| (*p).to_string())
-            .collect();
-        if let Ok(existing) = std::env::var("DYLD_FALLBACK_LIBRARY_PATH") {
-            if !existing.is_empty() {
-                dirs.push(existing);
-            }
-        }
-        if !dirs.is_empty() {
-            cmd.env("DYLD_FALLBACK_LIBRARY_PATH", dirs.join(":"));
-        }
-    }
-    #[cfg(not(target_os = "macos"))]
-    let _ = (cmd, bin_path);
-}
-
-fn resolve_executable_in_bundle(path: &Path) -> PathBuf {
-    if path.is_dir() && path.extension().and_then(|s| s.to_str()) == Some("app") {
-        let macos_dir = path.join("Contents/MacOS");
-        if let Ok(rd) = fs::read_dir(&macos_dir) {
-            if let Some(exe) = rd.filter_map(Result::ok).find(|e| e.path().is_file()) {
-                return exe.path();
-            }
-        }
-    }
-    path.to_path_buf()
-}
-
-fn resolve_working_dir(bin_path: &Path, exe_path: &Path) -> PathBuf {
-    // For `<repo>/build/eod`, run from `<repo>` so `SLUS_209.10` / `config/` resolve cleanly.
-    if let Some(parent) = exe_path.parent() {
-        if parent
-            .file_name()
-            .and_then(|s| s.to_str())
-            .is_some_and(|n| n.starts_with("build"))
-        {
-            if let Some(repo_root) = parent.parent() {
-                return repo_root.to_path_buf();
-            }
-        }
-        return parent.to_path_buf();
-    }
-    bin_path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
-}
-
-fn normalize_direct_start_track(track_name: Option<&str>) -> String {
-    let raw = track_name.unwrap_or("Anoka").trim();
-    if raw.is_empty() || raw.eq_ignore_ascii_case("EMPTYT_1") || raw.eq_ignore_ascii_case("HOMEBASE") {
-        return "Anoka".to_string();
-    }
-    if raw.eq_ignore_ascii_case("SPRING_1") {
-        return "Spring Valley".to_string();
-    }
-    let mut chars = raw.chars();
-    match chars.next() {
-        Some(first) => format!(
-            "{}{}",
-            first.to_ascii_uppercase(),
-            chars.as_str().to_ascii_lowercase()
-        ),
-        None => "Anoka".to_string(),
     }
 }

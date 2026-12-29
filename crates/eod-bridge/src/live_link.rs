@@ -28,6 +28,8 @@ pub struct LiveWorldTelemetry {
     pub fps: f32,
     pub frame_time_ms: f32,
     pub paused: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_pos: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Error)]
@@ -67,6 +69,19 @@ impl LiveLinkClient {
         payload: &Value,
         timeout: Duration,
     ) -> Result<Value, LiveLinkError> {
+        let bytes = serde_json::to_vec(payload)?;
+        self.send_raw_frame(&bytes, timeout)
+    }
+
+    /// Sends one length-prefixed raw frame (JSON or `EODB` binary) over the persistent `TCP_NODELAY` socket.
+    pub fn send_raw_frame(
+        &mut self,
+        bytes: &[u8],
+        timeout: Duration,
+    ) -> Result<Value, LiveLinkError> {
+        if bytes.is_empty() || bytes.len() > MAX_FRAME_BYTES {
+            return Err(LiveLinkError::InvalidFrameLength(bytes.len()));
+        }
         for attempt in 0..2 {
             if self.stream.is_none() {
                 let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
@@ -83,7 +98,14 @@ impl LiveLinkClient {
             if let Some(ref mut s) = self.stream {
                 let _ = s.set_read_timeout(Some(timeout));
                 let _ = s.set_write_timeout(Some(timeout));
-                match write_frame(s, payload).and_then(|_| read_frame(s)) {
+                let len = bytes.len() as u32;
+                let res = s
+                    .write_all(&len.to_le_bytes())
+                    .and_then(|_| s.write_all(bytes))
+                    .and_then(|_| s.flush())
+                    .map_err(LiveLinkError::from)
+                    .and_then(|_| read_frame(s));
+                match res {
                     Ok(resp) => return Ok(resp),
                     Err(e) => {
                         self.stream = None;
@@ -104,9 +126,10 @@ impl LiveLinkClient {
         &mut self,
         timeout: Duration,
     ) -> Result<LiveWorldTelemetry, LiveLinkError> {
+        // Prefer lightweight `state` over heavy `world.full_state` to avoid 750ms EE-thread hitches.
         let resp = self
-            .send_request(&json!({ "cmd": "world.full_state" }), timeout)
-            .or_else(|_| self.send_request(&json!({ "cmd": "state" }), timeout))?;
+            .send_request(&json!({ "cmd": "state" }), timeout)
+            .or_else(|_| self.send_request(&json!({ "cmd": "world.full_state" }), timeout))?;
         Ok(parse_world_telemetry(&resp))
     }
 
@@ -283,15 +306,28 @@ fn parse_world_telemetry(resp: &Value) -> LiveWorldTelemetry {
         .and_then(|v| v.as_str())
         .unwrap_or("plume_vulkan")
         .to_string();
-    let fps = resp.get("fps").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+    let raw_fps = resp.get("fps").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
     let frame_time_ms = resp
         .get("frame_time_ms")
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0) as f32;
+    let fps = if raw_fps > 0.1 {
+        raw_fps
+    } else if frame_time_ms > 0.1 {
+        (1000.0 / frame_time_ms).min(240.0)
+    } else {
+        0.0
+    };
     let paused = resp
         .get("paused")
-        .and_then(|v| v.as_bool())
+        .and_then(|v| v.as_bool().or_else(|| v.as_i64().map(|n| n != 0)))
         .unwrap_or(false);
+    let camera_pos = extract_vec3(resp.pointer("/camera/pos"))
+        .or_else(|| extract_vec3(resp.pointer("/state/camera/pos")))
+        .or_else(|| extract_vec3(resp.get("pos")))
+        .or_else(|| {
+            extract_vec3(resp.pointer("/cars/0/pos")).map(|p| [p[0], p[1] + 8.0, p[2] - 18.0])
+        });
 
     LiveWorldTelemetry {
         screen,
@@ -300,7 +336,21 @@ fn parse_world_telemetry(resp: &Value) -> LiveWorldTelemetry {
         fps,
         frame_time_ms,
         paused,
+        camera_pos,
     }
+}
+
+fn extract_vec3(v: Option<&Value>) -> Option<[f32; 3]> {
+    let arr = v?.as_array()?;
+    if arr.len() < 3 {
+        return None;
+    }
+    let out = [
+        arr[0].as_f64()? as f32,
+        arr[1].as_f64()? as f32,
+        arr[2].as_f64()? as f32,
+    ];
+    out.iter().all(|c| c.is_finite()).then_some(out)
 }
 
 /// Sends a single length-prefixed JSON request (`[u32 LE len][UTF-8 JSON]`) to `127.0.0.1:port`.

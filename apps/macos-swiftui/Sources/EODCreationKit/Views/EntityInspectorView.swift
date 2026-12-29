@@ -107,9 +107,11 @@ struct EntityInspectorView: View {
             Text(axis)
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(color)
-            TextField(axis, value: value, format: .number.precision(.fractionLength(0...2)))
+            TextField("", value: value, format: .number.precision(.fractionLength(0...2)))
+                .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .font(.caption.monospacedDigit())
+                .accessibilityLabel(axis)
                 .onSubmit {
                     Task { await model.applyTransform(entityId: entity.id, trs: trs) }
                 }

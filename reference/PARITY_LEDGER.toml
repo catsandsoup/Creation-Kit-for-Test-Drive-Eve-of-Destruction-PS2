@@ -79,6 +79,7 @@ pass_criteria = [
 verify_tests = [
     "scene_view_tools_snapping_drop_to_ground_forge_snap_and_ruler",
     "freecam_fly_orbit_pan_dolly_and_overlay_projection",
+    "cursor_drop_raycast_ground_and_sky_fallback_and_visible_entity_gizmo",
     "loopback_freecam_stream_and_unix_drive_input_socket",
 ]
 negative_tests = [
@@ -254,18 +255,28 @@ human_signoff = true
 id = "EOD-LIVE-02"
 title = "Real-Time Delta Live Link: Gizmo Physics Drop, 3,000-Prop Batch Spawn, Local BVH Shed Patch, Live AI Road Drag"
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
-crates = ["eod-core", "eod-cooker", "eod-bridge"]
+crates = ["eod-core", "eod-cooker", "eod-bridge", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "in_progress"
 slice_kind = "bridge_sync"
 pass_criteria = [
-    "Latency/frame-rate budget: <2ms local BVH patch and <150ms live road delta with zero frame stalls on 3,000-prop bursts.",
-    "Zero PIE reload: live props, sheds, and AI road drags update the running simulation with zero reload.",
-    "Zero missing assets / state parity: binary/JSON hybrid frames maintain exact Permanent vs. Chaos state parity.",
+    "Latency/frame-rate budget: <2ms local BVH patch, <30ms gizmo delta round-trip, and <150ms 3,000-prop EODB binary batch sync with zero frame stalls.",
+    "Zero PIE reload: live props, skewed sheds, gizmo transforms, Clean Chaos, and Undo/Redo deltas update the running simulation without map.load or restart.",
+    "Zero missing assets / state parity: hybrid JSON + EODB binary frames maintain exact Permanent vs. Chaos state parity and full scene.resync on reconnect.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "batch_spawn_3000_chaos_and_undo_redo_delta_log",
+    "local_bvh_patch_cooks_under_2ms_with_skew",
+    "loopback_hybrid_json_binary_deltas_and_resync",
+]
+negative_tests = [
+    "negative_bvh_patch_rejects_degenerate_and_singular_transform",
+    "negative_delta_codec_rejects_corrupt_eodb_magic_oversized_batch_and_nan_mat4",
+]
+qa_probes = [
+    "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",
+]
+human_signoff = true
 
 [[item]]
 id = "EOD-LIVE-MP-01"

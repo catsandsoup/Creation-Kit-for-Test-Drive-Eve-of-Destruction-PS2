@@ -6,6 +6,7 @@ pub mod retail_detect;
 pub mod retail_index;
 pub mod retail_mesh;
 pub mod retail_query;
+pub mod retail_template_scene;
 pub mod retail_tex;
 mod retail_vif;
 pub mod rst0;
@@ -29,6 +30,7 @@ pub use retail_index::{
 pub use retail_query::{
     query_catalog, AssetQuery, AssetSearchItem, AssetSearchResult, AssetTab,
 };
+pub use retail_template_scene::populate_scene_from_retail_template;
 pub use retail_tex::{decode_texture, downsample_rgba_box, write_png_thumbnail, DecodedTexture};
 pub use rst0::{archive_crc32, Rst0Archive, Rst0Entry, Rst0Error};
 pub use scene::{

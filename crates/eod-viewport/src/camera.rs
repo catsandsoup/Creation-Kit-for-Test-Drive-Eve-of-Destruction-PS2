@@ -148,4 +148,53 @@ impl FreecamPose {
         let ndc_x = cx / (cz * tan_half_fov * aspect);
         Some([ndc_x, ndc_y, cz])
     }
+
+    /// Raycasts a screen NDC cursor (`ndc_x, ndc_y in [-1, 1]`) onto `y = ground_y`.
+    /// Per WF2 `scene_view.md`, if the ray points at the sky or exceeds 180 m, places the
+    /// object 20 m in front of the camera along the cursor ray.
+    pub fn raycast_cursor_placement(
+        &self,
+        ndc_x: f32,
+        ndc_y: f32,
+        aspect: f32,
+        ground_y: f32,
+    ) -> Option<[f32; 3]> {
+        if !self.is_valid()
+            || !ndc_x.is_finite()
+            || !ndc_y.is_finite()
+            || !aspect.is_finite()
+            || aspect <= 0.01
+            || !ground_y.is_finite()
+        {
+            return None;
+        }
+        let tan_half = (self.fov_deg.to_radians() * 0.5).tan();
+        let (r, u, f) = self.basis();
+        let raw = [
+            f[0] + r[0] * (ndc_x * tan_half * aspect) + u[0] * (ndc_y * tan_half),
+            f[1] + r[1] * (ndc_x * tan_half * aspect) + u[1] * (ndc_y * tan_half),
+            f[2] + r[2] * (ndc_x * tan_half * aspect) + u[2] * (ndc_y * tan_half),
+        ];
+        let len = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2]).sqrt();
+        if len < 1e-5 {
+            return None;
+        }
+        let dir = [raw[0] / len, raw[1] / len, raw[2] / len];
+        if dir[1].abs() > 1e-4 {
+            let t = (ground_y - self.pos[1]) / dir[1];
+            if t > 0.5 && t <= 180.0 {
+                return Some([
+                    self.pos[0] + dir[0] * t,
+                    ground_y,
+                    self.pos[2] + dir[2] * t,
+                ]);
+            }
+        }
+        // Sky or distant horizon fallback: 20 m along the cursor ray (WF2 rule).
+        Some([
+            self.pos[0] + dir[0] * 20.0,
+            self.pos[1] + dir[1] * 20.0,
+            self.pos[2] + dir[2] * 20.0,
+        ])
+    }
 }

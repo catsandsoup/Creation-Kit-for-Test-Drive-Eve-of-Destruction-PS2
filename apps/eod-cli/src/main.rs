@@ -1,5 +1,7 @@
 //! Headless CLI proving 100% of `StudioCommand`s execute with zero GUI/GPU dependencies.
 
+mod live_delta_cli;
+
 use anyhow::{bail, Context, Result};
 use eod_bridge::{
     apply_sim_mode, parse_eodf_header, ping, set_freecam, EodSupervisor, SimMode, DEFAULT_LIVE_PORT,
@@ -31,6 +33,7 @@ fn main() -> Result<()> {
         "list-templates" => cmd_list_templates(&args[1..]),
         "search-assets" => cmd_search_assets(&args[1..]),
         "spawn" => cmd_spawn(&args[1..]),
+        "batch-spawn" => live_delta_cli::cmd_batch_spawn(&args[1..]),
         "scene-status" => cmd_scene_status(&args[1..]),
         "live-ping" => cmd_live_ping(&args[1..]),
         "live-mode" => cmd_live_mode(&args[1..]),

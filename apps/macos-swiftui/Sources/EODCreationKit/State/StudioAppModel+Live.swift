@@ -4,10 +4,22 @@ extension StudioAppModel {
     func startLivePolling() {
         livePollTask?.cancel()
         livePollTask = Task { [weak self] in
+            var tick = 0
             while !Task.isCancelled {
-                await self?.pollLiveStatus()
-                try? await Task.sleep(for: .milliseconds(750))
+                if tick % 4 == 0 {
+                    await self?.pollLiveStatus()
+                }
+                await self?.pollLiveCarsIfSceneView()
+                tick &+= 1
+                try? await Task.sleep(for: .milliseconds(160))
             }
+        }
+    }
+
+    func pollLiveCarsIfSceneView() async {
+        guard liveStatus?.connected == true, liveStatus?.simMode != .drive else { return }
+        if let cars = try? await client.liveQueryRaceCars() {
+            self.liveCars = cars
         }
     }
 
@@ -15,6 +27,11 @@ extension StudioAppModel {
         do {
             let status = try await client.livePollStatus()
             self.liveStatus = status
+            if status.connected, !hasSeededLiveCamera, let camPos = status.cameraPos, camPos.count >= 3 {
+                hasSeededLiveCamera = true
+                freecamPose.pos = [camPos[0], max(camPos[1], 4.0), camPos[2]]
+                cameraSyncToken &+= 1
+            }
         } catch {
             // Non-fatal background poll
         }
@@ -41,9 +58,27 @@ extension StudioAppModel {
         do {
             let status = try await client.liveRelaunchAndResync()
             self.liveStatus = status
-            showStatusToast("Relaunched eod — re-syncing viewport...")
+            showStatusToast("Relaunched eod — re-syncing scene deltas...")
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                await self?.resyncSceneToLiveEod()
+            }
         } catch {
             errorBanner = error.localizedDescription
+        }
+    }
+
+    func flushPendingDeltasIfLive() async {
+        guard liveStatus?.connected == true else { return }
+        if let report = try? await client.liveFlushDeltas() {
+            lastDeltaSync = report
+        }
+    }
+
+    func resyncSceneToLiveEod() async {
+        guard liveStatus?.connected == true else { return }
+        if let report = try? await client.liveResyncScene() {
+            lastDeltaSync = report
         }
     }
 

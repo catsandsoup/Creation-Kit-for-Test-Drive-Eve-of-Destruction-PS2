@@ -130,6 +130,7 @@ struct AssetLibraryView: View {
                             model: model,
                             onPlace: item.tab == .objects ? onPlaceObject : nil
                         )
+                        .draggable(item.key)
                         .onTapGesture {
                             withAnimation(reduceMotion ? nil : .snappy(duration: 0.16)) {
                                 model.selectedAsset = item

@@ -25,8 +25,24 @@ enum LiveBridgeOp {
     SetSimMode { mode: SimMode },
     SetFreecamPose { pos: [f32; 3], yaw: f32, pitch: f32 },
     SendDriveInput { focused: bool, vk_keys: Vec<u8> },
+    FlushDeltas,
+    ResyncScene,
+    QueryRaceCars,
+    SetCarPose {
+        slot: u32,
+        pos: [f32; 3],
+        #[serde(default)]
+        vel: Option<[f32; 3]>,
+        #[serde(default = "default_true")]
+        zero_vel: bool,
+    },
+    InspectClick { x: i32, y: i32 },
     PollStatus,
     Stop,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Deserialize)]
@@ -177,6 +193,44 @@ pub unsafe extern "C" fn eod_studio_live_json(
                 Err(e) => return to_c_json(err_envelope(&e)),
             }
         }
+        LiveBridgeOp::FlushDeltas => {
+            let deltas = h
+                .state
+                .lock()
+                .map(|mut st| st.take_pending_deltas())
+                .unwrap_or_default();
+            match sup.flush_deltas(&deltas) {
+                Ok(report) => return to_c_json(FfiEnvelope { ok: true, data: Some(report), error: None }),
+                Err(e) => return to_c_json(err_envelope(&e)),
+            }
+        }
+        LiveBridgeOp::ResyncScene => {
+            let resync = h
+                .state
+                .lock()
+                .ok()
+                .and_then(|st| st.build_full_resync_delta())
+                .into_iter()
+                .collect::<Vec<_>>();
+            match sup.flush_deltas(&resync) {
+                Ok(report) => return to_c_json(FfiEnvelope { ok: true, data: Some(report), error: None }),
+                Err(e) => return to_c_json(err_envelope(&e)),
+            }
+        }
+        LiveBridgeOp::QueryRaceCars => match sup.query_race_cars() {
+            Ok(cars) => return to_c_json(FfiEnvelope { ok: true, data: Some(cars), error: None }),
+            Err(e) => return to_c_json(err_envelope(&e)),
+        },
+        LiveBridgeOp::SetCarPose { slot, pos, vel, zero_vel } => {
+            match sup.set_car_pose(slot, pos, vel, zero_vel) {
+                Ok(()) => return to_c_json(FfiEnvelope { ok: true, data: Some(true), error: None }),
+                Err(e) => return to_c_json(err_envelope(&e)),
+            }
+        }
+        LiveBridgeOp::InspectClick { x, y } => match sup.inspect_click(x, y) {
+            Ok(val) => return to_c_json(FfiEnvelope { ok: true, data: Some(val), error: None }),
+            Err(e) => return to_c_json(err_envelope(&e)),
+        },
         LiveBridgeOp::PollStatus => Ok(sup.poll_status()),
         LiveBridgeOp::Stop => {
             sup.stop();

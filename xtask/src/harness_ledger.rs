@@ -44,6 +44,8 @@ struct LedgerItem {
     #[serde(default)]
     negative_tests: Vec<String>,
     #[serde(default)]
+    qa_probes: Vec<String>,
+    #[serde(default)]
     human_signoff: bool,
 }
 
@@ -238,6 +240,8 @@ fn validate_ledger_item_quality(
             item.id
         ));
     }
+
+    crate::qa_gate::verify_ledger_qa_probes(&item.id, &item.qa_probes, errors);
 
     for (field, list) in [
         ("verify_tests", &item.verify_tests),

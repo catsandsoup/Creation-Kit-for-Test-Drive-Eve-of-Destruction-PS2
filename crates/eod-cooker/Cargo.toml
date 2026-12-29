@@ -7,3 +7,5 @@ license.workspace = true
 [dependencies]
 eod-formats = { workspace = true }
 eod-core = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

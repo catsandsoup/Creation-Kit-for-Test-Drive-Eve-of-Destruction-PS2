@@ -2,6 +2,7 @@
 //! and 3D Ruler command handlers (`WF2-VIEW-01`).
 
 use crate::commands::TrackEditMode;
+use crate::live_delta::LiveDeltaOp;
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use crate::viewport_state::{
     GizmoSpace, SelectionDisplayMode, ViewportProjection, ViewportTool,
@@ -158,6 +159,11 @@ impl StudioState {
         if is_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
+        self.record_delta(LiveDeltaOp::EntityTransform {
+            entity_id,
+            transform: next,
+            grabbing: false,
+        });
         let mode_str = if normal.is_some() {
             "Dropped & aligned to surface"
         } else {
@@ -225,9 +231,15 @@ impl StudioState {
         ent.transform[12] = wx;
         ent.transform[13] = wy;
         ent.transform[14] = wz;
+        let updated = ent.transform;
         if is_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }
+        self.record_delta(LiveDeltaOp::EntityTransform {
+            entity_id,
+            transform: updated,
+            grabbing: false,
+        });
         Ok(self.outcome(format!(
             "Forge-snapped entity #{entity_id} to #{target_entity_id}"
         )))

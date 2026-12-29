@@ -1,9 +1,54 @@
+import Darwin
+import Metal
 import SwiftUI
 
 /// ledger: WF2-START-01
 @main
 struct EODCreationKitApp: App {
     @State private var model = StudioAppModel()
+
+    init() {
+        if CommandLine.arguments.contains("--qa-smoke") {
+            Self.runQaSmokeAndExit()
+        }
+    }
+
+    private static func runQaSmokeAndExit() -> Never {
+        guard let device = MTLCreateSystemDefaultDevice() else {
+            fputs("{\"qa_smoke_ok\":false,\"error\":\"no Metal GPU device\"}\n", stderr)
+            fflush(stderr)
+            Darwin.exit(1)
+        }
+        let client = StudioClient()
+        let sema = DispatchSemaphore(value: 0)
+        final class SmokeBox: @unchecked Sendable {
+            var payload = "{\"qa_smoke_ok\":false}"
+            var code: Int32 = 1
+        }
+        let box = SmokeBox()
+        let gpuName = device.name.replacingOccurrences(of: "\"", with: "'")
+        Task.detached {
+            do {
+                let retail = try await client.detectRetail()
+                let summary = try await client.catalogSummary()
+                box.payload = "{\"qa_smoke_ok\":true,\"metal_device\":\"\(gpuName)\",\"disc_valid\":\(retail.discValid),\"indexed\":\(summary.indexed)}"
+                box.code = 0
+            } catch {
+                let msg = error.localizedDescription.replacingOccurrences(of: "\"", with: "'")
+                box.payload = "{\"qa_smoke_ok\":false,\"error\":\"\(msg)\"}"
+                box.code = 1
+            }
+            sema.signal()
+        }
+        if sema.wait(timeout: .now() + 3.0) == .timedOut {
+            fputs("{\"qa_smoke_ok\":false,\"error\":\"qa-smoke timed out\"}\n", stderr)
+            fflush(stderr)
+            Darwin.exit(1)
+        }
+        print(box.payload)
+        fflush(stdout)
+        Darwin.exit(box.code)
+    }
 
     var body: some Scene {
         WindowGroup("EOD Creation Kit") {

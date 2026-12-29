@@ -1,7 +1,8 @@
 //! Single-owner `StudioState` executing `StudioCommand`s with per-mode dirty tracking and atomic Undo/Redo.
 
 use crate::commands::{StudioCommand, TrackEditMode};
-use crate::scene_ops::active_track_folder;
+use crate::live_delta::LiveDeltaOp;
+use crate::scene_ops::{active_track_folder, initial_scene_for_project};
 use crate::viewport_state::ViewportToolState;
 use eod_formats::{
     create_project_bundle, detect_retail_install, load_project_bundle, load_track_scene,
@@ -77,6 +78,8 @@ pub struct StudioState {
     pub(crate) active_mode: TrackEditMode,
     pub(crate) dirty_modes: BTreeSet<TrackEditMode>,
     pub(crate) viewport: ViewportToolState,
+    pub(crate) scene_revision: u64,
+    pub(crate) pending_deltas: Vec<LiveDeltaOp>,
     pub(crate) dirty: bool,
     undo_stack: Vec<UndoSnapshot>,
     redo_stack: Vec<UndoSnapshot>,
@@ -92,6 +95,8 @@ impl Default for StudioState {
             active_mode: TrackEditMode::SceneEdit,
             dirty_modes: BTreeSet::new(),
             viewport: ViewportToolState::default(),
+            scene_revision: 0,
+            pending_deltas: Vec::new(),
             dirty: false,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -194,7 +199,7 @@ impl StudioState {
                 let bundle_dir = create_project_bundle(&parent_dir, &project)?;
                 let tid = project.active_track_id.clone().unwrap_or_default();
                 let folder = active_track_folder(&project);
-                let scene = TrackSceneFile::empty(&tid);
+                let scene = initial_scene_for_project(&project, &tid);
                 save_track_scene(&bundle_dir, &folder, &scene)?;
                 self.bundle_dir = Some(bundle_dir.clone());
                 self.project = Some(project);
@@ -210,7 +215,14 @@ impl StudioState {
                 let project = load_project_bundle(&bundle_dir)?;
                 let tid = project.active_track_id.clone().unwrap_or_default();
                 let folder = active_track_folder(&project);
-                let scene = load_track_scene(&bundle_dir, &folder, &tid)?;
+                let mut scene = load_track_scene(&bundle_dir, &folder, &tid)?;
+                if scene.entities.is_empty() {
+                    let seeded = initial_scene_for_project(&project, &tid);
+                    if !seeded.entities.is_empty() {
+                        scene = seeded;
+                        let _ = save_track_scene(&bundle_dir, &folder, &scene);
+                    }
+                }
                 self.bundle_dir = Some(bundle_dir.clone());
                 self.project = Some(project);
                 self.scene = Some(scene);
@@ -354,6 +366,7 @@ impl StudioState {
                 }
                 self.scene = prev.scene;
                 self.mark_mode_dirty(self.active_mode);
+                self.record_full_resync();
                 Ok(self.outcome("Undid last change".to_string()))
             }
             StudioCommand::Redo => {
@@ -367,6 +380,7 @@ impl StudioState {
                 }
                 self.scene = next.scene;
                 self.mark_mode_dirty(self.active_mode);
+                self.record_full_resync();
                 Ok(self.outcome("Redid change".to_string()))
             }
             StudioCommand::IndexRetailAssets {
@@ -441,6 +455,9 @@ impl StudioState {
             StudioCommand::ClearRuler => self.exec_clear_ruler(),
             StudioCommand::SetViewportDisplay { selection_display, projection } => {
                 self.exec_set_viewport_display(selection_display, projection)
+            }
+            StudioCommand::BatchSpawnEntities { layer, items } => {
+                self.exec_batch_spawn_entities(layer, items)
             }
         }
     }

@@ -209,6 +209,53 @@ fn check_anti_cheat_tests(root: &Path, errors: &mut Vec<String>) -> Result<()> {
         }
     }
 
+    // Rule E: anti-cheat lint over `xtask/src/qa_gate/` probes (ban stubs, mock_, zero-check probes).
+    let qa_dir = root.join("xtask/src/qa_gate");
+    if qa_dir.exists() {
+        for entry in WalkDir::new(&qa_dir) {
+            let entry = entry?;
+            if !entry.file_type().is_file()
+                || entry.path().extension().and_then(|s| s.to_str()) != Some("rs")
+            {
+                continue;
+            }
+            let rel = entry
+                .path()
+                .strip_prefix(root)
+                .unwrap_or(entry.path())
+                .to_string_lossy()
+                .replace('\\', "/");
+            let content = fs::read_to_string(entry.path())?;
+            let mut has_real_check = false;
+            for (idx, line) in content.lines().enumerate() {
+                let t = line.trim();
+                if t.starts_with("//") {
+                    continue;
+                }
+                if t.contains("todo!(") || t.contains("unimplemented!(") || t.contains("assert!(true)") {
+                    errors.push(format!(
+                        "[Check 7: Anti-Cheat] `{rel}:{}` contains banned stub/trivial assert in qa_gate",
+                        idx + 1
+                    ));
+                }
+                if t.contains("mock_") {
+                    errors.push(format!(
+                        "[Check 7: Anti-Cheat] `{rel}:{}` uses banned `mock_` in qa_gate",
+                        idx + 1
+                    ));
+                }
+                if t.contains("ensure!(") || t.contains("bail!(") || t.contains("assert") {
+                    has_real_check = true;
+                }
+            }
+            if rel.contains("probes_") && !has_real_check {
+                errors.push(format!(
+                    "[Check 7: Anti-Cheat] `{rel}` probe module has zero real ensure!/bail!/assert checks"
+                ));
+            }
+        }
+    }
+
     // Rule D: forbid modifying/deleting existing frozen golden fixtures without approval note.
     if let Ok(out) = Command::new("git")
         .args(["status", "--porcelain", "--", ":(glob)**/tests/fixtures/**"])

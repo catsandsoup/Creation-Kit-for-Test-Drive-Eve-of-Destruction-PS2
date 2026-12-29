@@ -2,6 +2,7 @@ mod bundle_macos;
 mod harness_check;
 mod harness_dag;
 mod harness_ledger;
+mod qa_gate;
 mod sync_wf2;
 mod wf2_media;
 
@@ -19,16 +20,18 @@ fn repo_root() -> Result<PathBuf> {
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let Some(cmd) = args.next() else {
-        bail!("Usage: cargo xtask <harness-check | sync-wf2-docs | bundle-macos>");
+        bail!("Usage: cargo xtask <harness-check | qa-gate [--release] [--json] | sync-wf2-docs | bundle-macos>");
     };
+    let rest: Vec<String> = args.collect();
 
     let root = repo_root()?;
     match cmd.as_str() {
         "harness-check" => harness_check::run(&root),
+        "qa-gate" => qa_gate::run(&root, &rest),
         "sync-wf2-docs" => sync_wf2::run(&root),
         "bundle-macos" => bundle_macos::run(&root),
         other => bail!(
-            "Unknown xtask subcommand `{other}`. Expected `harness-check`, `sync-wf2-docs`, or `bundle-macos`."
+            "Unknown xtask subcommand `{other}`. Expected `harness-check`, `qa-gate`, `sync-wf2-docs`, or `bundle-macos`."
         ),
     }
 }

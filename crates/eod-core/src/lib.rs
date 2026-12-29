@@ -1,6 +1,7 @@
 //! Single-owner scene graph, WF2 5-mode state, and `StudioCommand` bus.
 
 pub mod commands;
+pub mod live_delta;
 pub mod query;
 mod scene_ops;
 pub mod state;
@@ -8,6 +9,7 @@ mod viewport_ops;
 pub mod viewport_state;
 
 pub use commands::{StudioCommand, TrackEditMode};
+pub use live_delta::{BatchSpawnItem, LiveDeltaOp, MAX_BATCH_SPAWN_COUNT};
 pub use query::{
     default_projects_dir, execute_query, ActiveSceneSnapshot, CatalogSummary, ProjectCardSummary,
     StudioQuery, StudioQueryResponse,
