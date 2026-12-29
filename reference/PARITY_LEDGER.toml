@@ -257,7 +257,7 @@ title = "Real-Time Delta Live Link: Gizmo Physics Drop, 3,000-Prop Batch Spawn, 
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
 crates = ["eod-core", "eod-cooker", "eod-bridge", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
-status = "in_progress"
+status = "done"
 slice_kind = "bridge_sync"
 pass_criteria = [
     "Latency/frame-rate budget: <2ms local BVH patch, <30ms gizmo delta round-trip, and <150ms 3,000-prop EODB binary batch sync with zero frame stalls.",
