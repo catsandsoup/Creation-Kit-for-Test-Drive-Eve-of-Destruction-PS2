@@ -38,6 +38,7 @@ impl StudioState {
             transform: compose_affine_mat4(center, [0.0; 3], [1.0; 3], [0.0; 3]),
             visible: true,
             frozen: false,
+            retail_object: None,
         });
         if layer == EntityLayer::Permanent {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);

@@ -1,16 +1,20 @@
-//! Populates a `TrackSceneFile` with existing retail `.TRK` world objects & invisible barriers
-//! when creating or opening a `From Template` project.
+//! Lists the objects a retail track already ships with as editable scene entities, when a
+//! project is created from that track.
 
 use crate::project::EntityLayer;
 use crate::retail_detect::detect_retail_install;
-use crate::retail_mesh::parse_scene_graph;
+use crate::retail_mesh::{parse_scene_graph, DecodedModel};
 use crate::rst0::Rst0Archive;
-use crate::scene::{compose_affine_mat4, EntityKind, SceneEntity, TrackSceneFile};
+use crate::scene::{EntityKind, RetailObjectRef, SceneEntity, TrackSceneFile, MAT4_IDENTITY};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Loads existing placed world objects and invisible barriers from a retail `.TRK` archive
-/// (e.g. `AFTON`, `ANOKA`, `SPRING_1`) into a `TrackSceneFile`.
+/// Plain model, optional terrain and moving-target model: the kinds the game can move live.
+/// Skies, crowds, flags and everything else that animates itself keeps its retail behavior.
+const EDITABLE_SUBTYPES: [u32; 3] = [0, 20, 33];
+
+/// Loads the placed objects of a retail `.TRK` archive (e.g. `AFTON`, `ANOKA`, `SPRING_1`).
 pub fn populate_scene_from_retail_template(
     disc_dir_override: Option<&Path>,
     environment: &str,
@@ -18,134 +22,82 @@ pub fn populate_scene_from_retail_template(
 ) -> TrackSceneFile {
     let mut scene = TrackSceneFile::empty(track_id);
     let disc_dir = match disc_dir_override {
-        Some(p) => p.to_path_buf(),
-        None => match detect_retail_install(None).disc_dir {
-            Some(p) => p,
-            None => return scene,
-        },
+        Some(p) => Some(p.to_path_buf()),
+        None => detect_retail_install(None).disc_dir,
     };
-    let Some(trk_path) = find_trk_archive(&disc_dir, environment) else {
-        return scene;
-    };
-    let Ok(arc) = Rst0Archive::open(&trk_path, false) else {
-        return scene;
-    };
-    let Some(graf_entry) = arc.entries().iter().find(|e| {
-        e.name.eq_ignore_ascii_case("GRAF") || e.name.to_ascii_uppercase().ends_with(".GRF")
-    }) else {
-        return scene;
-    };
-    let Some(graf_bytes) = arc.member_bytes(graf_entry) else {
-        return scene;
-    };
-    let Some(decoded) = parse_scene_graph(graf_bytes, false) else {
-        return scene;
-    };
+    let models = disc_dir
+        .and_then(|dir| find_trk_archive(&dir, environment))
+        .and_then(|path| read_track_models(&path))
+        .unwrap_or_default();
 
-    let mut min_world = [f32::INFINITY; 3];
-    let mut max_world = [f32::NEG_INFINITY; 3];
     let env_upper = environment.to_ascii_uppercase();
-
-    for m in &decoded.unique_models {
-        if m.tri_count == 0
-            || !m.center.iter().all(|c| c.is_finite())
-            || !m.bbox_min.iter().all(|c| c.is_finite())
-            || !m.bbox_max.iter().all(|c| c.is_finite())
-        {
-            continue;
-        }
-        // Skip sky domes from ground prop picking.
-        if m.subtype_name.eq_ignore_ascii_case("Sky") || m.radius > 400.0 {
-            continue;
-        }
-        let sx = (m.bbox_max[0] - m.bbox_min[0]).clamp(0.8, 80.0);
-        let sy = (m.bbox_max[1] - m.bbox_min[1]).clamp(0.8, 60.0);
-        let sz = (m.bbox_max[2] - m.bbox_min[2]).clamp(0.8, 80.0);
-
-        for i in 0..3 {
-            min_world[i] = min_world[i].min(m.bbox_min[i]);
-            max_world[i] = max_world[i].max(m.bbox_max[i]);
-        }
-
-        let tex_label = m
-            .parts
-            .first()
-            .map(|p| p.texture.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| format!("part_{:x}", m.model_offset));
-        let name = format!("{tex_label} [{}]", m.subtype_name);
-        let id = scene.next_entity_id;
-        scene.next_entity_id += 1;
+    let mut name_counts: HashMap<String, usize> = HashMap::new();
+    for m in models.iter().filter(|m| is_editable(m)) {
+        let label = object_label(m);
+        let n = name_counts.entry(label.clone()).or_default();
+        *n += 1;
+        let origin = base_center(m);
+        let mut transform = MAT4_IDENTITY;
+        transform[12..15].copy_from_slice(&origin);
         scene.entities.push(SceneEntity {
-            id,
-            name,
+            id: scene.next_entity_id,
+            name: format!("{label} {n}"),
             kind: EntityKind::AssetProp,
             layer: EntityLayer::Permanent,
-            asset_key: Some(format!("trk::{env_upper}::0x{:x}", m.model_offset)),
-            transform: compose_affine_mat4(m.center, [0.0; 3], [sx, sy, sz], [0.0; 3]),
+            asset_key: Some(format!("univ/TRK/{env_upper}/graf_0x{:x}", m.model_offset)),
+            transform,
             visible: true,
             frozen: false,
+            retail_object: Some(RetailObjectRef { model_offset: m.model_offset, origin }),
         });
-    }
-
-    // Add selectable & deletable retail Track Perimeter & Height-Limit barriers.
-    if min_world[0].is_finite() && max_world[0].is_finite() {
-        let cx = (min_world[0] + max_world[0]) * 0.5;
-        let cz = (min_world[2] + max_world[2]) * 0.5;
-        let span_x = (max_world[0] - min_world[0]).clamp(40.0, 2000.0);
-        let span_z = (max_world[2] - min_world[2]).clamp(40.0, 2000.0);
-        let top_y = (max_world[1] + 25.0).clamp(25.0, 150.0);
-
-        let track_barrier_id = scene.next_entity_id;
         scene.next_entity_id += 1;
-        scene.entities.push(SceneEntity {
-            id: track_barrier_id,
-            name: format!("{env_upper} Track Perimeter Barrier"),
-            kind: EntityKind::InvisibleTrackBarrier,
-            layer: EntityLayer::Permanent,
-            asset_key: None,
-            transform: compose_affine_mat4([cx, 4.0, cz], [0.0; 3], [span_x, 8.0, span_z], [0.0; 3]),
-            visible: true,
-            frozen: false,
-        });
-
-        let height_barrier_id = scene.next_entity_id;
-        scene.next_entity_id += 1;
-        scene.entities.push(SceneEntity {
-            id: height_barrier_id,
-            name: format!("{env_upper} Height-Limit Barrier"),
-            kind: EntityKind::InvisibleHeightBarrier,
-            layer: EntityLayer::Permanent,
-            asset_key: None,
-            transform: compose_affine_mat4([cx, top_y, cz], [0.0; 3], [span_x, 2.0, span_z], [0.0; 3]),
-            visible: true,
-            frozen: false,
-        });
     }
-
     scene
 }
 
+fn read_track_models(path: &Path) -> Option<Vec<DecodedModel>> {
+    let arc = Rst0Archive::open(path, false).ok()?;
+    let entry = arc.entries().iter().find(|e| {
+        e.name.eq_ignore_ascii_case("GRAF") || e.name.to_ascii_uppercase().ends_with(".GRF")
+    })?;
+    Some(parse_scene_graph(arc.member_bytes(entry)?, false)?.unique_models)
+}
+
+fn is_editable(m: &DecodedModel) -> bool {
+    m.tri_count > 0
+        && EDITABLE_SUBTYPES.contains(&m.subtype)
+        && m.bbox_min.iter().chain(&m.bbox_max).all(|c| c.is_finite())
+}
+
+/// Middle of the object's base: the point a placed object stands on.
+fn base_center(m: &DecodedModel) -> [f32; 3] {
+    [
+        (m.bbox_min[0] + m.bbox_max[0]) * 0.5,
+        m.bbox_min[1],
+        (m.bbox_min[2] + m.bbox_max[2]) * 0.5,
+    ]
+}
+
+fn object_label(m: &DecodedModel) -> String {
+    m.parts
+        .iter()
+        .map(|p| p.texture.trim())
+        .find(|t| !t.is_empty() && !t.eq_ignore_ascii_case("shadow") && !t.eq_ignore_ascii_case("white"))
+        .map(|t| t.trim_end_matches(".tex").to_string())
+        .unwrap_or_else(|| "object".to_string())
+}
+
 fn find_trk_archive(disc_dir: &Path, environment: &str) -> Option<PathBuf> {
-    let target = format!("{}.TRK", environment.trim().to_ascii_uppercase());
-    for sub in ["univ/TRK", "UNIV/TRK", "TRK", "trk", ""] {
-        let dir = if sub.is_empty() {
-            disc_dir.to_path_buf()
-        } else {
-            disc_dir.join(sub)
-        };
-        if let Ok(rd) = fs::read_dir(&dir) {
-            for entry in rd.filter_map(Result::ok) {
-                let p = entry.path();
-                if p.is_file()
-                    && p.file_name()
-                        .and_then(|s| s.to_str())
-                        .is_some_and(|n| n.eq_ignore_ascii_case(&target))
-                {
-                    return Some(p);
-                }
-            }
-        }
-    }
-    None
+    let target = format!("{}.TRK", environment.trim());
+    ["DATA/TRACKS", "data/tracks", "univ/TRK", "UNIV/TRK", "TRK", "trk", ""]
+        .iter()
+        .filter_map(|sub| fs::read_dir(disc_dir.join(sub)).ok())
+        .flat_map(|rd| rd.filter_map(Result::ok))
+        .map(|e| e.path())
+        .find(|p| {
+            p.is_file()
+                && p.file_name()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|n| n.eq_ignore_ascii_case(&target))
+        })
 }

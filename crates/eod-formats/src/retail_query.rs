@@ -236,13 +236,14 @@ pub(crate) fn friendly_name(raw: &str, textures: &[String], stem: &str, kind: &s
             base = t.clone();
         }
     }
-    if base.is_empty() {
-        base = stem.to_string();
-    }
+    let base = match base.trim_end_matches(".tex") {
+        "" => stem.to_string(),
+        b => b.to_string(),
+    };
     if kind == "CAR" {
         format!("{stem} ({base})")
     } else {
-        format!("{base} [{stem}]")
+        format!("{base} · {}", retail_track_display_name(stem))
     }
 }
 
@@ -306,7 +307,10 @@ pub(crate) fn infer_surface_hint(name_lower: &str) -> &'static str {
 pub(crate) fn retail_track_display_name(stem: &str) -> String {
     match stem {
         "HOMEBASE" => "Home Base".to_string(),
-        "SPRING_1" => "Spring Valley".to_string(),
+        // Three towns go by another name on the game's own screens.
+        "SPRING_1" => "Ashland (Spring)".to_string(),
+        "AFTON" => "Woodly (Afton)".to_string(),
+        "BEMIDJI" => "Hampton (Bemidji)".to_string(),
         "EMPTYT_1" => "Empty Track".to_string(),
         other => {
             let mut chars = other.chars();

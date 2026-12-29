@@ -10,6 +10,7 @@ pub mod query;
 mod scene_ops;
 pub mod state;
 pub mod terrain_ops;
+mod undo;
 mod viewport_ops;
 pub mod viewport_state;
 
@@ -26,24 +27,22 @@ pub use viewport_state::{
     ViewportProjection, ViewportTool, ViewportToolState,
 };
 
-/// Lightweight view of a track's origin for `eod-ffi` (avoids direct `eod-formats` dep).
-pub enum TrackOriginRef {
-    Blank,
-    Template(String),
-}
-
 impl StudioState {
-    pub fn active_template_environment(&self) -> Option<String> {
-        let proj = self.project()?;
-        let active_id = proj.active_track_id.as_deref();
-        let trk = proj
-            .tracks
-            .iter()
-            .find(|t| active_id.is_some_and(|id| t.track_id == id))
-            .or_else(|| proj.tracks.first())?;
-        match &trk.origin {
-            eod_formats::TrackOrigin::Template { environment, .. } => Some(environment.clone()),
-            eod_formats::TrackOrigin::Blank { .. } => None,
+    /// Retail archive name of the world the active track is built on. A blank track uses the
+    /// game's own empty track.
+    pub fn active_environment(&self) -> String {
+        let track = self.project().and_then(|proj| {
+            let active = proj.active_track_id.as_deref();
+            proj.tracks
+                .iter()
+                .find(|t| Some(t.track_id.as_str()) == active)
+                .or_else(|| proj.tracks.first())
+        });
+        match track.map(|t| &t.origin) {
+            Some(eod_formats::TrackOrigin::Template { environment, .. }) => {
+                environment.trim().to_ascii_uppercase()
+            }
+            _ => "EMPTYT_1".to_string(),
         }
     }
 }

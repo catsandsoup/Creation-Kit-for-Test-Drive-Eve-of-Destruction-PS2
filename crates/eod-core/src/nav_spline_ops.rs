@@ -166,7 +166,7 @@ impl StudioState {
         let scene = self.scene.as_mut().ok_or(StudioError::NoProjectOpen)?;
         let pts = &spline.points;
         let segs = if spline.closed { pts.len() } else { pts.len() - 1 };
-        let mut placed = 0usize;
+        let mut placed = Vec::new();
         let mut carry = 0.0f32;
         for i in 0..segs {
             let a = pts[i];
@@ -189,7 +189,7 @@ impl StudioState {
                 ];
                 let id = scene.next_entity_id;
                 scene.next_entity_id += 1;
-                scene.entities.push(SceneEntity {
+                let entity = SceneEntity {
                     id,
                     name: format!("SplineProp_{id}"),
                     kind: EntityKind::AssetProp,
@@ -198,8 +198,10 @@ impl StudioState {
                     transform: compose_affine_mat4(pos, [0.0, yaw_deg, 0.0], [1.0; 3], [0.0; 3]),
                     visible: true,
                     frozen: false,
-                });
-                placed += 1;
+                    retail_object: None,
+                };
+                scene.entities.push(entity.clone());
+                placed.push(entity);
                 d += spacing_m;
             }
             carry = d - len;

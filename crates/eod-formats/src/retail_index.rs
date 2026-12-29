@@ -20,13 +20,15 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use thiserror::Error;
 
-pub const CATALOG_VERSION: u32 = 1;
+pub const CATALOG_VERSION: u32 = 2;
 pub const CATALOG_FILENAME: &str = "universal_catalog.json";
 
 #[derive(Debug, Error)]
 pub enum IndexError {
     #[error("retail DATA directory not found under `{0}`")]
     MissingDataDir(PathBuf),
+    #[error("the saved asset list is from an older version and must be rebuilt")]
+    OutdatedCatalog,
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("JSON error: {0}")]
@@ -153,7 +155,8 @@ pub fn scan_universal_library(
 
     track_templates.sort_by(|a, b| a.stem.cmp(&b.stem));
     let mut objects: Vec<CatalogObjectEntry> = obj_dedup.into_values().collect();
-    objects.sort_by(|a, b| (&a.category, &a.name).cmp(&(&b.category, &b.name)));
+    objects.sort_by(|a, b| (&a.category, &a.name, &a.key).cmp(&(&b.category, &b.name, &b.key)));
+    number_repeated_names(&mut objects);
 
     let mut textures: Vec<CatalogTextureEntry> = tex_dedup.into_values().collect();
     textures.sort_by(|a, b| a.name.cmp(&b.name));
@@ -206,7 +209,25 @@ pub fn save_catalog_cache(
 
 pub fn load_catalog_cache(cache_dir: &Path) -> Result<UniversalCatalog, IndexError> {
     let raw = fs::read_to_string(cache_dir.join(CATALOG_FILENAME))?;
-    Ok(serde_json::from_str(&raw)?)
+    let catalog: UniversalCatalog = serde_json::from_str(&raw)?;
+    if catalog.version != CATALOG_VERSION {
+        return Err(IndexError::OutdatedCatalog);
+    }
+    Ok(catalog)
+}
+
+/// Many retail models share one name. Number them so every entry in the library can be told apart.
+fn number_repeated_names(objects: &mut [CatalogObjectEntry]) {
+    let mut totals: HashMap<String, usize> = HashMap::new();
+    for o in objects.iter() {
+        *totals.entry(o.name.clone()).or_default() += 1;
+    }
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for o in objects.iter_mut().filter(|o| totals[&o.name] > 1) {
+        let n = seen.entry(o.name.clone()).or_default();
+        *n += 1;
+        o.name = format!("{} {n}", o.name);
+    }
 }
 
 fn collect_retail_archives(

@@ -100,6 +100,13 @@ pub enum StudioCommand {
         #[serde(default = "default_mat4")]
         transform: Mat4,
     },
+    /// ledger: WF2-VIEW-01
+    BeginGesture,
+    /// ledger: WF2-VIEW-01
+    EndGesture {
+        #[serde(default)]
+        cancel: bool,
+    },
     /// ledger: WF2-EDIT-01
     SetEntityTransform { entity_id: u64, transform: Mat4 },
     /// ledger: WF2-EDIT-01

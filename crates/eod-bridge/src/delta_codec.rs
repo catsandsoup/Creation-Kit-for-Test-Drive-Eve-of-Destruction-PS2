@@ -130,6 +130,7 @@ pub fn decode_batch_spawn_binary(bytes: &[u8]) -> Result<Vec<SceneEntity>, Delta
             transform: mat,
             visible: true,
             frozen: false,
+            retail_object: None,
         });
     }
     Ok(out)

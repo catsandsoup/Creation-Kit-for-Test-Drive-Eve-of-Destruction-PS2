@@ -56,7 +56,7 @@ impl StudioState {
         let tid = project.active_track_id.clone().unwrap_or_default();
         let folder = active_track_folder(&project);
         let mut scene = load_track_scene(&bundle_dir, &folder, &tid)?;
-        if scene.entities.is_empty() {
+        if scene.entities.is_empty() && scene.removed_retail.is_empty() {
             let seeded = initial_scene_for_project(&project, &tid);
             if !seeded.entities.is_empty() {
                 scene = seeded;
@@ -143,9 +143,10 @@ impl StudioState {
         let proj = self.project.as_mut().unwrap();
         proj.tracks.push(entry);
         proj.active_track_id = Some(tid.clone());
-        self.scene = Some(TrackSceneFile::empty(&tid));
+        self.scene = Some(initial_scene_for_project(proj, &tid));
         self.terrain = Some(TerrainDeltaFile::empty(DEFAULT_TERRAIN_GRID_N, 500.0));
         self.dirty = true;
+        self.record_full_resync();
         Ok(self.outcome(format!("Added track `{tid}`")))
     }
 

@@ -65,6 +65,7 @@ fn loopback_hybrid_json_binary_deltas_and_resync() {
         transform: compose_affine_mat4([10.0, 0.0, 10.0], [0.0; 3], [1.0; 3], [0.2, 0.0, 0.0]),
         visible: true,
         frozen: false,
+        retail_object: None,
     };
     let haybales: Vec<SceneEntity> = (0..3000)
         .map(|i| SceneEntity {
@@ -76,6 +77,7 @@ fn loopback_hybrid_json_binary_deltas_and_resync() {
             transform: compose_affine_mat4([i as f32 * 0.5, 1.0, 0.0], [0.0; 3], [1.0; 3], [0.0; 3]),
             visible: true,
             frozen: false,
+            retail_object: None,
         })
         .collect();
 
@@ -139,6 +141,7 @@ fn negative_delta_codec_rejects_corrupt_eodb_magic_oversized_batch_and_nan_mat4(
         transform: eod_formats::MAT4_IDENTITY,
         visible: true,
         frozen: false,
+        retail_object: None,
     };
     bad_ent.transform[12] = f32::NAN;
     assert_eq!(

@@ -115,6 +115,15 @@ pub enum EntityKind {
     Group,
 }
 
+/// Ties an entity to an object the retail track already ships with, so moving or deleting the
+/// entity edits that object instead of adding a second one.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RetailObjectRef {
+    pub model_offset: u32,
+    /// Where the object stands on the untouched track (middle of its base).
+    pub origin: [f32; 3],
+}
+
 /// A single entity in a track scene.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SceneEntity {
@@ -127,6 +136,19 @@ pub struct SceneEntity {
     pub transform: Mat4,
     pub visible: bool,
     pub frozen: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retail_object: Option<RetailObjectRef>,
+}
+
+impl SceneEntity {
+    /// True for a retail object that still stands exactly where the retail track put it.
+    pub fn is_untouched_retail(&self) -> bool {
+        self.retail_object.is_some_and(|r| {
+            let mut home = MAT4_IDENTITY;
+            home[12..15].copy_from_slice(&r.origin);
+            self.visible && self.transform == home
+        })
+    }
 }
 
 /// Persisted scene file stored at `<bundle>/source/tracks/<slug>/scene.json`.
@@ -136,6 +158,9 @@ pub struct TrackSceneFile {
     pub track_id: String,
     pub next_entity_id: u64,
     pub entities: Vec<SceneEntity>,
+    /// Retail objects the author deleted from the track, by model offset.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub removed_retail: Vec<u32>,
 }
 
 impl TrackSceneFile {
@@ -145,6 +170,7 @@ impl TrackSceneFile {
             track_id: track_id.into(),
             next_entity_id: 1,
             entities: Vec::new(),
+            removed_retail: Vec::new(),
         }
     }
 }
@@ -184,6 +210,7 @@ pub fn save_track_scene(
             .filter(|e| e.layer == EntityLayer::Permanent)
             .cloned()
             .collect(),
+        removed_retail: scene.removed_retail.clone(),
     };
 
     let path = dir.join(SCENE_FILENAME);

@@ -89,6 +89,7 @@ pub fn cmd_lobby_smoke(_args: &[String]) -> Result<()> {
             layer: EntityLayer::Chaos,
             visible: true,
             frozen: false,
+            retail_object: None,
             asset_key: Some("obj::ramp".into()),
             transform: compose_affine_mat4([5.0, 0.0, 5.0], [0.0; 3], [1.0; 3], [0.0; 3]),
         },

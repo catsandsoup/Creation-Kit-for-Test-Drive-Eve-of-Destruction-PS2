@@ -39,6 +39,7 @@ impl StudioState {
             transform,
             visible: true,
             frozen: false,
+            retail_object: None,
         };
         scene.entities.push(entity.clone());
         if layer == EntityLayer::Permanent {
@@ -157,6 +158,7 @@ impl StudioState {
         copy.id = new_id;
         copy.name = format!("{} Copy", copy.name);
         copy.frozen = false;
+        copy.retail_object = None; // the copy is a new object, not the track's own
         copy.transform[12] += 2.0; // offset +2m along X so duplicate is immediately visible
         let is_perm = copy.layer == EntityLayer::Permanent;
         scene.entities.push(copy.clone());
@@ -185,7 +187,10 @@ impl StudioState {
         }
         self.push_undo_snapshot()?;
         let scene = self.scene.as_mut().ok_or(StudioError::NoProjectOpen)?;
-        scene.entities.retain(|e| e.id != entity_id);
+        if let Some(at) = scene.entities.iter().position(|e| e.id == entity_id) {
+            let gone = scene.entities.remove(at);
+            scene.removed_retail.extend(gone.retail_object.map(|r| r.model_offset));
+        }
         if is_perm {
             self.mark_mode_dirty(TrackEditMode::SceneEdit);
         }

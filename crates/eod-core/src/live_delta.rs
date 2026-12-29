@@ -46,7 +46,11 @@ pub enum LiveDeltaOp {
     ChaosClean,
     FullResync {
         track_id: String,
+        /// Retail archive name of the track the scene belongs to (e.g. `ANOKA`).
+        environment: String,
         entities: Vec<SceneEntity>,
+        #[serde(default)]
+        removed_retail: Vec<u32>,
     },
 }
 
@@ -69,6 +73,8 @@ impl StudioState {
         let scene = self.scene.as_ref()?;
         Some(LiveDeltaOp::FullResync {
             track_id: scene.track_id.clone(),
+            environment: self.active_environment(),
+            removed_retail: scene.removed_retail.clone(),
             entities: scene.entities.clone(),
         })
     }
@@ -122,6 +128,7 @@ impl StudioState {
                 transform: item.transform,
                 visible: true,
                 frozen: false,
+                retail_object: None,
             };
             spawned.push(ent.clone());
             scene.entities.push(ent);

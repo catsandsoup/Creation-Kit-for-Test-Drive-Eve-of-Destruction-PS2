@@ -2,6 +2,7 @@
 
 use crate::commands::{StudioCommand, TrackEditMode};
 use crate::live_delta::LiveDeltaOp;
+use crate::undo::UndoHistory;
 use crate::viewport_state::ViewportToolState;
 use eod_formats::{
     detect_retail_install, query_catalog, scan_universal_library, AssetSearchResult, BundleError,
@@ -71,17 +72,6 @@ pub struct CommandOutcome {
     pub search_result: Option<AssetSearchResult>,
 }
 
-#[derive(Debug, Clone)]
-struct UndoSnapshot {
-    project: EodProjectFile,
-    scene: Option<TrackSceneFile>,
-    terrain: Option<TerrainDeltaFile>,
-    decals: DecalContainerFile,
-    foliage: FoliagePainterFile,
-    navigation: NavigationFile,
-    splines: SplineFile,
-}
-
 /// Single-owner document state for EOD Creation Kit.
 #[derive(Debug)]
 pub struct StudioState {
@@ -100,8 +90,7 @@ pub struct StudioState {
     pub(crate) scene_revision: u64,
     pub(crate) pending_deltas: Vec<LiveDeltaOp>,
     pub(crate) dirty: bool,
-    undo_stack: Vec<UndoSnapshot>,
-    redo_stack: Vec<UndoSnapshot>,
+    pub(crate) history: UndoHistory,
 }
 
 impl Default for StudioState {
@@ -122,8 +111,7 @@ impl Default for StudioState {
             scene_revision: 0,
             pending_deltas: Vec::new(),
             dirty: false,
-            undo_stack: Vec::new(),
-            redo_stack: Vec::new(),
+            history: UndoHistory::default(),
         }
     }
 }
@@ -185,14 +173,6 @@ impl StudioState {
         self.dirty || !self.dirty_modes.is_empty()
     }
 
-    pub fn can_undo(&self) -> bool {
-        !self.undo_stack.is_empty()
-    }
-
-    pub fn can_redo(&self) -> bool {
-        !self.redo_stack.is_empty()
-    }
-
     pub(crate) fn mark_mode_dirty(&mut self, mode: TrackEditMode) {
         self.dirty_modes.insert(mode);
         self.dirty = true;
@@ -205,26 +185,6 @@ impl StudioState {
             dirty: self.is_dirty(),
             search_result: None,
         }
-    }
-
-    pub(crate) fn push_undo_snapshot(&mut self) -> Result<(), StudioError> {
-        let project = self.project.as_ref().ok_or(StudioError::NoProjectOpen)?.clone();
-        self.undo_stack.push(UndoSnapshot {
-            project,
-            scene: self.scene.clone(),
-            terrain: self.terrain.clone(),
-            decals: self.decals.clone(),
-            foliage: self.foliage.clone(),
-            navigation: self.navigation.clone(),
-            splines: self.splines.clone(),
-        });
-        self.redo_stack.clear();
-        Ok(())
-    }
-
-    pub(crate) fn clear_undo_history(&mut self) {
-        self.undo_stack.clear();
-        self.redo_stack.clear();
     }
 
     pub(crate) fn clear_open_project(&mut self) {
@@ -279,52 +239,10 @@ impl StudioState {
                 bundle_dir,
                 trash_dir,
             } => self.exec_remove_project_to_trash(bundle_dir, trash_dir),
-            StudioCommand::Undo => {
-                let prev = self.undo_stack.pop().ok_or(StudioError::NothingToUndo)?;
-                if let Some(curr_proj) = self.project.replace(prev.project) {
-                    self.redo_stack.push(UndoSnapshot {
-                        project: curr_proj,
-                        scene: self.scene.take(),
-                        terrain: self.terrain.take(),
-                        decals: std::mem::take(&mut self.decals),
-                        foliage: std::mem::take(&mut self.foliage),
-                        navigation: std::mem::take(&mut self.navigation),
-                        splines: std::mem::take(&mut self.splines),
-                    });
-                }
-                self.scene = prev.scene;
-                self.terrain = prev.terrain;
-                self.decals = prev.decals;
-                self.foliage = prev.foliage;
-                self.navigation = prev.navigation;
-                self.splines = prev.splines;
-                self.mark_mode_dirty(self.active_mode);
-                self.record_full_resync();
-                Ok(self.outcome("Undid last change".to_string()))
-            }
-            StudioCommand::Redo => {
-                let next = self.redo_stack.pop().ok_or(StudioError::NothingToRedo)?;
-                if let Some(curr_proj) = self.project.replace(next.project) {
-                    self.undo_stack.push(UndoSnapshot {
-                        project: curr_proj,
-                        scene: self.scene.take(),
-                        terrain: self.terrain.take(),
-                        decals: std::mem::take(&mut self.decals),
-                        foliage: std::mem::take(&mut self.foliage),
-                        navigation: std::mem::take(&mut self.navigation),
-                        splines: std::mem::take(&mut self.splines),
-                    });
-                }
-                self.scene = next.scene;
-                self.terrain = next.terrain;
-                self.decals = next.decals;
-                self.foliage = next.foliage;
-                self.navigation = next.navigation;
-                self.splines = next.splines;
-                self.mark_mode_dirty(self.active_mode);
-                self.record_full_resync();
-                Ok(self.outcome("Redid change".to_string()))
-            }
+            StudioCommand::Undo => self.exec_undo(),
+            StudioCommand::Redo => self.exec_redo(),
+            StudioCommand::BeginGesture => self.exec_begin_gesture(),
+            StudioCommand::EndGesture { cancel } => self.exec_end_gesture(cancel),
             StudioCommand::IndexRetailAssets {
                 disc_dir,
                 cache_dir,
