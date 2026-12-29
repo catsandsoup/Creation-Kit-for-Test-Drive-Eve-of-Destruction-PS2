@@ -23,6 +23,7 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "wf2_terrain_paint_sculpt_holes_and_eodtdlt1",
     "wf2_decals_and_foliage_persistence",
     "wf2_nav_and_spline_conformation",
+    "wf2_import_obj_and_publish_eodmod_schema2",
     "eod_live_stripped_env_eodf_and_f4",
     "wf2_view_live_freecam_and_input_socket",
     "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",

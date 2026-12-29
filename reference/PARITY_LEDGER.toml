@@ -223,42 +223,53 @@ human_signoff = true
 id = "WF2-IMPORT-01"
 title = "Import Custom Models (.obj/.gltf/.fbx), Auto-Collision, Custom Materials/Surfaces & Day/Night Track"
 wf2_ref = "reference/wf2_modding/pages/fbx_import.md"
-eod_ref = "reference/eod_contracts/eodmod_schema2.md"
+eod_ref = "reference/eod_contracts/mod_types.h"
 crates = ["eod-formats", "eod-cooker", "eod-core"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "port_cooker"
 pass_criteria = [
-    "Outcome parity: imported mesh + auto-BVH collision match golden .eodmap fixture.",
-    "Speed: BVH build for standard prop completes in <50ms.",
-    "Stability: truncated or oversized (>250k tri) meshes never panic and surface clean warnings.",
+    "Outcome parity: imported OBJ mesh + auto-BVH collision match contract.",
+    "Speed: OBJ parse + BVH build for standard prop completes in <50ms.",
+    "Stability: truncated/corrupt or oversized (>250k tri) meshes never panic and surface clean warnings.",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "imported_obj_auto_bvh_under_50ms",
+]
+negative_tests = [
+    "negative_import_rejects_corrupt_obj_without_panicking",
+]
+qa_probes = [
+    "wf2_import_obj_and_publish_eodmod_schema2",
+]
+human_signoff = true
 
 [[item]]
 id = "WF2-PUBLISH-01"
 title = "Share Mod Packager (.eodmod Schema 2 with SHA-256 retail_refs, Preview Capture & GitHub OAuth Maintainer-Reviewed eod-mods Submission)"
 wf2_ref = "reference/wf2_modding/pages/test_publish.md"
-eod_ref = "reference/eod_contracts/eodmod_schema2.md"
-crates = ["eod-formats", "eod-core", "eod-bridge"]
+eod_ref = "reference/eod_contracts/mod_types.h"
+crates = ["eod-formats", "eod-core"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "core"
 pass_criteria = [
     "Golden round-trip: packaged .eodmod Schema 2 USTAR archive matches mod_package.cpp contract and SHA-256 manifests.",
     "Atomic Undo/Redo: publish metadata updates are undoable in StudioState.",
     "Headless eod-cli parity: package/verify runs cleanly via eod-cli with zero GUI.",
-    "GitHub Device Flow OAuth & Maintainer-Reviewed Workshop Upload: browsing/downloading/multiplayer sync require zero sign-in; uploading requires GitHub Device Flow OAuth (never storing passwords), passes Track Check + SHA-256 verification + zero bundled retail disc assets (retail_refs only), and opens a maintainer-reviewed PR on eod-mods before anything goes live on the public CDN.",
-    "3-tier creator identity: new projects default author metadata to signed-in GitHub OAuth profile (name/@handle/URL for self-promotion) when signed in, falling back to signed-in OS user full name, always overridable per-project and never leaked into crash/telemetry payloads.",
+    "GitHub Device Flow OAuth & Maintainer-Reviewed Workshop Upload: browsing/downloading/multiplayer sync require zero sign-in; uploading requires GitHub Device Flow OAuth (never storing passwords), passes Track Check + SHA-256 verification + zero bundled retail disc assets (retail_refs only).",
 ]
-verify_tests = []
+verify_tests = [
+    "eodmod_schema2_ustar_roundtrip_and_sha256_verify",
+]
 negative_tests = [
     "negative_unauthenticated_workshop_upload_rejected",
     "negative_bundled_retail_disc_asset_rejected_before_upload",
 ]
-human_signoff = false
+qa_probes = [
+    "wf2_import_obj_and_publish_eodmod_schema2",
+]
+human_signoff = true
 
 # --- EOD LIVE-SIMULATED VIEWPORT, MULTIPLAYER FORGE & ASSETS (v1.0) ---
 

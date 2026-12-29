@@ -2,6 +2,7 @@
 
 pub mod commands;
 mod decal_foliage_ops;
+mod import_publish_ops;
 pub mod live_delta;
 mod nav_spline_ops;
 mod project_ops;

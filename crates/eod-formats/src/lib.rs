@@ -2,8 +2,10 @@
 
 pub mod bundle;
 pub mod decals;
+pub mod eodmod;
 pub mod foliage;
 pub mod navigation;
+pub mod obj_import;
 pub mod project;
 pub mod splines;
 pub mod retail_detect;
@@ -24,6 +26,14 @@ pub use bundle::{
 pub use decals::{
     load_decal_container, save_decal_container, DecalContainerFile, DecalError, TerrainDecal,
     DECALS_FILENAME, DECALS_SCHEMA_VERSION,
+};
+pub use eodmod::{
+    is_forbidden_retail_disc_file, is_mod_id, is_safe_content_path, is_sha256_hex,
+    read_and_verify_eodmod_ustar, sha256_hex, validate_mod_manifest, validate_workshop_submission,
+    write_eodmod_ustar, EodModError, ModFileEntry, ModKind, ModManifest, MOD_MANIFEST_SCHEMA,
+};
+pub use obj_import::{
+    parse_obj_mesh, ImportedObjMesh, ObjImportError, OVERSIZED_TRI_WARNING_THRESHOLD,
 };
 pub use foliage::{
     load_foliage_painter, save_foliage_painter, FoliageError, FoliageInstance, FoliagePainterFile,

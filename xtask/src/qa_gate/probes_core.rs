@@ -270,6 +270,43 @@ pub fn run_cli_authoring_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResul
             },
         );
         results.push(p6);
+
+        // Probe 7: WF2-IMPORT-01 & WF2-PUBLISH-01 (Import custom OBJ + Export verified .eodmod Schema 2)
+        let p7 = run_timed(
+            "wf2_import_obj_and_publish_eodmod_schema2",
+            "cli_authoring",
+            "WF2-PUBLISH-01",
+            || {
+                let obj_path = sandbox.projects_dir.join("qa_ramp.obj");
+                std::fs::write(
+                    &obj_path,
+                    "v 0 0 0\nv 4 0 0\nv 4 2 6\nv 0 2 6\nf 1 2 3 4\n",
+                )?;
+                let import_cmd = serde_json::json!({
+                    "cmd": "import_custom_model",
+                    "obj_path": obj_path,
+                    "name": "QA Ramp",
+                    "layer": "permanent"
+                })
+                .to_string();
+                let _ = run_cli_json(cli, &["exec-json", "--bundle", &bundle, &import_cmd])?;
+
+                let mod_path = sandbox.projects_dir.join("qa_track.eodmod");
+                let export_cmd = serde_json::json!({
+                    "cmd": "export_eod_mod_package",
+                    "out_path": mod_path,
+                    "mod_id": "0123456789abcdef0123456789abcdef",
+                    "kind": "track",
+                    "retail_refs": []
+                })
+                .to_string();
+                let _ = run_cli_json(cli, &["exec-json", "--bundle", &bundle, &export_cmd])?;
+                let meta = std::fs::metadata(&mod_path)?;
+                ensure!(meta.len() >= 1536, "exported .eodmod USTAR too small ({} bytes)", meta.len());
+                Ok(format!("Imported custom OBJ and packaged .eodmod Schema 2 ({} bytes)", meta.len()))
+            },
+        );
+        results.push(p7);
     }
 
     results

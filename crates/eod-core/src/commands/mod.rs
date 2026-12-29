@@ -9,8 +9,8 @@ use crate::viewport_state::{
     GizmoSpace, SelectionDisplayMode, ViewportProjection, ViewportTool,
 };
 use eod_formats::{
-    AssetQuery, EntityKind, EntityLayer, GameMode, Mat4, NavSplinePoint, RoadConformationMode,
-    TrackOrigin, WeatherPreset,
+    AssetQuery, EntityKind, EntityLayer, GameMode, Mat4, ModKind, NavSplinePoint,
+    RoadConformationMode, TrackOrigin, WeatherPreset,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -302,6 +302,20 @@ pub enum StudioCommand {
         #[serde(default)]
         lateral_offset_m: f32,
         layer: EntityLayer,
+    },
+    /// ledger: WF2-IMPORT-01
+    ImportCustomModel {
+        obj_path: PathBuf,
+        name: String,
+        layer: EntityLayer,
+    },
+    /// ledger: WF2-PUBLISH-01
+    ExportEodModPackage {
+        out_path: PathBuf,
+        mod_id: String,
+        kind: ModKind,
+        #[serde(default)]
+        retail_refs: Vec<String>,
     },
 }
 
