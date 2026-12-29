@@ -34,6 +34,9 @@ verify_tests = [
 negative_tests = [
     "future_schema_is_rejected_cleanly",
 ]
+qa_probes = [
+    "wf2_start_project_lifecycle",
+]
 human_signoff = true
 
 [[item]]
@@ -54,6 +57,9 @@ verify_tests = [
 negative_tests = [
     "negative_scene_edit_guards_reject_singular_nan_and_frozen_edits",
 ]
+qa_probes = [
+    "wf2_edit_scene_skew_and_clean_chaos",
+]
 human_signoff = true
 
 [[item]]
@@ -61,18 +67,30 @@ id = "WF2-VIEW-01"
 title = "Scene View Camera, Gizmos (Q/W/E/R, X, K, G/Alt+G), Ruler & Forge Piece Snapping"
 wf2_ref = "reference/wf2_modding/pages/scene_view.md"
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
-crates = ["eod-core", "eod-viewport", "eod-bridge"]
+crates = ["eod-core", "eod-viewport", "eod-bridge", "eod-ffi", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "bridge_sync"
 pass_criteria = [
-    "Latency/frame-rate budget: >=60 FPS overlay gizmo rendering with 60 Hz drag updates.",
-    "Zero PIE reload: gizmo transforms and snaps apply live without reloading the game.",
-    "Zero missing assets / state parity: viewport snapshot matches eod-core state 1:1.",
+    "Latency/frame-rate budget: >=60 FPS Metal overlay gizmo & ruler rendering with 60 Hz freecam streaming and 33-byte EOD_EDITOR_INPUT_SOCKET drive forwarding.",
+    "Zero PIE reload: freecam auto-enables on Live Link connect in edit_live, F4 toggles Drive/Scene View instantaneously, and gizmo/snap/Drop-to-Ground commands apply live without reloading eod.",
+    "Zero missing assets / state parity: viewport tool state, overlay primitives, and eod-core scene snapshot match 1:1 with focus-scoped hotkeys (zero macOS key-beep).",
 ]
-verify_tests = []
-negative_tests = []
-human_signoff = false
+verify_tests = [
+    "scene_view_tools_snapping_drop_to_ground_forge_snap_and_ruler",
+    "freecam_fly_orbit_pan_dolly_and_overlay_projection",
+    "loopback_freecam_stream_and_unix_drive_input_socket",
+]
+negative_tests = [
+    "negative_scene_view_rejects_invalid_snapping_ruler_and_frozen_drops",
+    "negative_viewport_rejects_behind_camera_and_invalid_aspect",
+    "negative_freecam_and_input_socket_reject_nan_and_overlong_path",
+]
+qa_probes = [
+    "wf2_view_tools_drop_forge_and_ruler",
+    "wf2_view_live_freecam_and_input_socket",
+]
+human_signoff = true
 
 [[item]]
 id = "WF2-TERRAIN-01"
@@ -227,6 +245,9 @@ verify_tests = [
 negative_tests = [
     "negative_live_link_rejects_oversized_frame_and_unreachable_port",
 ]
+qa_probes = [
+    "eod_live_stripped_env_eodf_and_f4",
+]
 human_signoff = true
 
 [[item]]
@@ -283,6 +304,9 @@ verify_tests = [
 ]
 negative_tests = [
     "truncated_and_corrupt_rst0_tex_and_graf_return_errors_without_panicking",
+]
+qa_probes = [
+    "eod_retail_catalog_sanity",
 ]
 human_signoff = false
 

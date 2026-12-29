@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use thiserror::Error;
 
@@ -42,6 +44,263 @@ pub enum LiveLinkError {
     InvalidFrameLength(usize),
     #[error("invalid JSON payload: {0}")]
     Json(#[from] serde_json::Error),
+}
+
+/// Persistent `TCP_NODELAY` client for `eod-recomp`'s single-client `serve_client` loop.
+/// Reuses one open loopback socket across requests and reconnects automatically on drop.
+pub struct LiveLinkClient {
+    port: u16,
+    stream: Option<TcpStream>,
+}
+
+impl LiveLinkClient {
+    pub fn new(port: u16) -> Self {
+        Self { port, stream: None }
+    }
+
+    pub fn disconnect(&mut self) {
+        self.stream = None;
+    }
+
+    pub fn send_request(
+        &mut self,
+        payload: &Value,
+        timeout: Duration,
+    ) -> Result<Value, LiveLinkError> {
+        for attempt in 0..2 {
+            if self.stream.is_none() {
+                let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
+                let s = TcpStream::connect_timeout(&addr, timeout)
+                    .map_err(|source| LiveLinkError::Connect {
+                        port: self.port,
+                        source,
+                    })?;
+                let _ = s.set_nodelay(true);
+                s.set_read_timeout(Some(timeout))?;
+                s.set_write_timeout(Some(timeout))?;
+                self.stream = Some(s);
+            }
+            if let Some(ref mut s) = self.stream {
+                let _ = s.set_read_timeout(Some(timeout));
+                let _ = s.set_write_timeout(Some(timeout));
+                match write_frame(s, payload).and_then(|_| read_frame(s)) {
+                    Ok(resp) => return Ok(resp),
+                    Err(e) => {
+                        self.stream = None;
+                        if attempt == 1 || matches!(e, LiveLinkError::InvalidFrameLength(_)) {
+                            return Err(e);
+                        }
+                    }
+                }
+            }
+        }
+        Err(LiveLinkError::Io(std::io::Error::new(
+            std::io::ErrorKind::BrokenPipe,
+            "persistent Live Link reconnect failed",
+        )))
+    }
+
+    pub fn query_world_telemetry(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<LiveWorldTelemetry, LiveLinkError> {
+        let resp = self
+            .send_request(&json!({ "cmd": "world.full_state" }), timeout)
+            .or_else(|_| self.send_request(&json!({ "cmd": "state" }), timeout))?;
+        Ok(parse_world_telemetry(&resp))
+    }
+
+    pub fn set_freecam(
+        &mut self,
+        on: bool,
+        pose: Option<([f32; 3], f32, f32)>,
+        timeout: Duration,
+    ) -> Result<Value, LiveLinkError> {
+        let payload = build_freecam_payload(on, pose)?;
+        self.send_request(&payload, timeout)
+    }
+
+    pub fn apply_sim_mode(
+        &mut self,
+        mode: SimMode,
+        timeout: Duration,
+    ) -> Result<Value, LiveLinkError> {
+        match mode {
+            SimMode::EditPaused => self.send_request(&json!({ "cmd": "sim", "op": "pause" }), timeout),
+            SimMode::EditLive => {
+                let _ = self.send_request(&json!({ "cmd": "sim", "op": "resume" }), timeout)?;
+                self.set_freecam(true, None, timeout)
+            }
+            SimMode::Drive => {
+                let _ = self.set_freecam(false, None, timeout);
+                self.send_request(&json!({ "cmd": "sim", "op": "resume" }), timeout)
+            }
+        }
+    }
+}
+
+struct FreecamSlotState {
+    latest: Option<([f32; 3], f32, f32)>,
+    shutdown: bool,
+}
+
+/// Cloneable, contention-free handle to overwrite the single latest freecam pose slot.
+#[derive(Clone)]
+pub struct FreecamHandle {
+    slot: Arc<(Mutex<FreecamSlotState>, Condvar)>,
+}
+
+impl FreecamHandle {
+    /// Overwrites the single latest pose slot immediately (non-blocking, drops stale poses).
+    pub fn push_pose(&self, pos: [f32; 3], yaw: f32, pitch: f32) -> Result<(), LiveLinkError> {
+        if !pos.iter().all(|v| v.is_finite()) || !yaw.is_finite() || !pitch.is_finite() {
+            return Err(LiveLinkError::InvalidFrameLength(0));
+        }
+        let (lock, cvar) = &*self.slot;
+        if let Ok(mut guard) = lock.lock() {
+            guard.latest = Some((pos, yaw, pitch.clamp(-1.45, 1.45)));
+            cvar.notify_one();
+        }
+        Ok(())
+    }
+
+    pub fn clear_pending(&self) {
+        let (lock, _) = &*self.slot;
+        if let Ok(mut guard) = lock.lock() {
+            guard.latest = None;
+        }
+    }
+}
+
+/// Single-slot latest-pose coalescing background streamer sharing a persistent `TCP_NODELAY`
+/// `LiveLinkClient`. Calling `push_pose` overwrites the single slot in O(1) with zero backlog.
+pub struct FreecamStreamer {
+    handle: FreecamHandle,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl FreecamStreamer {
+    pub fn start(client: Arc<Mutex<LiveLinkClient>>) -> Self {
+        let slot = Arc::new((
+            Mutex::new(FreecamSlotState {
+                latest: None,
+                shutdown: false,
+            }),
+            Condvar::new(),
+        ));
+        let slot_bg = Arc::clone(&slot);
+        let worker = thread::spawn(move || {
+            let (lock, cvar) = &*slot_bg;
+            loop {
+                let pose = {
+                    let mut guard = match lock.lock() {
+                        Ok(g) => g,
+                        Err(_) => return,
+                    };
+                    while guard.latest.is_none() && !guard.shutdown {
+                        guard = match cvar.wait(guard) {
+                            Ok(g) => g,
+                            Err(_) => return,
+                        };
+                    }
+                    if guard.shutdown {
+                        return;
+                    }
+                    guard.latest.take()
+                };
+                if let Some((pos, yaw, pitch)) = pose {
+                    if let Ok(mut cli) = client.lock() {
+                        let _ = cli.set_freecam(
+                            true,
+                            Some((pos, yaw, pitch)),
+                            Duration::from_millis(80),
+                        );
+                    }
+                }
+            }
+        });
+        Self {
+            handle: FreecamHandle { slot },
+            worker: Some(worker),
+        }
+    }
+
+    pub fn handle(&self) -> FreecamHandle {
+        self.handle.clone()
+    }
+
+    pub fn push_pose(&self, pos: [f32; 3], yaw: f32, pitch: f32) -> Result<(), LiveLinkError> {
+        self.handle.push_pose(pos, yaw, pitch)
+    }
+
+    pub fn clear_pending(&self) {
+        self.handle.clear_pending();
+    }
+}
+
+impl Drop for FreecamStreamer {
+    fn drop(&mut self) {
+        let (lock, cvar) = &*self.handle.slot;
+        if let Ok(mut guard) = lock.lock() {
+            guard.shutdown = true;
+            cvar.notify_all();
+        }
+        if let Some(handle) = self.worker.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+fn build_freecam_payload(
+    on: bool,
+    pose: Option<([f32; 3], f32, f32)>,
+) -> Result<Value, LiveLinkError> {
+    let mut payload = json!({ "cmd": "freecam", "on": on });
+    if let Some((pos, yaw, pitch)) = pose {
+        if !pos.iter().all(|v| v.is_finite()) || !yaw.is_finite() || !pitch.is_finite() {
+            return Err(LiveLinkError::InvalidFrameLength(0));
+        }
+        payload["pos"] = json!(pos);
+        payload["yaw"] = json!(yaw);
+        payload["pitch"] = json!(pitch.clamp(-1.45, 1.45));
+    }
+    Ok(payload)
+}
+
+fn parse_world_telemetry(resp: &Value) -> LiveWorldTelemetry {
+    let screen = resp
+        .get("screen")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let map_name = resp
+        .get("map_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let renderer_backend = resp
+        .get("renderer_backend")
+        .and_then(|v| v.as_str())
+        .unwrap_or("plume_vulkan")
+        .to_string();
+    let fps = resp.get("fps").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+    let frame_time_ms = resp
+        .get("frame_time_ms")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0) as f32;
+    let paused = resp
+        .get("paused")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
+    LiveWorldTelemetry {
+        screen,
+        map_name,
+        renderer_backend,
+        fps,
+        frame_time_ms,
+        paused,
+    }
 }
 
 /// Sends a single length-prefixed JSON request (`[u32 LE len][UTF-8 JSON]`) to `127.0.0.1:port`.
@@ -100,40 +359,19 @@ pub fn query_world_telemetry(
 ) -> Result<LiveWorldTelemetry, LiveLinkError> {
     let resp = send_request(port, &json!({ "cmd": "world.full_state" }), timeout)
         .or_else(|_| send_request(port, &json!({ "cmd": "state" }), timeout))?;
+    Ok(parse_world_telemetry(&resp))
+}
 
-    let screen = resp
-        .get("screen")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let map_name = resp
-        .get("map_name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let renderer_backend = resp
-        .get("renderer_backend")
-        .and_then(|v| v.as_str())
-        .unwrap_or("plume_vulkan")
-        .to_string();
-    let fps = resp.get("fps").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-    let frame_time_ms = resp
-        .get("frame_time_ms")
-        .and_then(|v| v.as_f64())
-        .unwrap_or(0.0) as f32;
-    let paused = resp
-        .get("paused")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
-
-    Ok(LiveWorldTelemetry {
-        screen,
-        map_name,
-        renderer_backend,
-        fps,
-        frame_time_ms,
-        paused,
-    })
+/// Enables or disables `eod-recomp` freecam (`{"cmd":"freecam","on":...}` per `live_link.cpp:929`),
+/// optionally updating `[x, y, z]`, `yaw`, and `pitch` in the same frame.
+pub fn set_freecam(
+    port: u16,
+    on: bool,
+    pose: Option<([f32; 3], f32, f32)>,
+    timeout: Duration,
+) -> Result<Value, LiveLinkError> {
+    let payload = build_freecam_payload(on, pose)?;
+    send_request(port, &payload, timeout)
 }
 
 /// Applies `SimMode` (`edit_live` | `edit_paused` | `drive`) over Live Link (`F4` toggle).
@@ -142,10 +380,10 @@ pub fn apply_sim_mode(port: u16, mode: SimMode, timeout: Duration) -> Result<Val
         SimMode::EditPaused => send_request(port, &json!({ "cmd": "sim", "op": "pause" }), timeout),
         SimMode::EditLive => {
             let _ = send_request(port, &json!({ "cmd": "sim", "op": "resume" }), timeout)?;
-            send_request(port, &json!({ "cmd": "freecam", "enabled": true }), timeout)
+            set_freecam(port, true, None, timeout)
         }
         SimMode::Drive => {
-            let _ = send_request(port, &json!({ "cmd": "freecam", "enabled": false }), timeout);
+            let _ = set_freecam(port, false, None, timeout);
             send_request(port, &json!({ "cmd": "sim", "op": "resume" }), timeout)
         }
     }

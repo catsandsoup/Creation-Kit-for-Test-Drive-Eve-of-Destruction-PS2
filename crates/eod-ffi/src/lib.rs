@@ -2,8 +2,9 @@
 //!
 //! Zero business logic lives in this crate — every call delegates directly to `eod-core`.
 
-use eod_bridge::{EodSupervisor, SimMode};
-use eod_core::{execute_query, StudioCommand, StudioQuery, StudioState};
+use eod_bridge::{EodSupervisor, FreecamHandle, SimMode};
+use eod_core::{execute_query, StudioCommand, StudioQuery, StudioQueryResponse, StudioState};
+use eod_viewport::{build_overlay_frame, FreecamPose};
 use serde::{Deserialize, Serialize};
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -13,6 +14,7 @@ use std::sync::Mutex;
 pub struct StudioHandle {
     state: Mutex<StudioState>,
     supervisor: Mutex<EodSupervisor>,
+    freecam: FreecamHandle,
 }
 
 #[derive(Deserialize)]
@@ -21,8 +23,18 @@ enum LiveBridgeOp {
     ConnectOrLaunch,
     RelaunchAndResync,
     SetSimMode { mode: SimMode },
+    SetFreecamPose { pos: [f32; 3], yaw: f32, pitch: f32 },
+    SendDriveInput { focused: bool, vk_keys: Vec<u8> },
     PollStatus,
     Stop,
+}
+
+#[derive(Deserialize)]
+struct OverlayRequest {
+    camera: FreecamPose,
+    #[serde(default)]
+    selected_entity_id: Option<u64>,
+    aspect: f32,
 }
 
 #[derive(Serialize)]
@@ -36,9 +48,12 @@ struct FfiEnvelope<T: Serialize> {
 
 #[no_mangle]
 pub extern "C" fn eod_studio_new() -> *mut StudioHandle {
+    let sup = EodSupervisor::default();
+    let freecam = sup.freecam_handle();
     Box::into_raw(Box::new(StudioHandle {
         state: Mutex::new(StudioState::new()),
-        supervisor: Mutex::new(EodSupervisor::default()),
+        supervisor: Mutex::new(sup),
+        freecam,
     }))
 }
 
@@ -131,6 +146,13 @@ pub unsafe extern "C" fn eod_studio_live_json(
         Ok(o) => o,
         Err(e) => return to_c_json(err_envelope(&format!("invalid LiveBridgeOp JSON: {e}"))),
     };
+    // Fast-path: single-slot latest-pose coalescing without locking `supervisor` or `state`.
+    if let LiveBridgeOp::SetFreecamPose { pos, yaw, pitch } = op {
+        return match h.freecam.push_pose(pos, yaw, pitch) {
+            Ok(()) => to_c_json(FfiEnvelope { ok: true, data: Some(true), error: None }),
+            Err(e) => to_c_json(err_envelope(&e.to_string())),
+        };
+    }
     let active_track_hint: Option<String> = h
         .state
         .lock()
@@ -143,6 +165,18 @@ pub unsafe extern "C" fn eod_studio_live_json(
         LiveBridgeOp::ConnectOrLaunch => sup.connect_or_launch(active_track_hint.as_deref()),
         LiveBridgeOp::RelaunchAndResync => sup.relaunch_and_resync(active_track_hint.as_deref()),
         LiveBridgeOp::SetSimMode { mode } => sup.set_sim_mode(mode),
+        LiveBridgeOp::SetFreecamPose { pos, yaw, pitch } => {
+            match sup.stream_freecam_pose(pos, yaw, pitch) {
+                Ok(()) => return to_c_json(FfiEnvelope { ok: true, data: Some(true), error: None }),
+                Err(e) => return to_c_json(err_envelope(&e)),
+            }
+        }
+        LiveBridgeOp::SendDriveInput { focused, vk_keys } => {
+            match sup.send_drive_keys(focused, &vk_keys) {
+                Ok(sent) => return to_c_json(FfiEnvelope { ok: true, data: Some(sent), error: None }),
+                Err(e) => return to_c_json(err_envelope(&e)),
+            }
+        }
         LiveBridgeOp::PollStatus => Ok(sup.poll_status()),
         LiveBridgeOp::Stop => {
             sup.stop();
@@ -157,6 +191,40 @@ pub unsafe extern "C" fn eod_studio_live_json(
         }),
         Err(e) => to_c_json(err_envelope(&e)),
     }
+}
+
+/// # Safety
+/// `handle` must be valid and `req_json` must be a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn eod_studio_overlay_json(
+    handle: *mut StudioHandle,
+    req_json: *const c_char,
+) -> *mut c_char {
+    let Some(h) = handle.as_ref() else {
+        return to_c_json(err_envelope("null StudioHandle"));
+    };
+    let raw = match cstr_to_str(req_json) {
+        Ok(s) => s,
+        Err(e) => return to_c_json(err_envelope(&e)),
+    };
+    let req: OverlayRequest = match serde_json::from_str(raw) {
+        Ok(r) => r,
+        Err(e) => return to_c_json(err_envelope(&format!("invalid OverlayRequest JSON: {e}"))),
+    };
+    let Ok(guard) = h.state.lock() else {
+        return to_c_json(err_envelope("studio mutex poisoned"));
+    };
+    let snap = match execute_query(&guard, StudioQuery::ActiveSceneSnapshot) {
+        Ok(StudioQueryResponse::SceneSnapshot { snapshot }) => snapshot,
+        Ok(_) => return to_c_json(err_envelope("unexpected query response")),
+        Err(e) => return to_c_json(err_envelope(&e)),
+    };
+    let frame = build_overlay_frame(&snap, &req.camera, req.selected_entity_id, req.aspect);
+    to_c_json(FfiEnvelope {
+        ok: true,
+        data: Some(frame),
+        error: None,
+    })
 }
 
 /// # Safety

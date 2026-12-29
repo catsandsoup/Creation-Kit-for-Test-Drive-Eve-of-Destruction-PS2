@@ -12,6 +12,7 @@ void eod_studio_free(StudioHandle *handle);
 char *eod_studio_dispatch_json(StudioHandle *handle, const char *cmd_json);
 char *eod_studio_query_json(StudioHandle *handle, const char *query_json);
 char *eod_studio_live_json(StudioHandle *handle, const char *req_json);
+char *eod_studio_overlay_json(StudioHandle *handle, const char *req_json);
 void eod_string_free(char *ptr);
 
 #ifdef __cplusplus

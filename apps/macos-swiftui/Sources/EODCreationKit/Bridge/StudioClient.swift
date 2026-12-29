@@ -15,7 +15,7 @@ enum StudioClientError: LocalizedError, Sendable {
 
 /// Swift 6 actor isolating all Rust `eod-ffi` calls off the main thread.
 actor StudioClient {
-    nonisolated(unsafe) private let handle: OpaquePointer
+    nonisolated(unsafe) let handle: OpaquePointer
 
     init() {
         guard let ptr = eod_studio_new() else {
@@ -218,7 +218,7 @@ actor StudioClient {
         try callLive(["op": "stop"])
     }
 
-    private func callLive(_ body: [String: Any]) throws -> LiveSessionStatus {
+    func callLive(_ body: [String: Any]) throws -> LiveSessionStatus {
         let data = try JSONSerialization.data(withJSONObject: body)
         let jsonStr = String(decoding: data, as: UTF8.self)
         let rawResp = jsonStr.withCString { cstr -> String in
@@ -244,7 +244,7 @@ actor StudioClient {
         return try decodeEnvelope(rawResp)
     }
 
-    private func callDispatch(_ body: [String: Any]) throws -> CommandOutcome {
+    func callDispatch(_ body: [String: Any]) throws -> CommandOutcome {
         let data = try JSONSerialization.data(withJSONObject: body)
         let jsonStr = String(decoding: data, as: UTF8.self)
         let rawResp = jsonStr.withCString { cstr -> String in
@@ -257,7 +257,7 @@ actor StudioClient {
         return try decodeEnvelope(rawResp)
     }
 
-    private func decodeEnvelope<T: Decodable & Sendable>(_ raw: String) throws -> T {
+    func decodeEnvelope<T: Decodable & Sendable>(_ raw: String) throws -> T {
         guard let data = raw.data(using: .utf8) else {
             throw StudioClientError.decodingError("Invalid UTF-8 from Rust core")
         }

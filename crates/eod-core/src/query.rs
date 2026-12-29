@@ -3,6 +3,7 @@
 
 use crate::commands::TrackEditMode;
 use crate::state::StudioState;
+use crate::viewport_state::ViewportToolState;
 use eod_formats::{
     decode_texture, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
     load_project_bundle, query_catalog, write_png_thumbnail, AssetQuery, AssetSearchResult,
@@ -87,6 +88,7 @@ pub struct ActiveSceneSnapshot {
     pub permanent_count: usize,
     pub chaos_count: usize,
     pub entities: Vec<SceneEntity>,
+    pub viewport: ViewportToolState,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -215,6 +217,7 @@ pub fn execute_query(state: &StudioState, query: StudioQuery) -> Result<StudioQu
                     permanent_count,
                     chaos_count,
                     entities: scene.entities.clone(),
+                    viewport: state.viewport().clone(),
                 },
             })
         }

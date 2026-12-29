@@ -58,6 +58,10 @@ final class StudioAppModel {
     var showAssetDrawer: Bool = true
     var liveStatus: LiveSessionStatus?
     var isLaunchingLive: Bool = false
+    var freecamPose: FreecamPose = FreecamPose()
+    var overlayFrame: OverlayFrame = .empty
+    var viewportAspect: Float = 16.0 / 9.0
+    var viewportFocused: Bool = false
     var isEditingTrack: Bool { activeScene != nil }
 
     var selectedEntity: SceneEntity? {

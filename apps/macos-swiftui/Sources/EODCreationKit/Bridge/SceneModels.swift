@@ -97,9 +97,10 @@ struct ActiveSceneSnapshot: Decodable, Sendable, Equatable {
     let permanentCount: Int
     let chaosCount: Int
     let entities: [SceneEntity]
+    let viewport: ViewportToolState
 
     enum CodingKeys: String, CodingKey {
-        case mode, dirty, entities
+        case mode, dirty, entities, viewport
         case bundleDir = "bundle_dir"
         case projectName = "project_name"
         case activeTrackId = "active_track_id"

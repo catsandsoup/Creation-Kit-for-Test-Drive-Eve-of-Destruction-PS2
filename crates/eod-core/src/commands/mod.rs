@@ -3,6 +3,9 @@
 //! Every enum variant added here MUST carry a `/// ledger: <ID>` doc-comment tag
 //! referencing `reference/PARITY_LEDGER.toml` (enforced by `cargo xtask harness-check`).
 
+use crate::viewport_state::{
+    GizmoSpace, SelectionDisplayMode, ViewportProjection, ViewportTool,
+};
 use eod_formats::{
     AssetQuery, EntityKind, EntityLayer, GameMode, Mat4, TrackOrigin, WeatherPreset,
 };
@@ -118,6 +121,53 @@ pub enum StudioCommand {
     SaveCurrentMode,
     /// ledger: WF2-EDIT-01
     SaveAll,
+    /// ledger: WF2-VIEW-01
+    SetViewportTool { tool: ViewportTool },
+    /// ledger: WF2-VIEW-01
+    SetGizmoSpace { space: GizmoSpace },
+    /// ledger: WF2-VIEW-01
+    ToggleGizmoSpace,
+    /// ledger: WF2-VIEW-01
+    SetSnapping {
+        #[serde(default)]
+        enabled: Option<bool>,
+        #[serde(default)]
+        move_step: Option<[f32; 3]>,
+        #[serde(default)]
+        rotate_deg: Option<f32>,
+        #[serde(default)]
+        scale_step: Option<[f32; 3]>,
+        #[serde(default)]
+        forge_snap: Option<bool>,
+    },
+    /// ledger: WF2-VIEW-01
+    ToggleSnapping,
+    /// ledger: WF2-VIEW-01
+    DropEntityToGround {
+        entity_id: u64,
+        ground_y: f32,
+        #[serde(default)]
+        align_normal: Option<[f32; 3]>,
+    },
+    /// ledger: WF2-VIEW-01
+    SnapEntityToForgeSocket {
+        entity_id: u64,
+        target_entity_id: u64,
+        offset_local: [f32; 3],
+    },
+    /// ledger: WF2-VIEW-01
+    AddRulerPoint { point: [f32; 3] },
+    /// ledger: WF2-VIEW-01
+    MoveRulerPoint { index: usize, point: [f32; 3] },
+    /// ledger: WF2-VIEW-01
+    ClearRuler,
+    /// ledger: WF2-VIEW-01
+    SetViewportDisplay {
+        #[serde(default)]
+        selection_display: Option<SelectionDisplayMode>,
+        #[serde(default)]
+        projection: Option<ViewportProjection>,
+    },
 }
 
 fn default_version() -> String {

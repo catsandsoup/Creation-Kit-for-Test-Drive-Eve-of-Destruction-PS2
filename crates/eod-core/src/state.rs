@@ -2,6 +2,7 @@
 
 use crate::commands::{StudioCommand, TrackEditMode};
 use crate::scene_ops::active_track_folder;
+use crate::viewport_state::ViewportToolState;
 use eod_formats::{
     create_project_bundle, detect_retail_install, load_project_bundle, load_track_scene,
     move_bundle_to_trash, query_catalog, save_project_bundle, save_track_scene,
@@ -31,6 +32,8 @@ pub enum StudioError {
     EntityFrozen(u64),
     #[error("invalid affine transform matrix (NaN, infinite, or singular)")]
     InvalidTransform,
+    #[error("invalid viewport parameter: {0}")]
+    InvalidViewportParam(String),
     #[error("nothing to undo")]
     NothingToUndo,
     #[error("nothing to redo")]
@@ -73,6 +76,7 @@ pub struct StudioState {
     pub(crate) catalog: Option<UniversalCatalog>,
     pub(crate) active_mode: TrackEditMode,
     pub(crate) dirty_modes: BTreeSet<TrackEditMode>,
+    pub(crate) viewport: ViewportToolState,
     pub(crate) dirty: bool,
     undo_stack: Vec<UndoSnapshot>,
     redo_stack: Vec<UndoSnapshot>,
@@ -87,6 +91,7 @@ impl Default for StudioState {
             catalog: None,
             active_mode: TrackEditMode::SceneEdit,
             dirty_modes: BTreeSet::new(),
+            viewport: ViewportToolState::default(),
             dirty: false,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -117,6 +122,10 @@ impl StudioState {
 
     pub fn active_mode(&self) -> TrackEditMode {
         self.active_mode
+    }
+
+    pub fn viewport(&self) -> &ViewportToolState {
+        &self.viewport
     }
 
     pub fn dirty_modes(&self) -> &BTreeSet<TrackEditMode> {
@@ -414,6 +423,25 @@ impl StudioState {
             StudioCommand::CleanChaos => self.exec_clean_chaos(),
             StudioCommand::SaveCurrentMode => self.exec_save_current_mode(),
             StudioCommand::SaveAll => self.exec_save_all(),
+            StudioCommand::SetViewportTool { tool } => self.exec_set_viewport_tool(tool),
+            StudioCommand::SetGizmoSpace { space } => self.exec_set_gizmo_space(space),
+            StudioCommand::ToggleGizmoSpace => self.exec_toggle_gizmo_space(),
+            StudioCommand::SetSnapping { enabled, move_step, rotate_deg, scale_step, forge_snap } => {
+                self.exec_set_snapping(enabled, move_step, rotate_deg, scale_step, forge_snap)
+            }
+            StudioCommand::ToggleSnapping => self.exec_toggle_snapping(),
+            StudioCommand::DropEntityToGround { entity_id, ground_y, align_normal } => {
+                self.exec_drop_entity_to_ground(entity_id, ground_y, align_normal)
+            }
+            StudioCommand::SnapEntityToForgeSocket { entity_id, target_entity_id, offset_local } => {
+                self.exec_snap_entity_to_forge_socket(entity_id, target_entity_id, offset_local)
+            }
+            StudioCommand::AddRulerPoint { point } => self.exec_add_ruler_point(point),
+            StudioCommand::MoveRulerPoint { index, point } => self.exec_move_ruler_point(index, point),
+            StudioCommand::ClearRuler => self.exec_clear_ruler(),
+            StudioCommand::SetViewportDisplay { selection_display, projection } => {
+                self.exec_set_viewport_display(selection_display, projection)
+            }
         }
     }
 }

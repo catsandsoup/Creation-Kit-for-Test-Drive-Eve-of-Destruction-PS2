@@ -4,19 +4,26 @@ import Metal
 import MetalKit
 import SwiftUI
 
-/// ledger: EOD-LIVE-01
-/// Zero-copy `IOSurface` Metal + `EODF` mmap live viewport host for `eod-recomp`.
+/// ledger: WF2-VIEW-01
+/// Zero-copy `IOSurface` Metal + `EODF` mmap live viewport host with 60 FPS 3D overlay pass
+/// and focus-scoped keyboard/mouse/trackpad input.
 struct LiveMetalViewportView: NSViewRepresentable {
     let iosurfaceId: UInt32?
     let frameStreamPath: String?
     let connected: Bool
+    let isDriveMode: Bool
+    let sceneRevision: Int
+    let buildOverlay: (FreecamPose, Float) -> OverlayFrame
+    let onOverlayFrame: (OverlayFrame) -> Void
+    let callbacks: InteractiveMetalView.Callbacks
+    let onAspectChanged: (Float) -> Void
 
     func makeCoordinator() -> MetalViewportCoordinator {
         MetalViewportCoordinator()
     }
 
-    func makeNSView(context: Context) -> MTKView {
-        let view = MTKView()
+    func makeNSView(context: Context) -> InteractiveMetalView {
+        let view = InteractiveMetalView()
         view.device = MTLCreateSystemDefaultDevice()
         view.colorPixelFormat = .bgra8Unorm
         view.clearColor = MTLClearColor(red: 0.08, green: 0.09, blue: 0.11, alpha: 1.0)
@@ -24,31 +31,69 @@ struct LiveMetalViewportView: NSViewRepresentable {
         view.enableSetNeedsDisplay = false
         view.isPaused = false
         view.delegate = context.coordinator
+        view.callbacks = callbacks
         context.coordinator.configure(device: view.device)
-        context.coordinator.updateSource(iosurfaceId: iosurfaceId, frameStreamPath: frameStreamPath)
+        context.coordinator.update(
+            iosurfaceId: iosurfaceId,
+            frameStreamPath: frameStreamPath,
+            isDriveMode: isDriveMode,
+            sceneRevision: sceneRevision,
+            buildOverlay: buildOverlay,
+            onOverlayFrame: onOverlayFrame,
+            onAspectChanged: onAspectChanged
+        )
         return view
     }
 
-    func updateNSView(_ nsView: MTKView, context: Context) {
-        context.coordinator.updateSource(iosurfaceId: iosurfaceId, frameStreamPath: frameStreamPath)
+    func updateNSView(_ nsView: InteractiveMetalView, context: Context) {
+        nsView.callbacks = callbacks
+        context.coordinator.update(
+            iosurfaceId: iosurfaceId,
+            frameStreamPath: frameStreamPath,
+            isDriveMode: isDriveMode,
+            sceneRevision: sceneRevision,
+            buildOverlay: buildOverlay,
+            onOverlayFrame: onOverlayFrame,
+            onAspectChanged: onAspectChanged
+        )
     }
 }
 
+private struct OverlayVertex {
+    var pos: SIMD2<Float>
+    var color: SIMD4<Float>
+}
+
+@MainActor
 final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
     private var device: MTLDevice?
     private var commandQueue: MTLCommandQueue?
-    private var pipelineState: MTLRenderPipelineState?
+    private var blitPipeline: MTLRenderPipelineState?
+    private var overlayPipeline: MTLRenderPipelineState?
     private var samplerState: MTLSamplerState?
 
     private var iosurfaceId: UInt32?
     private var frameStreamPath: String?
-    private var mappedFd: Int32 = -1
-    private var mappedPtr: UnsafeMutableRawPointer?
-    private var mappedSize: Int = 0
+    nonisolated(unsafe) private var mappedFd: Int32 = -1
+    nonisolated(unsafe) private var mappedPtr: UnsafeMutableRawPointer?
+    nonisolated(unsafe) private var mappedSize: Int = 0
     private var lastSequence: UInt64 = 0
     private var liveTexture: MTLTexture?
     private var texWidth: Int = 0
     private var texHeight: Int = 0
+    private var overlayVertices: [OverlayVertex] = []
+    private var isDriveMode: Bool = false
+    private var sceneRevision: Int = -1
+    private var lastOverlayPose: FreecamPose?
+    private var lastOverlayRev: Int = -1
+    private var lastOverlayAspect: Float = 0
+    private var lastOverlayLabels: [OverlayLabel] = []
+    private var lastForgeTargetId: UInt64?
+    private var buildOverlay: ((FreecamPose, Float) -> OverlayFrame)?
+    private var onOverlayFrame: ((OverlayFrame) -> Void)?
+    private var lastFrameTime: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()
+    private var lastReportedAspect: Float = 0
+    private var onAspectChanged: ((Float) -> Void)?
 
     private static let shaderSource = """
     #include <metal_stdlib>
@@ -65,6 +110,17 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
     fragment float4 f_main(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], sampler s [[sampler(0)]]) {
         return tex.sample(s, in.uv);
     }
+    struct LineVIn { float2 pos; float4 color; };
+    struct LineVOut { float4 pos [[position]]; float4 color; };
+    vertex LineVOut v_line(const device LineVIn *verts [[buffer(0)]], uint vid [[vertex_id]]) {
+        LineVOut o;
+        o.pos = float4(verts[vid].pos, 0.0, 1.0);
+        o.color = verts[vid].color;
+        return o;
+    }
+    fragment float4 f_line(LineVOut in [[stage_in]]) {
+        return in.color;
+    }
     """
 
     deinit {
@@ -76,14 +132,31 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
         self.device = device
         self.commandQueue = device.makeCommandQueue()
 
-        if let lib = try? device.makeLibrary(source: Self.shaderSource, options: nil),
-           let vf = lib.makeFunction(name: "v_main"),
-           let ff = lib.makeFunction(name: "f_main") {
-            let desc = MTLRenderPipelineDescriptor()
-            desc.vertexFunction = vf
-            desc.fragmentFunction = ff
-            desc.colorAttachments[0].pixelFormat = .bgra8Unorm
-            self.pipelineState = try? device.makeRenderPipelineState(descriptor: desc)
+        if let lib = try? device.makeLibrary(source: Self.shaderSource, options: nil) {
+            if let vf = lib.makeFunction(name: "v_main"),
+               let ff = lib.makeFunction(name: "f_main") {
+                let desc = MTLRenderPipelineDescriptor()
+                desc.vertexFunction = vf
+                desc.fragmentFunction = ff
+                desc.colorAttachments[0].pixelFormat = .bgra8Unorm
+                self.blitPipeline = try? device.makeRenderPipelineState(descriptor: desc)
+            }
+            if let lvf = lib.makeFunction(name: "v_line"),
+               let lff = lib.makeFunction(name: "f_line") {
+                let desc = MTLRenderPipelineDescriptor()
+                desc.vertexFunction = lvf
+                desc.fragmentFunction = lff
+                let att = desc.colorAttachments[0]!
+                att.pixelFormat = .bgra8Unorm
+                att.isBlendingEnabled = true
+                att.rgbBlendOperation = .add
+                att.alphaBlendOperation = .add
+                att.sourceRGBBlendFactor = .sourceAlpha
+                att.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                att.sourceAlphaBlendFactor = .one
+                att.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+                self.overlayPipeline = try? device.makeRenderPipelineState(descriptor: desc)
+            }
         }
         let sdesc = MTLSamplerDescriptor()
         sdesc.minFilter = .linear
@@ -91,7 +164,20 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
         self.samplerState = device.makeSamplerState(descriptor: sdesc)
     }
 
-    func updateSource(iosurfaceId: UInt32?, frameStreamPath: String?) {
+    func update(
+        iosurfaceId: UInt32?,
+        frameStreamPath: String?,
+        isDriveMode: Bool,
+        sceneRevision: Int,
+        buildOverlay: @escaping (FreecamPose, Float) -> OverlayFrame,
+        onOverlayFrame: @escaping (OverlayFrame) -> Void,
+        onAspectChanged: @escaping (Float) -> Void
+    ) {
+        self.isDriveMode = isDriveMode
+        self.sceneRevision = sceneRevision
+        self.buildOverlay = buildOverlay
+        self.onOverlayFrame = onOverlayFrame
+        self.onAspectChanged = onAspectChanged
         if self.iosurfaceId != iosurfaceId {
             self.iosurfaceId = iosurfaceId
             if let id = iosurfaceId {
@@ -105,9 +191,24 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
         }
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        guard size.width > 1, size.height > 1 else { return }
+        let aspect = Float(size.width / size.height)
+        if abs(aspect - lastReportedAspect) > 0.01 {
+            lastReportedAspect = aspect
+            onAspectChanged?(aspect)
+        }
+    }
 
     func draw(in view: MTKView) {
+        let now = CFAbsoluteTimeGetCurrent()
+        let dt = Float(min(0.05, max(0.001, now - lastFrameTime)))
+        lastFrameTime = now
+        if let iv = view as? InteractiveMetalView {
+            iv.stepTick(dt: dt)
+            syncLockstepOverlay(view: iv)
+        }
+
         if iosurfaceId == nil {
             pollEodfMmapFrame()
         }
@@ -119,7 +220,7 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             return
         }
 
-        if let tex = liveTexture, let pso = pipelineState, let samp = samplerState,
+        if let tex = liveTexture, let pso = blitPipeline, let samp = samplerState,
            view.drawableSize.width > 0, view.drawableSize.height > 0 {
             let viewAspect = Float(view.drawableSize.width / view.drawableSize.height)
             let texAspect = Float(tex.width) / Float(max(1, tex.height))
@@ -136,9 +237,54 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
 
+        if !overlayVertices.isEmpty, let lpso = overlayPipeline {
+            enc.setRenderPipelineState(lpso)
+            overlayVertices.withUnsafeBytes { raw in
+                if let base = raw.baseAddress {
+                    enc.setVertexBytes(base, length: raw.count, index: 0)
+                    enc.drawPrimitives(type: .line, vertexStart: 0, vertexCount: overlayVertices.count)
+                }
+            }
+        }
+
         enc.endEncoding()
         cmdBuf.present(drawable)
         cmdBuf.commit()
+    }
+
+    /// Recomputes 3D gizmo/ruler overlay vertices in lockstep with `iv.cameraPose` right before encoding.
+    private func syncLockstepOverlay(view: InteractiveMetalView) {
+        if isDriveMode {
+            if !overlayVertices.isEmpty { overlayVertices.removeAll(keepingCapacity: true) }
+            return
+        }
+        guard view.drawableSize.width > 1, view.drawableSize.height > 1 else { return }
+        let aspect = Float(view.drawableSize.width / view.drawableSize.height)
+        let pose = view.cameraPose
+        if pose == lastOverlayPose && sceneRevision == lastOverlayRev && abs(aspect - lastOverlayAspect) < 0.005 {
+            return
+        }
+        lastOverlayPose = pose
+        lastOverlayRev = sceneRevision
+        lastOverlayAspect = aspect
+
+        guard let frame = buildOverlay?(pose, aspect) else { return }
+        var verts: [OverlayVertex] = []
+        verts.reserveCapacity(frame.lines.count * 2)
+        for l in frame.lines {
+            let c = l.color.count >= 4
+                ? SIMD4<Float>(l.color[0], l.color[1], l.color[2], l.color[3])
+                : SIMD4<Float>(1, 1, 1, 1)
+            verts.append(OverlayVertex(pos: SIMD2<Float>(l.x0, l.y0), color: c))
+            verts.append(OverlayVertex(pos: SIMD2<Float>(l.x1, l.y1), color: c))
+        }
+        overlayVertices = verts
+
+        if frame.labels != lastOverlayLabels || frame.forgeSnapTargetId != lastForgeTargetId {
+            lastOverlayLabels = frame.labels
+            lastForgeTargetId = frame.forgeSnapTargetId
+            onOverlayFrame?(frame)
+        }
     }
 
     private func bindIOSurface(id: UInt32) {
@@ -186,7 +332,7 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
         defer { flock(mappedFd, LOCK_UN) }
 
         let magic = base.load(as: UInt32.self)
-        guard magic == 0x4644_4F45 else { return } // "EODF" little-endian
+        guard magic == 0x4644_4F45 else { return }
         let width = Int(base.load(fromByteOffset: 12, as: UInt32.self))
         let height = Int(base.load(fromByteOffset: 16, as: UInt32.self))
         let stride = Int(base.load(fromByteOffset: 20, as: UInt32.self))
@@ -218,7 +364,7 @@ final class MetalViewportCoordinator: NSObject, MTKViewDelegate {
         lastSequence = seq
     }
 
-    private func unmapStream() {
+    nonisolated private func unmapStream() {
         if let ptr = mappedPtr, mappedSize > 0 {
             munmap(ptr, mappedSize)
         }

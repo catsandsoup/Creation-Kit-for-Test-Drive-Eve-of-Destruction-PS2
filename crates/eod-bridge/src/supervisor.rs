@@ -2,8 +2,9 @@
 //! crash detection, and 1-click Relaunch & Re-sync.
 
 use crate::frame_stream::{ViewportSurfaceDescriptor, EODF_MAX_HEIGHT, EODF_MAX_WIDTH};
+use crate::input_socket::EditorInputSender;
 use crate::live_link::{
-    apply_sim_mode, ping, query_world_telemetry, SimMode, DEFAULT_LIVE_PORT,
+    FreecamStreamer, LiveLinkClient, SimMode, DEFAULT_LIVE_PORT,
 };
 use eod_formats::{default_kit_cache_dir, detect_retail_install};
 use serde::{Deserialize, Serialize};
@@ -48,6 +49,10 @@ pub struct EodSupervisor {
     eod_binary: Option<PathBuf>,
     disc_dir: Option<PathBuf>,
     frame_stream_path: PathBuf,
+    input_sender: Option<EditorInputSender>,
+    live_client: Arc<Mutex<LiveLinkClient>>,
+    freecam_streamer: FreecamStreamer,
+    freecam_auto_enabled: bool,
     iosurface_id: Option<u32>,
     crashed: bool,
     exit_code: Option<i32>,
@@ -68,6 +73,10 @@ impl EodSupervisor {
             .parent()
             .unwrap_or(&install.cache_dir)
             .join(format!("live_frame_{}.shm", std::process::id()));
+        let input_path = PathBuf::from(format!("/tmp/eod_ck_in_{}.sock", std::process::id()));
+        let input_sender = EditorInputSender::new(input_path).ok();
+        let live_client = Arc::new(Mutex::new(LiveLinkClient::new(port)));
+        let freecam_streamer = FreecamStreamer::start(Arc::clone(&live_client));
         Self {
             port,
             sim_mode: SimMode::EditLive,
@@ -75,6 +84,10 @@ impl EodSupervisor {
             eod_binary: install.eod_binary,
             disc_dir: install.disc_dir,
             frame_stream_path: shm_path,
+            input_sender,
+            live_client,
+            freecam_streamer,
+            freecam_auto_enabled: false,
             iosurface_id: None,
             crashed: false,
             exit_code: None,
@@ -96,7 +109,15 @@ impl EodSupervisor {
                 return Ok(self.poll_status());
             }
         }
-        if ping(self.port, Duration::from_millis(200)).is_ok() {
+        let already_live = self
+            .live_client
+            .lock()
+            .ok()
+            .is_some_and(|mut cli| {
+                cli.send_request(&serde_json::json!({ "cmd": "hello" }), Duration::from_millis(200))
+                    .is_ok()
+            });
+        if already_live {
             return Ok(self.poll_status());
         }
 
@@ -127,6 +148,10 @@ impl EodSupervisor {
         }
         // `eod-recomp` opens EOD_EDITOR_FRAME_STREAM with O_CREAT | O_EXCL, so clear stale file.
         let _ = fs::remove_file(&self.frame_stream_path);
+        if let Some(ref sender) = self.input_sender {
+            let _ = fs::remove_file(sender.path());
+        }
+        self.freecam_auto_enabled = false;
 
         let direct_track = normalize_direct_start_track(track_name);
         let direct_start = format!(
@@ -145,6 +170,9 @@ impl EodSupervisor {
 
         if let Some(disc) = &self.disc_dir {
             cmd.env("EOD_DISC_DIR", disc);
+        }
+        if let Some(ref sender) = self.input_sender {
+            cmd.env("EOD_EDITOR_INPUT_SOCKET", sender.path());
         }
         inject_macos_vulkan_env(&mut cmd, &bin_path);
 
@@ -184,12 +212,51 @@ impl EodSupervisor {
     /// Switches between `edit_live`, `edit_paused`, and `drive` (`F4` toggle).
     pub fn set_sim_mode(&mut self, mode: SimMode) -> Result<LiveSessionStatus, String> {
         self.sim_mode = mode;
-        if let Err(e) = apply_sim_mode(self.port, mode, Duration::from_millis(400)) {
+        if mode != SimMode::Drive {
+            let _ = self.send_drive_keys(false, &[]);
+        } else {
+            self.freecam_streamer.clear_pending();
+        }
+        let apply_res = self
+            .live_client
+            .lock()
+            .map_err(|_| "live client lock poisoned".to_string())?
+            .apply_sim_mode(mode, Duration::from_millis(400));
+        if let Err(e) = apply_res {
             self.last_error = Some(e.to_string());
             return Err(e.to_string());
         }
+        self.freecam_auto_enabled = mode == SimMode::EditLive;
         self.last_error = None;
         Ok(self.poll_status())
+    }
+
+    /// Returns a cloneable, contention-free handle to the single-slot freecam pose coalescer.
+    pub fn freecam_handle(&self) -> crate::live_link::FreecamHandle {
+        self.freecam_streamer.handle()
+    }
+
+    /// Pushes the latest freecam pose into the single-slot coalescing `TCP_NODELAY` streamer.
+    /// Non-blocking (<1 µs) — drops stale intermediate poses automatically.
+    pub fn stream_freecam_pose(&mut self, pos: [f32; 3], yaw: f32, pitch: f32) -> Result<(), String> {
+        if self.sim_mode == SimMode::Drive {
+            return Ok(());
+        }
+        self.freecam_auto_enabled = true;
+        self.freecam_streamer
+            .push_pose(pos, yaw, pitch)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Forwards a 33-byte keyboard snapshot to `eod-recomp`'s `EOD_EDITOR_INPUT_SOCKET`.
+    pub fn send_drive_keys(&self, focused: bool, vk_keys: &[u8]) -> Result<bool, String> {
+        let Some(ref sender) = self.input_sender else {
+            return Ok(false);
+        };
+        let active = focused && self.sim_mode == SimMode::Drive;
+        sender
+            .send_snapshot(active, if active { vk_keys } else { &[] })
+            .map_err(|e| e.to_string())
     }
 
     /// Polls supervised process health and Live Link telemetry without blocking UI threads.
@@ -221,14 +288,27 @@ impl EodSupervisor {
             }
         }
 
-        let (connected, fps, frame_time_ms, renderer_backend, map_name) =
-            match query_world_telemetry(self.port, Duration::from_millis(120)) {
-                Ok(t) => {
+        let (connected, fps, frame_time_ms, renderer_backend, map_name) = {
+            let telemetry_res = self
+                .live_client
+                .lock()
+                .ok()
+                .map(|mut cli| cli.query_world_telemetry(Duration::from_millis(120)));
+            match telemetry_res {
+                Some(Ok(t)) => {
                     self.crashed = false;
+                    if self.sim_mode == SimMode::EditLive && !self.freecam_auto_enabled {
+                        if let Ok(mut cli) = self.live_client.lock() {
+                            if cli.set_freecam(true, None, Duration::from_millis(120)).is_ok() {
+                                self.freecam_auto_enabled = true;
+                            }
+                        }
+                    }
                     (true, t.fps, t.frame_time_ms, t.renderer_backend, t.map_name)
                 }
-                Err(_) => (false, 0.0, 0.0, "plume_vulkan".to_string(), String::new()),
-            };
+                _ => (false, 0.0, 0.0, "plume_vulkan".to_string(), String::new()),
+            }
+        };
 
         let stderr_tail = self
             .stderr_ring
@@ -267,11 +347,20 @@ impl EodSupervisor {
     }
 
     pub fn stop(&mut self) {
+        let _ = self.send_drive_keys(false, &[]);
+        self.freecam_streamer.clear_pending();
+        if let Ok(mut cli) = self.live_client.lock() {
+            cli.disconnect();
+        }
+        self.freecam_auto_enabled = false;
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
             let _ = child.wait();
         }
         let _ = fs::remove_file(&self.frame_stream_path);
+        if let Some(ref sender) = self.input_sender {
+            let _ = fs::remove_file(sender.path());
+        }
     }
 }
 

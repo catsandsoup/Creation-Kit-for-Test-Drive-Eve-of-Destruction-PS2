@@ -4,6 +4,8 @@ pub mod commands;
 pub mod query;
 mod scene_ops;
 pub mod state;
+mod viewport_ops;
+pub mod viewport_state;
 
 pub use commands::{StudioCommand, TrackEditMode};
 pub use query::{
@@ -11,6 +13,10 @@ pub use query::{
     StudioQuery, StudioQueryResponse,
 };
 pub use state::{CommandOutcome, StudioError, StudioState};
+pub use viewport_state::{
+    GizmoSpace, RulerSegment, RulerState, SelectionDisplayMode, SnappingSettings,
+    ViewportProjection, ViewportTool, ViewportToolState,
+};
 
 /// Lightweight view of a track's origin for `eod-ffi` (avoids direct `eod-formats` dep).
 pub enum TrackOriginRef {

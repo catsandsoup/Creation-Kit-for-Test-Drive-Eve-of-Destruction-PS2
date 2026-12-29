@@ -1,7 +1,9 @@
 //! Headless CLI proving 100% of `StudioCommand`s execute with zero GUI/GPU dependencies.
 
 use anyhow::{bail, Context, Result};
-use eod_bridge::{apply_sim_mode, parse_eodf_header, ping, EodSupervisor, SimMode, DEFAULT_LIVE_PORT};
+use eod_bridge::{
+    apply_sim_mode, parse_eodf_header, ping, set_freecam, EodSupervisor, SimMode, DEFAULT_LIVE_PORT,
+};
 use eod_core::{execute_query, StudioCommand, StudioQuery, StudioState};
 use eod_formats::{
     compose_affine_mat4, default_kit_cache_dir, detect_retail_install, load_catalog_cache,
@@ -32,6 +34,7 @@ fn main() -> Result<()> {
         "scene-status" => cmd_scene_status(&args[1..]),
         "live-ping" => cmd_live_ping(&args[1..]),
         "live-mode" => cmd_live_mode(&args[1..]),
+        "live-freecam" => cmd_live_freecam(&args[1..]),
         "live-smoke" => cmd_live_smoke(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
@@ -290,6 +293,24 @@ fn cmd_live_mode(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+fn cmd_live_freecam(args: &[String]) -> Result<()> {
+    let port: u16 = opt_flag(args, "--port")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(DEFAULT_LIVE_PORT);
+    let on = opt_flag(args, "--on").map(|v| v != "false" && v != "0").unwrap_or(true);
+    let pose = match (opt_flag(args, "--x"), opt_flag(args, "--y"), opt_flag(args, "--z")) {
+        (Some(x), Some(y), Some(z)) => {
+            let yaw = opt_flag(args, "--yaw").unwrap_or_else(|| "0".into()).parse()?;
+            let pitch = opt_flag(args, "--pitch").unwrap_or_else(|| "0".into()).parse()?;
+            Some(([x.parse()?, y.parse()?, z.parse()?], yaw, pitch))
+        }
+        _ => None,
+    };
+    let resp = set_freecam(port, on, pose, std::time::Duration::from_secs(2))?;
+    println!("{}", serde_json::to_string_pretty(&resp)?);
+    Ok(())
+}
+
 fn cmd_live_smoke(args: &[String]) -> Result<()> {
     let port: u16 = opt_flag(args, "--port")
         .and_then(|s| s.parse().ok())
@@ -316,11 +337,27 @@ fn cmd_live_smoke(args: &[String]) -> Result<()> {
             break;
         }
     }
+    let mut freecam_ok = false;
+    let mut f4_drive_ok = false;
+    let mut input_socket_ok = false;
+    if final_status.connected && !final_status.crashed {
+        freecam_ok = sup.stream_freecam_pose([0.0, 12.0, -24.0], 0.1, -0.2).is_ok();
+        let entered_drive = sup.set_sim_mode(SimMode::Drive).is_ok();
+        if entered_drive {
+            input_socket_ok = matches!(sup.send_drive_keys(true, &[0x57]), Ok(true));
+            let _ = sup.send_drive_keys(false, &[]);
+        }
+        let back_to_edit = sup.set_sim_mode(SimMode::EditLive).is_ok();
+        f4_drive_ok = entered_drive && back_to_edit;
+    }
     println!(
         "{}",
         serde_json::to_string_pretty(&serde_json::json!({
             "status": final_status,
-            "eodf_frame_sequence": frame_seq
+            "eodf_frame_sequence": frame_seq,
+            "freecam_ok": freecam_ok,
+            "f4_drive_ok": f4_drive_ok,
+            "input_socket_ok": input_socket_ok
         }))?
     );
     sup.stop();

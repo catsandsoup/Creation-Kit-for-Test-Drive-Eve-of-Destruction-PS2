@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// ledger: EOD-LIVE-01
+/// ledger: WF2-VIEW-01
 struct ViewportOverlayView: View {
     @Bindable var model: StudioAppModel
     let scene: ActiveSceneSnapshot
@@ -10,20 +10,54 @@ struct ViewportOverlayView: View {
         let live = model.liveStatus
         let isConnected = live?.connected ?? false
         let isCrashed = live?.crashed ?? false
+        let isDrive = live?.simMode == .drive
+
+        let overlayRev = computeOverlayRevision(scene: scene, selectedId: model.selectedEntityId)
 
         ZStack {
-            if isConnected || (live?.processRunning ?? false) {
-                LiveMetalViewportView(
-                    iosurfaceId: live?.surface.iosurfaceId,
-                    frameStreamPath: live?.surface.frameStreamPath,
-                    connected: isConnected
-                )
-            } else {
-                fallbackGridBackground
+            LiveMetalViewportView(
+                iosurfaceId: live?.surface.iosurfaceId,
+                frameStreamPath: live?.surface.frameStreamPath,
+                connected: isConnected,
+                isDriveMode: isDrive,
+                sceneRevision: overlayRev,
+                buildOverlay: { pose, aspect in
+                    model.buildLockstepOverlay(pose: pose, aspect: aspect)
+                },
+                onOverlayFrame: { frame in
+                    model.overlayFrame = frame
+                },
+                callbacks: makeInputCallbacks(),
+                onAspectChanged: { aspect in
+                    model.viewportAspect = aspect
+                }
+            )
+
+            // Projected 3D Ruler & Forge Snap labels (only in Scene View).
+            if !isDrive && !model.overlayFrame.labels.isEmpty {
+                GeometryReader { geo in
+                    ForEach(model.overlayFrame.labels) { label in
+                        Text(label.text)
+                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
+                            .position(
+                                x: CGFloat(label.u) * geo.size.width,
+                                y: CGFloat(label.v) * geo.size.height
+                            )
+                    }
+                }
+                .allowsHitTesting(false)
             }
 
-            VStack {
+            VStack(spacing: 8) {
                 topHudBar(live: live, isConnected: isConnected)
+
+                if !isDrive {
+                    SceneViewToolbarPill(model: model, viewport: scene.viewport)
+                }
 
                 if isCrashed {
                     crashRecoveryBanner(live: live)
@@ -46,35 +80,55 @@ struct ViewportOverlayView: View {
                 }
 
                 Spacer()
+
+                bottomControlsHint(isDrive: isDrive)
             }
+        }
+        .onChange(of: model.selectedEntityId) { _, _ in
+            Task { await model.refreshOverlayFrame() }
+        }
+        .onChange(of: scene.entities) { _, _ in
+            Task { await model.refreshOverlayFrame() }
         }
     }
 
-    private var fallbackGridBackground: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(white: 0.09), Color(white: 0.13)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            Canvas { ctx, size in
-                let step: CGFloat = 32
-                var path = Path()
-                var x: CGFloat = 0
-                while x <= size.width {
-                    path.move(to: CGPoint(x: x, y: 0))
-                    path.addLine(to: CGPoint(x: x, y: size.height))
-                    x += step
-                }
-                var y: CGFloat = 0
-                while y <= size.height {
-                    path.move(to: CGPoint(x: 0, y: y))
-                    path.addLine(to: CGPoint(x: size.width, y: y))
-                    y += step
-                }
-                ctx.stroke(path, with: .color(.white.opacity(0.045)), lineWidth: 1)
-            }
+    private func computeOverlayRevision(scene: ActiveSceneSnapshot, selectedId: UInt64?) -> Int {
+        var hasher = Hasher()
+        hasher.combine(selectedId)
+        hasher.combine(scene.viewport.tool.rawValue)
+        hasher.combine(scene.viewport.gizmoSpace.rawValue)
+        hasher.combine(scene.viewport.selectionDisplay.rawValue)
+        hasher.combine(scene.viewport.snapping.forgeSnap)
+        hasher.combine(scene.viewport.ruler.points.count)
+        hasher.combine(scene.entities.count)
+        if let sel = selectedId, let ent = scene.entities.first(where: { $0.id == sel }) {
+            hasher.combine(ent.frozen)
+            hasher.combine(ent.transform)
         }
+        return hasher.finalize()
+    }
+
+    private func makeInputCallbacks() -> InteractiveMetalView.Callbacks {
+        var cb = InteractiveMetalView.Callbacks()
+        cb.isDriveMode = { model.liveStatus?.simMode == .drive }
+        cb.isRulerTool = { scene.viewport.tool == .ruler }
+        cb.orbitPivot = {
+            if let ent = model.selectedEntity, ent.transform.count >= 15 {
+                return [ent.transform[12], ent.transform[13], ent.transform[14]]
+            }
+            return [0, 0, 0]
+        }
+        cb.onToggleF4 = { Task { await model.toggleF4DriveMode() } }
+        cb.onSelectTool = { tool in Task { await model.setViewportTool(tool) } }
+        cb.onToggleGizmoSpace = { Task { await model.toggleGizmoSpace() } }
+        cb.onToggleSnapping = { Task { await model.toggleSnapping() } }
+        cb.onDropToGround = { align in Task { await model.dropSelectedToGround(alignNormal: align) } }
+        cb.onToggleSelectionDisplay = { Task { await model.toggleSelectionDisplay() } }
+        cb.onRulerClickWorld = { pt in Task { await model.addRulerPoint(pt) } }
+        cb.onCameraPoseChanged = { pose in model.streamFreecamPose(pose) }
+        cb.onDriveKeysChanged = { focused, vks in model.sendDriveInput(focused: focused, vkKeys: vks) }
+        cb.onFocusChanged = { focused in model.viewportFocused = focused }
+        return cb
     }
 
     private func topHudBar(live: LiveSessionStatus?, isConnected: Bool) -> some View {
@@ -137,7 +191,29 @@ struct ViewportOverlayView: View {
             .background(.ultraThinMaterial, in: Capsule())
             .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+    }
+
+    private func bottomControlsHint(isDrive: Bool) -> some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(model.viewportFocused ? (isDrive ? Color.green : Color.orange) : Color.secondary.opacity(0.4))
+                .frame(width: 6, height: 6)
+            Text(
+                isDrive
+                    ? "Game View (Drive): WASD / Arrows steer & throttle · Space brake · F4 return to Scene View"
+                    : "Scene View: RMB+WASD/Q/E fly · Option+2-finger orbit · Shift+2-finger pan · Pinch dolly · Q/W/E/R/X/K/G · F4 Drive"
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 1))
+        .padding(.bottom, 10)
+        .allowsHitTesting(false)
     }
 
     private func crashRecoveryBanner(live: LiveSessionStatus?) -> some View {
