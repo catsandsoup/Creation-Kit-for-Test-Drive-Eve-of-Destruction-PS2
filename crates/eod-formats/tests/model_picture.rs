@@ -2,7 +2,7 @@
 
 use eod_formats::retail_mesh::{DecodedModel, DecodedPart, MeshVertex};
 use eod_formats::{
-    detect_retail_install, draw_archive_models, draw_model, DecodedTexture, Rst0Archive,
+    detect_retail_install, draw_archive_models, draw_model, DecodedTexture, DiscModels, Rst0Archive,
     MODEL_PICTURE_SIZE,
 };
 use std::collections::HashMap;
@@ -86,4 +86,50 @@ fn real_track_objects_all_get_pictures() {
     assert!(drawn > 300, "only {drawn} objects drawn");
     let png = std::fs::read(out.path().join("graf_0x196918.png")).expect("the deck's picture");
     assert_eq!(&png[16..20], &MODEL_PICTURE_SIZE.to_be_bytes());
+}
+
+#[test]
+fn an_object_that_is_only_a_shadow_still_has_a_picture() {
+    let mut faint = plain([0, 0, 0]);
+    faint.rgba[3] = 30;
+    faint.alpha_kind = "blend".into();
+    let textures = HashMap::from([("shadow".to_string(), faint.clone()), ("afton-sh".to_string(), faint)]);
+    for name in ["shadow.tex", "afton-sh.tex"] {
+        let model = DecodedModel { parts: vec![square(name, 0.0, 1.0)], ..Default::default() };
+        let picture = draw_model(&model, &textures, 64).expect("a picture");
+        let [r, _, _, a] = middle(&picture);
+        assert!(r > 40 && a > 150, "{name} is too faint to see: {:?}", middle(&picture));
+    }
+}
+
+/// The disc stores road signs lying down and one digger on its roof.
+#[test]
+fn signs_and_the_digger_stand_the_right_way_up() {
+    let Some(disc) = detect_retail_install(None).disc_dir else { return };
+    let mut models = DiscModels::new(&disc);
+    for key in ["univ/TRK/BAXTER/graf_0x424c8", "univ/TRK/ANOKA/graf_0xa5688", "univ/TRK/GILROY/graf_0x7ae88"] {
+        let Some(sign) = models.read(key) else { continue };
+        let (low, high) = sign.bounds();
+        assert!(low[1].abs() < 1e-3, "{key} does not stand on its origin");
+        assert!(high[1] > high[2] - low[2] || high[1] > 1.0, "{key} is lying down: {low:?} {high:?}");
+    }
+    let digger = models.read("univ/TRK/AFTON/graf_0x1bceb8").expect("the digger");
+    let height = |tire: bool| {
+        let parts = digger.parts.iter().filter(|p| {
+            tire == p.texture.is_some_and(|t| digger.textures[t as usize].name.contains("tire"))
+        });
+        let ys: Vec<f32> = parts.flat_map(|p| &p.vertices).map(|v| v.pos[1]).collect();
+        ys.iter().sum::<f32>() / ys.len() as f32
+    };
+    assert!(height(true) < height(false), "the digger's wheels are above its body");
+}
+
+#[test]
+fn negative_library_keys_that_name_nothing_are_refused() {
+    let Some(disc) = detect_retail_install(None).disc_dir else { return };
+    let mut models = DiscModels::new(&disc);
+    for key in ["", "univ", "univ/TRK/AFTON/graf_0xzz", "univ/TRK/AFTON/graf_0x1", "univ/TRK/../AFTON/a/b", "tex/TRK/AFTON/a.mod"] {
+        assert!(models.read(key).is_none(), "{key}");
+    }
+    assert!(models.read("univ/RES/RACE/W_hayg1.mod").is_some(), "a model the game's own files lack");
 }

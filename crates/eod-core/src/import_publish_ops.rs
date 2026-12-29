@@ -1,13 +1,13 @@
 //! Custom `.obj` model import (`WF2-IMPORT-01`) and `.eodmod` Schema 2 USTAR export (`WF2-PUBLISH-01`).
 
-use crate::commands::TrackEditMode;
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use eod_formats::{
-    compose_affine_mat4, parse_obj_mesh, sha256_hex, write_eodmod_ustar, EntityKind, EntityLayer,
-    ModFileEntry, ModKind, ModManifest, SceneEntity, MOD_MANIFEST_SCHEMA,
+    compose_affine_mat4, custom_model_file, custom_model_key, import_obj_model, sha256_hex,
+    write_eodmod_ustar, EntityKind, EntityLayer, ModFileEntry, ModKind, ModManifest,
+    MOD_MANIFEST_SCHEMA, OVERSIZED_TRI_WARNING_THRESHOLD,
 };
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 impl StudioState {
     pub(crate) fn exec_import_custom_model(
@@ -15,43 +15,35 @@ impl StudioState {
         obj_path: PathBuf,
         name: String,
         layer: EntityLayer,
+        position: Option<[f32; 3]>,
     ) -> Result<CommandOutcome, StudioError> {
-        let bytes = fs::read(&obj_path)
-            .map_err(|e| StudioError::InvalidViewportParam(format!("failed reading OBJ: {e}")))?;
-        let parsed = parse_obj_mesh(&bytes)
-            .map_err(|e| StudioError::InvalidViewportParam(e.to_string()))?;
-        self.push_undo_snapshot()?;
-        let scene = self.scene.as_mut().ok_or(StudioError::NoProjectOpen)?;
-        let id = scene.next_entity_id;
-        scene.next_entity_id += 1;
-        let center = [
-            (parsed.bounds_min[0] + parsed.bounds_max[0]) * 0.5,
-            (parsed.bounds_min[1] + parsed.bounds_max[1]) * 0.5,
-            (parsed.bounds_min[2] + parsed.bounds_max[2]) * 0.5,
-        ];
-        scene.entities.push(SceneEntity {
-            id,
-            name: name.clone(),
-            kind: EntityKind::AssetProp,
-            layer,
-            asset_key: Some(format!("custom::{}", obj_path.display())),
-            transform: compose_affine_mat4(center, [0.0; 3], [1.0; 3], [0.0; 3]),
-            visible: true,
-            frozen: false,
-            retail_object: None,
-        });
-        if layer == EntityLayer::Permanent {
-            self.mark_mode_dirty(TrackEditMode::SceneEdit);
+        let bad = |e: String| StudioError::InvalidViewportParam(e);
+        let bundle = self.bundle_dir.clone().ok_or(StudioError::NoProjectOpen)?;
+        let imported = import_obj_model(&obj_path).map_err(|e| bad(e.to_string()))?;
+        let bytes = imported.model.to_bytes();
+        let key = custom_model_key(&bytes);
+        let file = custom_model_file(Some(&bundle), &key).ok_or(StudioError::NoProjectOpen)?;
+        // The name is a hash of the contents, so a file that is there is already the right one.
+        if !file.is_file() {
+            let save = |file: &Path| {
+                fs::create_dir_all(file.parent().unwrap_or(&bundle))?;
+                fs::write(file.with_extension("part"), &bytes)?;
+                fs::rename(file.with_extension("part"), file)
+            };
+            save(&file).map_err(|e| bad(format!("the model could not be saved in the project: {e}")))?;
         }
-        let warn = if parsed.oversized_warning {
-            " (WARNING: >250k tris — consider auto-decimation)"
-        } else {
-            ""
-        };
-        Ok(self.outcome(format!(
-            "Imported `{name}` (#{id}, {} tris){warn}",
-            parsed.triangles.len()
-        )))
+        let at = position.unwrap_or(imported.origin);
+        let transform = compose_affine_mat4(at, [0.0; 3], [1.0; 3], [0.0; 3]);
+        let mut outcome = self.exec_spawn_entity(name.clone(), EntityKind::AssetProp, layer, Some(key), transform)?;
+        let triangles = imported.model.triangles();
+        outcome.message = format!("Imported `{name}` ({triangles} triangles, {} pictures)", imported.model.textures.len());
+        if triangles > OVERSIZED_TRI_WARNING_THRESHOLD {
+            outcome.message += ". It has over 250,000 triangles and may slow the game down";
+        }
+        for note in &imported.notes {
+            outcome.message += &format!(". {note}");
+        }
+        Ok(outcome)
     }
 
     pub(crate) fn exec_export_eodmod_package(

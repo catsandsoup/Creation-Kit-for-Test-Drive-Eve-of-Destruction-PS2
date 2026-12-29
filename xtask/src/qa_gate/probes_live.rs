@@ -305,3 +305,46 @@ pub fn run_agent_socket_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
         ),
     }
 }
+
+/// Places a wide sample of the Asset Library in a real game and photographs it (`EOD-RETAIL-01`):
+/// nothing may be refused, and nothing may come out black.
+pub fn run_library_probe(cli: &Path, sandbox: &QaSandbox, whole: bool) -> ProbeResult {
+    const ID: &str = "eod_library_objects_show_textured_in_the_real_game";
+    let start = Instant::now();
+    let ms = || start.elapsed().as_millis() as u64;
+    if !has_game(cli, sandbox) {
+        return ProbeResult::precondition_missing(ID, "live_viewport", "EOD-RETAIL-01", ms(), NO_GAME);
+    }
+    let check = |part: usize| -> Result<(u64, u64)> {
+        let dir = sandbox.projects_dir.join(format!("library_probe_{part}"));
+        std::fs::create_dir_all(&dir)?;
+        let port = QaSandbox::pick_ephemeral_port()?;
+        let mut cmd = game_command(cli, sandbox);
+        cmd.args(["library-check", "--port", &port.to_string(), "--dir", &dir.to_string_lossy()]);
+        cmd.args(["--every", if whole { "1" } else { "15" }, "--part", &format!("{part}/3")]);
+        let out = ProcessGroupGuard::spawn(cmd)?.wait_with_timeout(Duration::from_secs(300))?;
+        ensure!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr).trim());
+        let val: Value = serde_json::from_slice(&out.stdout).context("reading library-check")?;
+        let number = |key: &str| val[key].as_u64().with_context(|| format!("no {key} in the result"));
+        ensure!(number("refused_count")? == 0, "refused: {}", val["refused"]);
+        ensure!(number("black_count")? == 0, "black: {}", val["black"]);
+        Ok((number("checked")?, number("not_seen_count")?))
+    };
+    let res = std::thread::scope(|s| {
+        let games: Vec<_> = (1..=3).map(|part| s.spawn(move || check(part))).collect();
+        games.into_iter().try_fold((0, 0), |sum, g| {
+            let (checked, unseen) = g.join().map_err(|_| anyhow::anyhow!("the check stopped"))??;
+            Ok::<_, anyhow::Error>((sum.0 + checked, sum.1 + unseen))
+        })
+    });
+    // Power lines, clear film and other hair-thin things vanish when shrunk to fit the picture.
+    match res {
+        Ok((checked, unseen)) if checked > 100 && unseen * 40 < checked => {
+            ProbeResult::pass(ID, "live_viewport", "EOD-RETAIL-01", ms(), format!("{checked} library objects shown in the real game, {unseen} too thin to see"))
+        }
+        Ok((checked, unseen)) => {
+            ProbeResult::fail(ID, "live_viewport", "EOD-RETAIL-01", ms(), format!("{unseen} of {checked} objects did not show"))
+        }
+        Err(e) => ProbeResult::fail(ID, "live_viewport", "EOD-RETAIL-01", ms(), e.to_string()),
+    }
+}

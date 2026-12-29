@@ -18,6 +18,7 @@ use std::time::Instant;
 pub const REGISTERED_QA_PROBES: &[&str] = &[
     "wf2_start_project_lifecycle",
     "eod_retail_catalog_sanity",
+    "eod_library_objects_show_textured_in_the_real_game",
     "wf2_edit_scene_skew_and_clean_chaos",
     "wf2_view_tools_drop_forge_and_ruler",
     "wf2_terrain_paint_sculpt_holes_and_eodtdlt1",
@@ -162,6 +163,7 @@ pub fn run(root: &Path, args: &[String]) -> Result<()> {
             // Lane 5: Live eod Stripped-Env Viewport + Freecam + F4 + Input Socket + Hybrid Delta
             results.extend(probes_live::run_live_viewport_lane(&cli, &sandbox));
             results.push(probes_live::run_live_delta_probe(&cli, &sandbox));
+            results.push(probes_live::run_library_probe(&cli, &sandbox, release_mode));
             results.push(probes_live::run_live_mp_lobby_probe(&cli));
             results.push(probes_live::run_agent_socket_probe(&cli, &sandbox));
         }

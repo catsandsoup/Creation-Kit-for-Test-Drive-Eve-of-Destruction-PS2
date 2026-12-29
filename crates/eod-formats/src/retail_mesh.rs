@@ -167,7 +167,10 @@ pub fn parse_scene_graph(data: &[u8], include_lod_siblings: bool) -> Option<Deco
                             && (model_off as usize) < data.len()
                             && !seen_models.contains_key(&model_off)
                         {
-                            if let Some(dm) = decode_scene_model(data, model_off, subtype) {
+                            if let Some(mut dm) = decode_scene_model(data, model_off, subtype) {
+                                if let Some(turn) = upright_turn(data, m, &dm) {
+                                    turn_model(&mut dm, turn);
+                                }
                                 if !dm.parts.is_empty() {
                                     seen_models.insert(model_off, out.unique_models.len());
                                     out.unique_models.push(dm);
@@ -185,6 +188,32 @@ pub fn parse_scene_graph(data: &[u8], include_lod_siblings: bool) -> Option<Deco
         }
     }
     Some(out)
+}
+
+/// Models that are not stored the way they stand on the track: how to turn them (columns of a matrix).
+fn upright_turn(data: &[u8], record: usize, model: &DecodedModel) -> Option<[[f32; 3]; 3]> {
+    const DYNO: u32 = 3;
+    const NEVER_USED: u32 = u32::MAX;
+    if model.subtype == DYNO && record + 0x5C <= data.len() {
+        // Ones the disc never uses have no matrix. They are stored with z pointing down.
+        if rd_u32(data, record + 0x2C) == NEVER_USED {
+            return Some([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]]);
+        }
+        let turn = [0, 1, 2].map(|col| [0, 1, 2].map(|row| rd_f32(data, record + 0x38 + (col * 3 + row) * 4)));
+        return turn.iter().flatten().all(|v| v.is_finite()).then_some(turn);
+    }
+    // Afton's unused digger lies on its roof.
+    let digger = model.model_offset == 0x1b_ceb8 && model.parts.first().is_some_and(|p| p.texture == "5-scoop2.tex");
+    digger.then_some([[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]])
+}
+
+fn turn_model(model: &mut DecodedModel, turn: [[f32; 3]; 3]) {
+    let apply = |p: [f32; 3]| [0, 1, 2].map(|r| turn[0][r] * p[0] + turn[1][r] * p[1] + turn[2][r] * p[2]);
+    for v in model.parts.iter_mut().flat_map(|p| &mut p.vertices) {
+        v.pos = apply(v.pos);
+        v.normal = apply(v.normal);
+    }
+    compute_model_bounds(model);
 }
 
 pub fn recenter_model_to_base_origin(model: &mut DecodedModel) {

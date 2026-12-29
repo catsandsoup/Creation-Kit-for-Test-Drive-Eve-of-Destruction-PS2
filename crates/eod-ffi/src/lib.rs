@@ -176,10 +176,10 @@ pub unsafe extern "C" fn eod_studio_live_json(
             Err(e) => to_c_json(err_envelope(&e.to_string())),
         };
     }
-    let environment = h
+    let (environment, bundle) = h
         .state
         .lock()
-        .map(|st| st.active_environment())
+        .map(|st| (st.active_environment(), st.bundle_dir().map(std::path::Path::to_path_buf)))
         .unwrap_or_default();
     let Ok(mut sup) = h.supervisor.lock() else {
         return to_c_json(err_envelope("supervisor mutex poisoned"));
@@ -206,7 +206,7 @@ pub unsafe extern "C" fn eod_studio_live_json(
                 .lock()
                 .map(|mut st| st.take_pending_deltas())
                 .unwrap_or_default();
-            match sup.flush_deltas(&deltas) {
+            match sup.flush_deltas(bundle.as_deref(), &deltas) {
                 Ok(report) => return to_c_json(FfiEnvelope { ok: true, data: Some(report), error: None }),
                 Err(e) => return to_c_json(err_envelope(&e)),
             }
@@ -223,7 +223,7 @@ pub unsafe extern "C" fn eod_studio_live_json(
                 })
                 .into_iter()
                 .collect::<Vec<_>>();
-            match sup.flush_deltas(&resync) {
+            match sup.flush_deltas(bundle.as_deref(), &resync) {
                 Ok(report) => return to_c_json(FfiEnvelope { ok: true, data: Some(report), error: None }),
                 Err(e) => return to_c_json(err_envelope(&e)),
             }

@@ -8,6 +8,7 @@ use eod_core::LiveDeltaOp;
 use eod_formats::{EntityKind, SceneEntity};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// The first use of a retail archive loads its models, which takes the game a moment.
@@ -71,6 +72,14 @@ pub fn flush_deltas_over_client(
     let (ops, coalesced_count) = coalesce_deltas(deltas);
     let mut report = DeltaSyncReport { coalesced_count, ..Default::default() };
     let load_timeout = timeout.max(LOAD_TIMEOUT);
+
+    let models = ops.iter().flat_map(|op| match op {
+        LiveDeltaOp::EntitySpawn { entity } => std::slice::from_ref(entity),
+        LiveDeltaOp::EntityBatchSpawn { entities } | LiveDeltaOp::FullResync { entities, .. } => entities,
+        _ => &[],
+    });
+    let models = models.filter(|e| e.retail_object.is_none()).filter_map(|e| e.asset_key.as_deref());
+    client.supply_models(models, load_timeout)?;
 
     for op in &ops {
         let (request, count, wait) = match op {
@@ -137,13 +146,14 @@ fn resync_request(environment: &str, entities: &[SceneEntity], removed_retail: &
 }
 
 impl EodSupervisor {
-    /// Sends pending edits to the running game (zero track reload).
-    pub fn flush_deltas(&self, deltas: &[LiveDeltaOp]) -> Result<DeltaSyncReport, String> {
+    /// Sends pending edits of the project at `bundle` to the running game (zero track reload).
+    pub fn flush_deltas(&self, bundle: Option<&Path>, deltas: &[LiveDeltaOp]) -> Result<DeltaSyncReport, String> {
         if deltas.is_empty() {
             return Ok(DeltaSyncReport::default());
         }
         let link = self.game_link();
         let mut cli = link.lock().map_err(|_| "live client lock poisoned".to_string())?;
+        cli.set_project_folder(bundle);
         flush_deltas_over_client(&mut cli, deltas, Duration::from_millis(1500))
             .map_err(|e| e.to_string())
     }

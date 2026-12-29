@@ -64,6 +64,32 @@ pub fn draw_model(
     textures: &HashMap<String, DecodedTexture>,
     size: u32,
 ) -> Option<DecodedTexture> {
+    draw(model, textures, size, false).or_else(|| {
+        // Only a painted shadow, or something just as faint: show its shape in plain grey.
+        let used: Vec<String> = model.parts.iter().map(texture_name).collect();
+        let mut textures: HashMap<_, _> =
+            used.into_iter().filter_map(|n| Some((n.clone(), textures.get(&n)?.clone()))).collect();
+        for t in textures.values_mut().filter(|t| t.alpha_kind != "opaque") {
+            let most = t.rgba.iter().skip(3).step_by(4).copied().max().unwrap_or(0).max(1);
+            for p in t.rgba.chunks_exact_mut(4) {
+                p[3] = (u16::from(p[3]) * 230 / u16::from(most)) as u8;
+                if p[..3].iter().all(|c| *c < 90) {
+                    p[..3].fill(90);
+                }
+            }
+        }
+        draw(model, &textures, size, true)
+    })
+}
+
+fn draw(
+    model: &DecodedModel,
+    textures: &HashMap<String, DecodedTexture>,
+    size: u32,
+    shadows: bool,
+) -> Option<DecodedTexture> {
+    // Shadows painted on the ground are not part of the object.
+    let shown = |p: &DecodedPart| shadows || texture_name(p) != "shadow";
     let corners: Vec<[f32; 3]> = model.parts.iter().filter(|p| shown(p)).flat_map(corner_points).collect();
     let (mut low, mut high) = ([f32::MAX; 2], [f32::MIN; 2]);
     for p in &corners {
@@ -120,11 +146,6 @@ pub fn draw_model(
 
 fn texture_name(part: &DecodedPart) -> String {
     part.texture.to_ascii_lowercase().trim_end_matches(".tex").to_string()
-}
-
-/// Shadows painted on the ground are not part of the object.
-fn shown(part: &DecodedPart) -> bool {
-    texture_name(part) != "shadow"
 }
 
 fn corner_points(part: &DecodedPart) -> impl Iterator<Item = [f32; 3]> + '_ {

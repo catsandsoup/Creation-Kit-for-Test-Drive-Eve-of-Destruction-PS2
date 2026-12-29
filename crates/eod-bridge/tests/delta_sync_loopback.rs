@@ -43,7 +43,7 @@ fn prop(id: u64, layer: EntityLayer) -> SceneEntity {
 
 #[test]
 fn edits_reach_the_game_in_order_without_reloading_the_track() {
-    let (port, server) = game(5, |req| match req["cmd"].as_str() {
+    let (port, server) = game(6, |req| match req["cmd"].as_str() {
         Some("entity.spawn_batch") => json!({"ok": true, "applied": 3000, "failed": 0, "problems": []}),
         _ => json!({"ok": true}),
     });
@@ -81,20 +81,21 @@ fn edits_reach_the_game_in_order_without_reloading_the_track() {
 
     let sent = server.join().unwrap();
     let cmds: Vec<&str> = sent.iter().filter_map(|r| r["cmd"].as_str()).collect();
-    assert_eq!(cmds, ["entity.spawn", "entity.transform", "entity.spawn_batch", "chaos.clean", "scene.resync"]);
-    assert_eq!(sent[1]["transform"][12], 12.0, "only the newest drag position travels");
+    // The game is asked once whether it has the model, not once per object.
+    assert_eq!(cmds, ["model.have", "entity.spawn", "entity.transform", "entity.spawn_batch", "chaos.clean", "scene.resync"]);
+    assert_eq!(sent[2]["transform"][12], 12.0, "only the newest drag position travels");
     // An untouched retail object is named to the game but not placed a second time.
-    assert_eq!(sent[4]["environment"], "ANOKA");
+    assert_eq!(sent[5]["environment"], "ANOKA");
     // Folders stay in the editor; invisible barriers are solid in the game, so they travel.
-    let ids: Vec<_> = sent[4]["entities"].as_array().unwrap().iter().map(|e| e["id"].clone()).collect();
+    let ids: Vec<_> = sent[5]["entities"].as_array().unwrap().iter().map(|e| e["id"].clone()).collect();
     assert_eq!(ids, [json!(1), json!(9)]);
-    assert_eq!(sent[4]["retail_ids"], json!([7, 0x123c18]));
-    assert_eq!(sent[4]["removed_retail"], json!([0x2af0]));
+    assert_eq!(sent[5]["retail_ids"], json!([7, 0x123c18]));
+    assert_eq!(sent[5]["removed_retail"], json!([0x2af0]));
 }
 
 #[test]
 fn negative_refused_edits_are_never_reported_as_applied() {
-    let (port, server) = game(4, |req| match req["cmd"].as_str() {
+    let (port, server) = game(5, |req| match req["cmd"].as_str() {
         Some("entity.spawn") => json!({"ok": false, "error": "Unknown command: entity.spawn"}),
         Some("entity.spawn_batch") => json!({"ok": false, "applied": 1, "failed": 1, "error": "The game has no model for x",
             "problems": [{"entity_id": 3, "error": "The game has no model for x"}]}),
@@ -114,7 +115,7 @@ fn negative_refused_edits_are_never_reported_as_applied() {
 
     assert!(pick_world(&link, 0.5, 0.5, &[]).unwrap_err().contains("not drawn"));
     assert!(pick_world(&link, 1.5, 0.5, &[]).is_err());
-    assert_eq!(server.join().unwrap().len(), 4);
+    assert_eq!(server.join().unwrap().len(), 5);
 }
 
 /// Camera rows recorded from the running game (Anoka, free camera).
@@ -178,4 +179,35 @@ fn negative_delta_codec_rejects_corrupt_eodb_magic_oversized_batch_and_nan_mat4(
         decode_batch_spawn_binary(&oversized),
         Err(DeltaCodecError::BatchTooLarge(999_999))
     );
+}
+
+/// A player's model goes to the game as a file from the project, again after every reconnect.
+#[test]
+fn imported_models_are_handed_to_the_game_before_they_are_placed() {
+    let key = eod_formats::custom_model_key(b"model");
+    let bundle = std::env::temp_dir().join(format!("eod_model_supply_{}", std::process::id()));
+    let file = eod_formats::custom_model_file(Some(&bundle), &key).unwrap();
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, b"model").unwrap();
+    let entity = SceneEntity { asset_key: Some(key.clone()), ..prop(1, EntityLayer::Permanent) };
+    let deltas = [LiveDeltaOp::EntitySpawn { entity }];
+    let wait = Duration::from_secs(2);
+    let answer = |req: &Value| match req["cmd"].as_str() {
+        Some("model.have") => json!({"ok": true, "missing": req["keys"]}),
+        _ => json!({"ok": true}),
+    };
+
+    let (port, server) = game(4, answer);
+    let mut client = LiveLinkClient::new(port);
+    client.set_project_folder(Some(&bundle));
+    flush_deltas_over_client(&mut client, &deltas, wait).unwrap();
+    flush_deltas_over_client(&mut client, &deltas, wait).unwrap();
+    let sent = server.join().unwrap();
+    let cmds: Vec<&str> = sent.iter().filter_map(|r| r["cmd"].as_str()).collect();
+    assert_eq!(cmds, ["model.have", "model.load", "entity.spawn", "entity.spawn"]);
+    assert_eq!((sent[1]["asset_key"].as_str(), sent[1]["path"].as_str()), (Some(key.as_str()), file.to_str()));
+
+    // A key that tries to leave the project is no model at all.
+    assert!(eod_formats::custom_model_file(Some(&bundle), "custom/../../etc/passwd").is_none());
+    std::fs::remove_dir_all(&bundle).unwrap();
 }

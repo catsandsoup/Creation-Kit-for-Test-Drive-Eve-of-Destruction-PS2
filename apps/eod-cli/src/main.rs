@@ -1,5 +1,6 @@
 //! Headless CLI proving 100% of `StudioCommand`s execute with zero GUI/GPU dependencies.
 
+mod library_check;
 mod live_delta_cli;
 mod live_edit_smoke;
 
@@ -44,6 +45,7 @@ fn main() -> Result<()> {
         "live-mode" => cmd_live_mode(&args[1..]),
         "live-freecam" => cmd_live_freecam(&args[1..]),
         "live-smoke" => cmd_live_smoke(&args[1..]),
+        "library-check" => library_check::cmd_library_check(&args[1..]),
         "live-edit-smoke" => live_edit_smoke::cmd_live_edit_smoke(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();

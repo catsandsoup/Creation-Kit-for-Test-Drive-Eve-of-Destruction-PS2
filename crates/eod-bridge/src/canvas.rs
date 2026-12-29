@@ -13,6 +13,7 @@ use eod_core::{align_mat4_up, SelectionDisplayMode, StudioCommand, StudioState, 
 use eod_formats::{Mat4, SceneEntity};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -123,6 +124,8 @@ impl Canvas {
     /// Runs one mouse action. The studio is never locked while waiting for the game.
     pub fn run(&self, op: CanvasOp, studio: &Mutex<StudioState>, link: &GameLink) -> Result<CanvasReply, String> {
         let mut me = self.0.lock().map_err(|_| "canvas lock poisoned".to_string())?;
+        let bundle = lock(studio)?.bundle_dir().map(Path::to_path_buf);
+        link.lock().map_err(|_| "live client lock poisoned".to_string())?.set_project_folder(bundle.as_deref());
         let mut reply = CanvasReply::default();
         match op {
             CanvasOp::Hover { u, v } => {

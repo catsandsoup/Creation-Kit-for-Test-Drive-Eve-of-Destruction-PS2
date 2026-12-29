@@ -9,6 +9,7 @@ pub mod delta_codec;
 pub mod frame_stream;
 pub mod input_socket;
 mod launch_env;
+mod live_models;
 pub mod live_cars;
 pub mod live_link;
 pub mod live_sync;

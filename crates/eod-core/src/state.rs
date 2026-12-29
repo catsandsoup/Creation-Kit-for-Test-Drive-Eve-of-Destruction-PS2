@@ -355,8 +355,8 @@ impl StudioState {
             StudioCommand::PlaceObjectsAlongSpline { spline_id, asset_key, spacing_m, lateral_offset_m, layer } => {
                 self.exec_place_objects_along_spline(spline_id, asset_key, spacing_m, lateral_offset_m, layer)
             }
-            StudioCommand::ImportCustomModel { obj_path, name, layer } => {
-                self.exec_import_custom_model(obj_path, name, layer)
+            StudioCommand::ImportCustomModel { obj_path, name, layer, position } => {
+                self.exec_import_custom_model(obj_path, name, layer, position)
             }
             StudioCommand::ExportEodModPackage { out_path, mod_id, kind, retail_refs } => {
                 self.exec_export_eodmod_package(out_path, mod_id, kind, retail_refs)

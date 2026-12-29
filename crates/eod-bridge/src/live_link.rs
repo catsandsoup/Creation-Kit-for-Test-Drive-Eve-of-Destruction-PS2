@@ -1,5 +1,6 @@
 //! Length-prefixed JSON-over-TCP client for `eod-recomp` Live Link (`127.0.0.1:47777`).
 
+use crate::live_models::ModelSupply;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -53,15 +54,30 @@ pub enum LiveLinkError {
 pub struct LiveLinkClient {
     port: u16,
     stream: Option<TcpStream>,
+    pub(crate) models: ModelSupply,
 }
 
 impl LiveLinkClient {
     pub fn new(port: u16) -> Self {
-        Self { port, stream: None }
+        Self { port, stream: None, models: ModelSupply::default() }
     }
 
     pub fn disconnect(&mut self) {
         self.stream = None;
+    }
+
+    /// Opens the connection if it is not open.
+    pub(crate) fn connect(&mut self, timeout: Duration) -> Result<(), LiveLinkError> {
+        if self.stream.is_none() {
+            let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
+            let s = TcpStream::connect_timeout(&addr, timeout)
+                .map_err(|source| LiveLinkError::Connect { port: self.port, source })?;
+            let _ = s.set_nodelay(true);
+            self.stream = Some(s);
+            // Another game may answer now, so ask it again which models it has.
+            self.models.forget();
+        }
+        Ok(())
     }
 
     pub fn send_request(
@@ -83,18 +99,7 @@ impl LiveLinkClient {
             return Err(LiveLinkError::InvalidFrameLength(bytes.len()));
         }
         for attempt in 0..2 {
-            if self.stream.is_none() {
-                let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
-                let s = TcpStream::connect_timeout(&addr, timeout)
-                    .map_err(|source| LiveLinkError::Connect {
-                        port: self.port,
-                        source,
-                    })?;
-                let _ = s.set_nodelay(true);
-                s.set_read_timeout(Some(timeout))?;
-                s.set_write_timeout(Some(timeout))?;
-                self.stream = Some(s);
-            }
+            self.connect(timeout)?;
             if let Some(ref mut s) = self.stream {
                 let _ = s.set_read_timeout(Some(timeout));
                 let _ = s.set_write_timeout(Some(timeout));

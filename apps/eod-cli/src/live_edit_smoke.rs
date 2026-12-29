@@ -19,24 +19,63 @@ const PROP: &str = "univ/TRK/HOMEBASE/graf_0x196918";
 const PROP_HEIGHT: f32 = 3.09;
 const PROP_COUNT: usize = 3000;
 
-struct Session {
-    studio: Mutex<StudioState>,
-    canvas: Canvas,
-    game: EodSupervisor,
-    link: GameLink,
+pub struct Session {
+    pub studio: Mutex<StudioState>,
+    pub canvas: Canvas,
+    pub game: EodSupervisor,
+    pub link: GameLink,
 }
 
 impl Session {
+    /// Opens a throwaway Afton project in a game of its own, paused.
+    pub fn start(dir: PathBuf, port: u16) -> Result<Self> {
+        let mut studio = StudioState::new();
+        studio.dispatch(StudioCommand::CreateProject {
+            parent_dir: dir,
+            project_name: "LiveEditSmoke".into(),
+            description: String::new(),
+            author: "QA".into(),
+            version: "1.0.0".into(),
+            first_track_name: "Track1".into(),
+            game_mode: GameMode::Racing,
+            weather: WeatherPreset::SameAsTemplate,
+            origin: TrackOrigin::Template {
+                environment: "AFTON".into(),
+                route: String::new(),
+                copy_placed_objects: true,
+                copy_foliage_paint: false,
+            },
+        })?;
+
+        let mut game = EodSupervisor::new(port);
+        let status = game.connect_or_launch(&studio.active_environment()).map_err(anyhow::Error::msg)?;
+        ensure!(status.port == port, "port {port} is in use by another program");
+        let start = Instant::now();
+        loop {
+            let status = game.poll_status();
+            ensure!(!status.crashed, "the game stopped: {:?} {:?}", status.last_error, status.stderr_tail);
+            if status.connected {
+                ensure!(status.sim_mode == SimMode::EditPaused, "editing must start paused");
+                break;
+            }
+            ensure!(start.elapsed() < Duration::from_secs(40), "the game did not show the track in 40 s");
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        let link = game.game_link();
+        Ok(Session { studio: Mutex::new(studio), canvas: Canvas::default(), game, link })
+    }
+
     fn canvas(&self, op: CanvasOp) -> Result<CanvasReply> {
         self.canvas.run(op, &self.studio, &self.link).map_err(anyhow::Error::msg)
     }
 
-    fn edit(&self, command: StudioCommand) -> Result<DeltaSyncReport> {
+    pub fn edit(&self, command: StudioCommand) -> Result<DeltaSyncReport> {
         let mut studio = self.studio.lock().expect("studio lock");
         studio.dispatch(command)?;
         let deltas = studio.take_pending_deltas();
+        let bundle = studio.bundle_dir().map(std::path::Path::to_path_buf);
         drop(studio);
-        self.game.flush_deltas(&deltas).map_err(anyhow::Error::msg)
+        self.game.flush_deltas(bundle.as_deref(), &deltas).map_err(anyhow::Error::msg)
     }
 
     fn entity_at_center(&self) -> Result<Option<u64>> {
@@ -63,48 +102,14 @@ pub fn cmd_live_edit_smoke(args: &[String]) -> Result<()> {
     let flag = |name: &str| args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone());
     let dir = PathBuf::from(flag("--dir").context("missing required flag `--dir`")?);
     let port: u16 = flag("--port").context("missing required flag `--port`")?.parse()?;
-
-    let mut studio = StudioState::new();
-    studio.dispatch(StudioCommand::CreateProject {
-        parent_dir: dir,
-        project_name: "LiveEditSmoke".into(),
-        description: String::new(),
-        author: "QA".into(),
-        version: "1.0.0".into(),
-        first_track_name: "Track1".into(),
-        game_mode: GameMode::Racing,
-        weather: WeatherPreset::SameAsTemplate,
-        origin: TrackOrigin::Template {
-            environment: "AFTON".into(),
-            route: String::new(),
-            copy_placed_objects: true,
-            copy_foliage_paint: false,
-        },
-    })?;
-
-    let mut game = EodSupervisor::new(port);
-    let status = game.connect_or_launch(&studio.active_environment()).map_err(anyhow::Error::msg)?;
-    ensure!(status.port == port, "port {port} is in use by another program");
-    let start = Instant::now();
-    loop {
-        let status = game.poll_status();
-        ensure!(!status.crashed, "the game stopped: {:?} {:?}", status.last_error, status.stderr_tail);
-        if status.connected {
-            ensure!(status.sim_mode == SimMode::EditPaused, "editing must start paused");
-            break;
-        }
-        ensure!(start.elapsed() < Duration::from_secs(40), "the game did not show the track in 40 s");
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    let link = game.game_link();
-    let mut s = Session { studio: Mutex::new(studio), canvas: Canvas::default(), game, link };
+    let mut s = Session::start(dir, port)?;
     println!("{}", serde_json::to_string_pretty(&check(&mut s, port)?)?);
     Ok(())
 }
 
 fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     let whole = s.studio.lock().expect("studio lock").build_full_resync_delta().context("no scene")?;
-    let sync = s.game.flush_deltas(&[whole]).map_err(anyhow::Error::msg)?;
+    let sync = s.game.flush_deltas(None, &[whole]).map_err(anyhow::Error::msg)?;
     ensure!(sync.failed_count == 0, "scene sync failed: {:?}", sync.problems);
 
     // An open, level spot near the start line.
@@ -160,6 +165,8 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     let bad = s.edit(spawn("univ/TRK/ANOKA/graf_0x1", [spot[0] + 5.0, spot[1], spot[2]]))?;
     ensure!((bad.applied_count, bad.failed_count) == (0, 1), "an unknown model was reported as placed");
     s.edit(StudioCommand::Undo)?;
+
+    check_custom_model(s, port, spot)?;
 
     let items = (0..PROP_COUNT)
         .map(|i| BatchSpawnItem {
@@ -235,4 +242,36 @@ fn spawn(asset_key: &str, p: [f32; 3]) -> StudioCommand {
         asset_key: Some(asset_key.into()),
         transform: compose_affine_mat4(p, [0.0; 3], [1.0; 3], [0.0; 3]),
     }
+}
+
+/// A player's own model must reach the game with its colours: red towards us, green on top.
+fn check_custom_model(s: &Session, port: u16, spot: [f32; 3]) -> Result<()> {
+    // High up, clear of everything on the track.
+    let spot = [spot[0], spot[1] + 60.0, spot[2]];
+    let folder = s.studio.lock().expect("studio lock").bundle_dir().context("no project")?.to_path_buf();
+    let (obj, mtl) = (folder.join("smoke_box.obj"), folder.join("smoke_box.mtl"));
+    std::fs::write(&mtl, "newmtl red\nKd 1 0 0\nnewmtl green\nKd 0 1 0\n")?;
+    let corners = "v -4 0 -4\nv 4 0 -4\nv 4 0 4\nv -4 0 4\nv -4 5 -4\nv 4 5 -4\nv 4 5 4\nv -4 5 4\n";
+    let faces = "usemtl red\nf 4 3 7 8\nf 2 1 5 6\nf 3 2 6 7\nf 1 4 8 5\nusemtl green\nf 5 8 7 6\n";
+    std::fs::write(&obj, format!("mtllib smoke_box.mtl\n{corners}{faces}"))?;
+    let made = s.edit(StudioCommand::ImportCustomModel {
+        obj_path: obj,
+        name: "Smoke Box".into(),
+        layer: EntityLayer::Chaos,
+        position: Some(spot),
+    })?;
+    ensure!(made.failed_count == 0, "the game refused an imported model: {:?}", made.problems);
+    s.look_at(port, [spot[0], spot[1] + 1.0, spot[2]])?;
+    ensure!(s.entity_at_center()?.is_some(), "the cursor does not find the imported model");
+    let photo = s.photo()?;
+    let at = |u: f32, v: f32| {
+        let i = ((v * photo.height as f32) as u32 * photo.width + (u * photo.width as f32) as u32) as usize * 4;
+        [0, 1, 2].map(|c| i32::from(photo.rgba[i + c]))
+    };
+    let middle = at(0.5, 0.5);
+    ensure!(middle[0] > 60 && middle[0] > 2 * middle[1], "the imported model is not red in front: {middle:?}");
+    let greens = (0..50).filter(|v| { let p = at(0.5, *v as f32 / 100.0); p[1] > 60 && p[1] > 2 * p[0] }).count();
+    ensure!(greens > 0, "the imported model has no green top");
+    s.edit(StudioCommand::CleanChaos)?;
+    Ok(())
 }

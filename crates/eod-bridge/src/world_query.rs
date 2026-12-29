@@ -131,6 +131,10 @@ pub fn ground_heights(link: &GameLink, points: &[[f32; 2]], from_y: f32) -> Resu
 
 /// Shows a see-through copy of an asset where it would land. `None` takes it away.
 pub fn preview_asset(link: &GameLink, preview: Option<(&str, Mat4)>) -> Result<(), String> {
+    if let Some((key, _)) = preview {
+        let mut client = link.lock().map_err(|_| "live client lock poisoned".to_string())?;
+        client.supply_models(std::iter::once(key), PREVIEW_TIMEOUT).map_err(|e| e.to_string())?;
+    }
     let request = match preview {
         Some((key, transform)) => json!({"cmd": "entity.preview", "asset_key": key, "transform": transform}),
         None => json!({"cmd": "entity.preview"}),

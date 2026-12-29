@@ -240,9 +240,12 @@ pass_criteria = [
 ]
 verify_tests = [
     "imported_obj_auto_bvh_under_50ms",
+    "obj_keeps_its_pictures_and_faces_the_right_way",
+    "imported_models_are_handed_to_the_game_before_they_are_placed",
 ]
 negative_tests = [
     "negative_import_rejects_corrupt_obj_without_panicking",
+    "negative_missing_pictures_are_reported_not_hidden",
 ]
 qa_probes = [
     "wf2_import_obj_and_publish_eodmod_schema2",
@@ -371,15 +374,21 @@ verify_tests = [
     "synthetic_direct_rgba_tex_decodes_and_exports_png_thumbnail",
     "model_picture_shows_the_textured_object_with_near_parts_in_front",
     "real_track_objects_all_get_pictures",
+    "signs_and_the_digger_stand_the_right_way_up",
+    "an_object_that_is_only_a_shadow_still_has_a_picture",
+    "model_file_survives_a_round_trip",
     "synthetic_rst0_archive_parses_and_verifies_crc",
     "real_local_retail_disc_indexes_all_templates_models_skies_and_textures",
 ]
 negative_tests = [
     "truncated_and_corrupt_rst0_tex_and_graf_return_errors_without_panicking",
     "broken_or_empty_models_give_no_picture_and_never_panic",
+    "negative_library_keys_that_name_nothing_are_refused",
+    "negative_damaged_model_files_are_refused",
 ]
 qa_probes = [
     "eod_retail_catalog_sanity",
+    "eod_library_objects_show_textured_in_the_real_game",
 ]
 human_signoff = false
 

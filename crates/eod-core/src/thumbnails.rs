@@ -43,7 +43,9 @@ fn file_safe(name: &str) -> String {
 /// The first object asked for from an archive draws the whole archive, since reading it is the slow part.
 fn object_picture(disc: &Path, pictures: &Path, archive_rel: &str, key: &str) -> Result<PathBuf, String> {
     let member = key.splitn(4, '/').nth(3).ok_or_else(|| format!("`{key}` is not a retail object"))?;
-    let dir = pictures.join("objects").join(file_safe(archive_rel));
+    // Pictures from before models were turned upright.
+    let _ = fs::remove_dir_all(pictures.join("objects"));
+    let dir = pictures.join("objects_2").join(file_safe(archive_rel));
     let done = dir.join("done");
     if !done.is_file() {
         let archive = Rst0Archive::open(&disc.join(archive_rel), false).map_err(|e| e.to_string())?;

@@ -362,6 +362,8 @@ impl EodSupervisor {
                                 cli.apply_sim_mode(self.sim_mode, Duration::from_millis(400)).is_ok();
                         }
                     }
+                    // Until the game has let go of its own camera, edits would show in a moving race.
+                    let ready = ready && (self.sim_mode == SimMode::Drive || self.freecam_auto_enabled);
                     (ready, t.renderer_backend, t.map_name, t.camera_pos)
                 }
                 _ => (false, "plume_vulkan".to_string(), String::new(), None),
@@ -419,6 +421,11 @@ impl EodSupervisor {
             (Some((t0, a)), Some((t1, b))) if b >= a => (b - a) as f32 / (t1 - t0).as_secs_f32().max(1e-3),
             _ => 0.0,
         }
+    }
+
+    /// Where the game leaves its finished pictures.
+    pub fn frame_stream_path(&self) -> &std::path::Path {
+        &self.frame_stream_path
     }
 
     pub fn stop(&mut self) {

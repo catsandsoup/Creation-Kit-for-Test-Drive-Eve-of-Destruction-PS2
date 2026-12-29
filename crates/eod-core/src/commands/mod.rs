@@ -315,6 +315,9 @@ pub enum StudioCommand {
         obj_path: PathBuf,
         name: String,
         layer: EntityLayer,
+        /// Where the middle of its base goes. Left out, it stays where the file has it.
+        #[serde(default)]
+        position: Option<[f32; 3]>,
     },
     /// ledger: WF2-PUBLISH-01
     ExportEodModPackage {
