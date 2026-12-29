@@ -164,3 +164,55 @@ pub fn cmd_agent_smoke(args: &[String]) -> Result<()> {
     );
     Ok(())
 }
+
+/// Headless smoke test for `PLAT-PLUGIN-01` (PluginHost + drop-in importer sandbox).
+pub fn cmd_plugin_smoke(args: &[String]) -> Result<()> {
+    let dir = PathBuf::from(require_flag(args, "--dir")?);
+    let mut studio = StudioState::new();
+    let out = studio.dispatch(StudioCommand::CreateProject {
+        parent_dir: dir,
+        project_name: "PluginSmoke".into(),
+        description: String::new(),
+        author: "QA".into(),
+        version: "1.0.0".into(),
+        first_track_name: "Track1".into(),
+        game_mode: eod_formats::GameMode::Racing,
+        weather: eod_formats::WeatherPreset::BrightDay,
+        origin: eod_formats::TrackOrigin::Blank {
+            initial_ground_plane: eod_formats::InitialGroundPlanePreset::Km5,
+        },
+    })?;
+    let bundle = out.bundle_dir.expect("bundle_dir");
+
+    let mut host = eod_plugin_api::PluginHost::new();
+    host.register(Box::new(eod_plugin_api::ReferenceChaosAuditPlugin::default()));
+    let hook_out = host.dispatch_hook(&eod_plugin_api::PluginHookContext {
+        hook: eod_plugin_api::LifecycleHook::OnValidate,
+        project_name: "PluginSmoke".into(),
+        active_track_id: "track_1".into(),
+        entity_count: 1,
+        chaos_count: 1,
+    })?;
+
+    let script = r#"cat > "$EOD_IMPORTER_RESULT_JSON" <<'EOF'
+{"schema_version":1,"job_id":"qa_imp","source_format":"foreign_obj","commands":[{"cmd":"spawn_entity","name":"SandboxedProp","kind":"asset_prop","layer":"permanent","asset_key":"obj::ramp"}]}
+EOF"#;
+    let report = eod_plugin_api::stage_and_run_importer(
+        &bundle,
+        "qa_imp",
+        std::path::Path::new("/bin/sh"),
+        &["-c", script],
+        Duration::from_secs(3),
+        &mut studio,
+    )?;
+
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "ok": report.commands_applied == 1 && hook_out.len() == 1,
+            "commands_applied": report.commands_applied,
+            "webhooks_logged": host.webhook_log().len(),
+        }))?
+    );
+    Ok(())
+}

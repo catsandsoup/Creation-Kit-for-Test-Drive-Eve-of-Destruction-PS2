@@ -29,6 +29,7 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",
     "eod_live_mp_director_lobby_sync",
     "plat_agent_socket_mcp_and_bak_registration",
+    "plat_plugin_host_and_importer_sandbox",
     "macos_bundle_dylib_plist_and_smoke",
 ];
 

@@ -408,15 +408,22 @@ title = "Sandboxed WASM Plugin Host, Webhooks & Drop-In Importer Sandbox (Agent-
 platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#6"
 crates = ["eod-plugin-api", "eod-bridge"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "core"
 pass_criteria = [
     "Golden round-trip: WASM plugin DTOs and .eodproj/importers/<job>/ (work/ + control/) staging manifests serialize/deserialize losslessly.",
     "Atomic Undo/Redo: failed, cancelled, timed-out, or schema-invalid importer subprocesses leave zero orphan child processes and never partially mutate .eodproj; successful live imports are 1-step undoable.",
     "Headless eod-cli parity: reference WASM plugin, webhook, and stripped-API-key subprocess sandbox execute via eod-cli with zero GUI.",
 ]
-verify_tests = []
-negative_tests = []
+verify_tests = [
+    "plugin_host_hooks_and_importer_sandbox_commit_atomically",
+]
+negative_tests = [
+    "negative_failed_timed_out_or_invalid_importer_leaves_zero_project_mutation",
+]
+qa_probes = [
+    "plat_plugin_host_and_importer_sandbox",
+]
 human_signoff = false
 
 [[item]]

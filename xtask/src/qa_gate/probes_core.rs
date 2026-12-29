@@ -307,6 +307,25 @@ pub fn run_cli_authoring_lane(cli: &Path, sandbox: &QaSandbox) -> Vec<ProbeResul
             },
         );
         results.push(p7);
+
+        // Probe 8: PLAT-PLUGIN-01 (WASM PluginHost + Drop-In Importer Sandbox)
+        let p8 = run_timed(
+            "plat_plugin_host_and_importer_sandbox",
+            "cli_authoring",
+            "PLAT-PLUGIN-01",
+            || {
+                let dir = sandbox.projects_dir.join("plugin_probe");
+                std::fs::create_dir_all(&dir)?;
+                let val = run_cli_json(cli, &["plugin-smoke", "--dir", &dir.to_string_lossy()])?;
+                ensure!(val["ok"].as_bool() == Some(true), "plugin-smoke reported ok=false");
+                Ok(format!(
+                    "PluginHost hooks + .eodproj/importers sandbox verified (applied={}, webhooks={})",
+                    val["commands_applied"].as_u64().unwrap_or(0),
+                    val["webhooks_logged"].as_u64().unwrap_or(0),
+                ))
+            },
+        );
+        results.push(p8);
     }
 
     results

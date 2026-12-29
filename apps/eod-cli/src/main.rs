@@ -36,6 +36,7 @@ fn main() -> Result<()> {
         "batch-spawn" => live_delta_cli::cmd_batch_spawn(&args[1..]),
         "lobby-smoke" => live_delta_cli::cmd_lobby_smoke(&args[1..]),
         "agent-smoke" => live_delta_cli::cmd_agent_smoke(&args[1..]),
+        "plugin-smoke" => live_delta_cli::cmd_plugin_smoke(&args[1..]),
         "scene-status" => cmd_scene_status(&args[1..]),
         "live-ping" => cmd_live_ping(&args[1..]),
         "live-mode" => cmd_live_mode(&args[1..]),
