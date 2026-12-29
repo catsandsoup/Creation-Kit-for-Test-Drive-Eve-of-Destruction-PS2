@@ -6,6 +6,8 @@ pub mod input_socket;
 mod launch_env;
 pub mod live_cars;
 pub mod live_link;
+pub mod mp_lobby;
+pub mod mp_lobby_client;
 pub mod supervisor;
 
 pub use delta_codec::{
@@ -28,4 +30,9 @@ pub use live_link::{
     write_frame, FreecamHandle, FreecamStreamer, LiveLinkClient, LiveLinkError, LiveWorldTelemetry,
     SimMode, DEFAULT_LIVE_PORT, MAX_FRAME_BYTES,
 };
+pub use mp_lobby::{
+    DirectorLobbyHost, DriverPingMarker, LobbyConfig, LobbyDeltaEntry, LobbyError, LobbyMember,
+    LobbyRole, LobbySnapshot,
+};
+pub use mp_lobby_client::DriverLobbyClient;
 pub use supervisor::{EodSupervisor, LiveSessionStatus};

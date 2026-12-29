@@ -284,3 +284,41 @@ pub fn run_live_delta_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
         ),
     }
 }
+
+pub fn run_live_mp_lobby_probe(cli: &Path) -> ProbeResult {
+    let start = Instant::now();
+    let res: Result<String> = (|| {
+        let out = Command::new(cli).args(["lobby-smoke"]).output()?;
+        ensure!(
+            out.status.success(),
+            "eod-cli lobby-smoke failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let val: Value = serde_json::from_slice(&out.stdout)?;
+        ensure!(val["ok"].as_bool() == Some(true), "lobby-smoke reported ok=false");
+        let drivers = val["connected_drivers"].as_u64().unwrap_or(0);
+        let ai = val["ai_backfill_count"].as_u64().unwrap_or(0);
+        let synced = val["late_joiner_synced_deltas"].as_u64().unwrap_or(0);
+        ensure!(drivers == 2 && ai == 6 && synced >= 1, "unexpected lobby snapshot: {val}");
+        Ok(format!(
+            "Director lobby synced 2 drivers (AI backfill={ai}, late-joiner={synced}, Clean Chaos verified)"
+        ))
+    })();
+    let elapsed = start.elapsed().as_millis() as u64;
+    match res {
+        Ok(msg) => ProbeResult::pass(
+            "eod_live_mp_director_lobby_sync",
+            "live_viewport",
+            "EOD-LIVE-MP-01",
+            elapsed,
+            msg,
+        ),
+        Err(e) => ProbeResult::fail(
+            "eod_live_mp_director_lobby_sync",
+            "live_viewport",
+            "EOD-LIVE-MP-01",
+            elapsed,
+            e.to_string(),
+        ),
+    }
+}

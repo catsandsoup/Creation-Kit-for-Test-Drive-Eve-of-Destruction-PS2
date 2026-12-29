@@ -1,11 +1,14 @@
 //! Headless CLI subcommands for `EOD-LIVE-02` (`batch-spawn` and `live-delta-smoke`).
 
 use anyhow::{bail, Result};
-use eod_bridge::{flush_deltas_over_client, LiveLinkClient, DEFAULT_LIVE_PORT};
-use eod_core::{BatchSpawnItem, StudioCommand, StudioState};
-use eod_formats::{compose_affine_mat4, EntityKind, EntityLayer};
+use eod_bridge::{
+    flush_deltas_over_client, DirectorLobbyHost, DriverLobbyClient, LiveLinkClient, LobbyConfig,
+    DEFAULT_LIVE_PORT,
+};
+use eod_core::{BatchSpawnItem, LiveDeltaOp, StudioCommand, StudioState};
+use eod_formats::{compose_affine_mat4, EntityKind, EntityLayer, SceneEntity};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub fn cmd_batch_spawn(args: &[String]) -> Result<()> {
     let bundle = PathBuf::from(require_flag(args, "--bundle")?);
@@ -60,4 +63,51 @@ fn opt_flag(args: &[String], flag: &str) -> Option<String> {
 
 fn require_flag(args: &[String], flag: &str) -> Result<String> {
     opt_flag(args, flag).ok_or_else(|| anyhow::anyhow!("missing required flag `{flag}`"))
+}
+
+/// Real loopback smoke test for `EOD-LIVE-MP-01` Director-vs-Driver lobby.
+pub fn cmd_lobby_smoke(_args: &[String]) -> Result<()> {
+    let t0 = Instant::now();
+    let host = DirectorLobbyHost::start(
+        "127.0.0.1:0",
+        LobbyConfig {
+            host_name: "Director".into(),
+            track_name: "Afton Live".into(),
+            join_code: "EOD-QA".into(),
+            max_drivers: 4,
+            target_grid_size: 8,
+        },
+    )?;
+    host.register_asset_hash("sha256:qa_ramp_01");
+    let mut d1 = DriverLobbyClient::join(host.addr(), "EOD-QA", "DriverA", 0)?;
+    host.broadcast_delta(LiveDeltaOp::EntitySpawn {
+        entity: SceneEntity {
+            id: 1,
+            name: "LiveRamp".into(),
+            kind: EntityKind::AssetProp,
+            layer: EntityLayer::Chaos,
+            visible: true,
+            frozen: false,
+            asset_key: Some("obj::ramp".into()),
+            transform: compose_affine_mat4([5.0, 0.0, 5.0], [0.0; 3], [1.0; 3], [0.0; 3]),
+        },
+    })?;
+    let (_seq, _ev) = d1.recv_delta(Duration::from_secs(2))?;
+    let mut d2 = DriverLobbyClient::join(host.addr(), "EOD-QA", "LateDriverB", 0)?;
+    host.broadcast_clean_chaos()?;
+    let (_, c1) = d1.recv_delta(Duration::from_secs(2))?;
+    let (_, c2) = d2.recv_delta(Duration::from_secs(2))?;
+    let snap = host.snapshot();
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "ok": c1 == LiveDeltaOp::ChaosClean && c2 == LiveDeltaOp::ChaosClean,
+            "connected_drivers": snap.connected_drivers,
+            "ai_backfill_count": snap.ai_backfill_count,
+            "late_joiner_synced_deltas": d2.initial_deltas.len(),
+            "active_chaos_count": snap.active_chaos_count,
+            "elapsed_ms": t0.elapsed().as_secs_f64() * 1000.0
+        }))?
+    );
+    Ok(())
 }

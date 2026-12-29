@@ -331,15 +331,22 @@ title = "v1 Live Synchronous Director-vs-Driver Lobby: Host Builds Roads/AI/Obje
 eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
 crates = ["eod-core", "eod-bridge", "eod-viewport", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "bridge_sync"
 pass_criteria = [
     "Latency/frame-rate budget: host delta broadcast maintains smooth driver frame pacing.",
     "Zero PIE reload: friends drive continuously while host edits roads, AI, and chaos props live.",
     "Zero missing assets / state parity: CDN/local assets auto-sync to all peers with zero missing assets and Clean Chaos wipes clutter identically.",
 ]
-verify_tests = []
-negative_tests = []
+verify_tests = [
+    "host_lobby_broadcasts_deltas_backfills_ai_and_catches_up_late_joiner",
+]
+negative_tests = [
+    "negative_lobby_rejects_bad_join_code_full_capacity_and_corrupt_frames",
+]
+qa_probes = [
+    "eod_live_mp_director_lobby_sync",
+]
 human_signoff = false
 
 [[item]]
