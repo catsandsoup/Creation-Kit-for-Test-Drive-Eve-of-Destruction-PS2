@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paint the Track | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-paint">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a class="active" href="index.html#tutorials">Tutorials</a>
+			<a href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Tutorial</p>
+		<h1>Paint the Track</h1>
+		<p class="lede">The ground of your forest track is still a gray test grid. In this tutorial you will paint the ground with various materials. Part 4 of the series.</p>
+		<p class="mode-tag"><span class="pill">Terrain Paint mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="tutorial_terrain_paint.html#start">0. Before you start</a>
+	<a href="tutorial_terrain_paint.html#panel">1. The Terrain Paint panel</a>
+	<a href="tutorial_terrain_paint.html#fill">2. Terrain layers</a>
+	<a href="tutorial_terrain_paint.html#verge">3. The sand verge</a>
+	<a href="tutorial_terrain_paint.html#road">4. The road</a>
+	<a href="tutorial_terrain_paint.html#sand">5. Sand in the corners</a>
+	<a href="tutorial_terrain_paint.html#grass">6. Grass</a>
+	<a href="tutorial_terrain_paint.html#smooth">7. Soft edges</a>
+	<a href="tutorial_terrain_paint.html#close">8. Look closer</a>
+	<a href="tutorial_terrain_paint.html#save">9. Save</a>
+</nav>
+
+<p>This tutorial takes about 15 minutes. More detailed info can be found in the
+<a href="edit_track.html#blend">Edit a Track: Terrain Paint</a> section of the documentation.</p>
+
+<h2 id="start">0. Before you start</h2>
+
+<p>The terrain of a track consists of different types of terrain <em>layers</em>, for example grass, gravel
+and asphalt. Terrain Paint is used for painting these surfaces on the terrain. Set <em>Track Edit Mode</em>
+to <em>Terrain Paint</em>.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_blend_paint_editor.jpg" alt="The editor in Terrain Paint mode, with the Terrain Paint panel on the right and the AI race line of the forest track on the gray grid ground in the Scene View">
+	<figcaption>Terrain Paint mode. The Terrain Paint panel is on the right. The thin magenta line is the
+	AI race line, shown with <img class="navbutton" src="images/scnviewtlbr_show.png" alt=""> <em>Show Navigation Spline</em>.</figcaption>
+</figure>
+
+<h2 id="panel">1. The Terrain Paint panel</h2>
+
+<figure class="shot">
+	<img src="images/tutorial_blend_paint_panel.jpg" alt="The Terrain Paint panel with the default brush settings and the five layers of a Blank Track: Grid, Sand, Gravel, Asphalt and Grass">
+	<figcaption>The panel with the default settings.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Part</th><th>Use</th></tr>
+	<tr><td class="key">Saving</td><td><em>Save</em> saves the current terrain paint.</td></tr>
+	<tr><td class="key">Brush settings</td><td><em>Brush type</em>: <em>Circle</em> is the default circle-shaped brush, <em>Bitmap</em> uses a custom image for the brush shape, and <em>Smooth</em> blends the layer transitions.</td></tr>
+	<tr><td class="key">Show AI route</td><td>Draws the AI race line of the track in the Scene View. It only shows the line: edit it in Navigation.</td></tr>
+	<tr><td class="key">Layers</td><td>The layers of the terrain. Click a row to paint that layer. At the start, layer 0 (Grid) covers the whole terrain: a gray test pattern.</td></tr>
+</table>
+
+<h2 id="fill">2. Terrain layers</h2>
+
+<p>Fill the terrain with Forest floor material for a suitable base for a forest track.</p>
+
+<ol class="steps">
+	<li>Right-click the <em>Forest floor</em> row. The layer menu opens.</li>
+	<li>Click <em>Fill terrain with this layer</em>.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_blend_paint_fill.jpg" alt="The layer menu of the Grass layer, with Fill terrain with this layer at the bottom">
+	<figcaption>The layer menu of <em>Forest floor</em>. <em>Fill terrain with this layer</em> is at the bottom.</figcaption>
+</figure>
+
+<p>Using fill removes all other terrain layers already painted on the terrain.</p>
+
+<h2 id="verge">3. The sand verge</h2>
+
+<p>Start with a wide band of sand under the whole road. The gravel goes on top later, so the
+sand stays only at the edges.</p>
+
+<ol class="steps">
+	<li>In <em>Layers</em>, click <em>Sand</em>.</li>
+	<li>Set <em>Size</em> to <code>14</code>, <em>Opacity</em> to <code>1</code> and <em>Falloff</em> to <code>0.5</code>.</li>
+	<li>Put the brush on the road. Hold the left mouse button and move along the road, all the way round the track. Release the button.</li>
+	<li>Paint the shortcuts on the inner curves.</li>
+	<li>Paint the start road beside the long straight.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_blend_paint_verge.jpg" alt="A band of sand painted all round the track, along the shortcut and along the start road">
+	<figcaption>All routes painted with Sand material on top of Forest floor material</figcaption>
+</figure>
+
+<p><code>Ctrl+Z</code> can be used to undo a stroke. <code>Ctrl+Y</code> to re-do.</p>
+
+<h2 id="road">4. The road</h2>
+
+<ol class="steps">
+	<li>Select <em>Gravel</em>.</li>
+	<li>Set <em>Size</em> to <code>8</code> and <em>Falloff</em> to <code>0.2</code>. Keep <em>Opacity</em> at <code>1</code>. A low falloff gives a clear edge.</li>
+	<li>Paint along the middle of the sand band, all the way round. Switch the material to Sand patchy for shortcuts and Asphalt for the start road.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_blend_paint_road.jpg" alt="A gravel band painted in the middle of the sand band, on the track, the shortcut and the start road">
+	<figcaption>Gravel on main route, Sand patchy on shortcuts and Asphalt on start road.</figcaption>
+</figure>
+
+<h2 id="sand">5. Sand in the corners</h2>
+
+<p>Cars that miss a corner might end up outside the road. Give them a sand run-off zone there.</p>
+
+<ol class="steps">
+	<li>Click <em>Sand</em>.</li>
+	<li>Set <em>Size</em> to <code>22</code>, <em>Opacity</em> to <code>0.8</code> and <em>Falloff</em> to <code>0.7</code>. A high falloff gives a soft edge.</li>
+	<li>Paint sand outside the curves to make run-off zones.</li>
+</ol>
+
+<h2 id="grass">6. Grass</h2>
+
+<p>Paint grass with <em>Grass</em> and <em>Grass dry materials</em>.</p>
+
+<ol class="steps">
+	<li>Select the <em>Grass</em> material.</li>
+	<li>Change the brush to <em>Bitmap</em>.</li>
+	<li>Paint Grass next to the roads. If you want, you can mix in dry grass by selecting <em>Grass dry material</em>.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_blend_paint_areas.jpg" alt="Sand run-off zones at the hairpin on the right and the corner at the bottom, and a sand clearing with three grass islands in the infield next to the long straight">
+	<figcaption><em>Grass</em> and <em>Grass dry</em> layers painted on top of <em>Forest floor</em>.</figcaption>
+</figure>
+
+<h2 id="smooth">7. Smooth transitions</h2>
+
+<p>The <em>Smooth brush</em> smooths the transitions of two or more layers.</p>
+
+<ol class="steps">
+	<li>Set <em>Brush type</em> to <em>Smooth</em>. The <em>Smooth size</em> field shows. Keep it at <code>5</code>.</li>
+	<li>Set <em>Size</em> to <code>8</code>.</li>
+	<li>Move the brush back and forth over an edge, a few times.</li>
+	<li>Set <em>Brush type</em> back to <em>Circle</em> when you are done.</li>
+</ol>
+
+<h2 id="close">8. Look closer</h2>
+
+<p>Press the eye icon to hide the AI routes.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_blend_paint_top.jpg" alt="The painted track from above: gravel road with shortcut and start road, sand verge, sand run-off zones and the sand clearing with grass islands">
+	<figcaption>The whole track from above. Don't mind the repeating patterns, we'll add decals on top of them in the last chapter.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/tutorial_blend_paint_close.jpg" alt="A low view of the gravel road and its sand verge where the start road leaves the main road, with the hills of the valley behind">
+	<figcaption>Closer look at the different materials blended together</figcaption>
+</figure>
+
+<h2 id="save">9. Save</h2>
+
+<p>Press the <em>Save</em> button to save the terrain paint. An orange <code>*</code> after the button text
+indicates that the current terrain paint is unsaved.</p>
+
+<p>Did you go to another mode before you saved? The orange <code>*</code> on the toolbar shows only
+the changes of the current mode. Open the <em>Track Edit Mode</em> list: it shows <em>Terrain Paint *</em>
+while the paint is not saved.</p>
+
+<p>The editor writes the paint into the folder of your track, in your mod, in the file
+<code>terrain.tert</code>.</p>
+
+<h2 id="next">Next steps</h2>
+
+<p><span class="lead-in">Next in the series:</span> <a href="tutorial_terrain_layers.html">Your Own Ground</a>. You add a mud layer and make the shortcut a mud track.</p>
+<ul>
+	<li>Try the <em>Bitmap</em> brush: it stamps an image, for a less regular look. Hold the button a moment for a full stamp. See <a href="edit_track.html#blend">Brush settings</a>.</li>
+	<li>Drive on your new road: <a href="test_publish.html">Test and publish</a>.</li>
+	<li>Change the shape of the track later? The paint does not follow the track. Bend it first, then paint. See <a href="tutorial_spline.html">Create the Navigation for AI</a>.</li>
+</ul>
+
+<p class="top"><a href="tutorial_terrain_paint.html#">Back to top</a> &middot; <a href="edit_track.html#blend">Reference: Terrain Paint &rarr;</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

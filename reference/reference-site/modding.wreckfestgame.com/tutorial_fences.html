@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Place the Tire Piles | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-scene">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a class="active" href="index.html#tutorials">Tutorials</a>
+			<a href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Tutorial</p>
+		<h1>Place the Tire Piles</h1>
+		<p class="lede">In this part of the tutorial series you learn how to use the Spline Object Placer.</p>
+		<p class="mode-tag"><span class="pill">Scene Edit mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="tutorial_fences.html#start">0. Before you start</a>
+	<a href="tutorial_fences.html#drop">1. Placing tire piles</a>
+	<a href="tutorial_fences.html#spline">2. A tire pile along a spline</a>
+	<a href="tutorial_fences.html#points">3. Draw the spline</a>
+	<a href="tutorial_fences.html#object">4. Pick the object</a>
+	<a href="tutorial_fences.html#fit">5. Adding objects</a>
+	<a href="tutorial_fences.html#turn">6. Object alignment</a>
+	<a href="tutorial_fences.html#list">Examples of objects to use</a>
+</nav>
+
+<p>This tutorial takes about 15 minutes. It uses the track of the earlier tutorials but any track works.</p>
+
+<h2 id="start">0. Before you start</h2>
+
+<p>Open the forest track of <a href="tutorial_foliage_paint.html">Plant the Forest</a>. Set <em>Track Edit Mode</em> to <em>Scene Edit</em>.</p>
+
+<p>There are two ways to create, for example, a line of tire piles along the side of a road.</p>
+
+<ul>
+	<li><strong>Drag and drop</strong> one object at a time, for a single barrier, a pile of tires or a hay bale.</li>
+	<li><strong>A spline</strong> puts copies of an object along a spline that you draw, for a tire pile, a fence or a row of concrete barriers.</li>
+</ul>
+<br>
+<h2 id="drop">1. Placing tire piles</h2>
+
+<ol class="steps">
+	<li>Open the Asset Library (<code>Ctrl+F</code>) and select the <em>Objects</em> tab.</li>
+	<li>Type <code>tirepile_black_02e</code> in the search field. A few tire pile objects show up.</li>
+	<li>Drag <code>tirepile_black_02e</code> into the Scene View and release it where you want it. The tire pile is placed on the ground.</li>
+	<li>Turn it with the <img class="navbutton" src="images/scnviewtlbr_rotate.png" alt=""> <em>Rotate</em> tool, or move it with the <img class="navbutton" src="images/scnviewtlbr_move.png" alt=""> <em>Move</em> tool. <code>G</code> puts it back on the ground.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_fences_drop.jpg" alt="A tire pile dropped on the grass next to the gravel road, selected with the Move gizmo, and tirepile_tire pile_01 in the Scene Hierarchy">
+	<figcaption>A few tire piles.</figcaption>
+</figure>
+
+<p>While moving an object, hold down <code>Alt</code> as you release the left mouse button to place the object on the ground. More information can
+be found in the <a href="scene_view.html">Scene View</a> part of the documentation.</p>
+<br>
+<h2 id="spline">2. A tire pile along a spline</h2>
+
+<p>A tire pile along a spline is one object with two components: <em>Spline</em> holds the spline, and
+<em>Spline Object Placer</em> puts copies of the tire pile along it. All their settings are in
+<a href="splines.html">Splines</a> and <a href="spline_objects.html">Objects Along a Spline</a>.</p>
+
+<ol class="steps">
+	<li>Fly the camera to the hairpin.</li>
+	<li>In the Scene Hierarchy, right-click your scene and select <em>Create Spline</em>. A new object <code>Spline</code> appears, with <em>Edit spline</em> enabled.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/splines_create_menu.jpg" alt="The right-click menu of a scene in the Scene Hierarchy, with Create Spline highlighted">
+	<figcaption><em>Create Spline</em> in the right-click menu.</figcaption>
+</figure>
+<br>
+<h2 id="points">3. Draw the spline</h2>
+
+<ol class="steps">
+	<li>Click on the ground in the Scene View, from the start of the tire pile to its end. Each click adds a point. Keep the points off the road: a tire pile on the outside of a bend, behind the run-off, catches the cars that go wide.</li>
+	<li>Press <code>Esc</code> when the spline is done.</li>
+</ol>
+
+<figure class="shot">
+	<video src="videos/tutorial_sop_create_spline_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Spline."></video>
+	<figcaption>Create the spline for Spline Object Placer.</figcaption>
+</figure>
+
+<table>
+	<tr><th>To</th><th>Do this</th></tr>
+	<tr><td class="key">Insert a point</td><td><code>Alt+Click</code> on the spline, between two points.</td></tr>
+	<tr><td class="key">Move a point</td><td>Drag it.</td></tr>
+	<tr><td class="key">Remove a point</td><td>Select it and press <code>Backspace</code>.</td></tr>
+	<tr><td class="key">Undo</td><td><code>Ctrl+Z</code>.</td></tr>
+</table>
+
+<p>If you want to extend the spline later, select it and click the <em>Draw</em> button under the <em>Spline Component.</em></p>
+<br>
+<h2 id="object">4. Pick the objects</h2>
+
+<ol class="steps">
+	<li>Under the components of <code>Spline</code>, click <em>Add Component</em> and select <em>Spline Object Placer</em>.</li>
+	<li>Under <em>Objects to place</em>, click <em>Add object</em>. The window <em>Add spline objects</em> opens.</li>
+	<li>Type <code>tire pile</code> in the search field. <code>Ctrl+click</code> a few black tire piles, for example <code>tirepile_black_01a</code>, <code>tirepile_black_01b</code> and <code>tirepile_black_02b</code>, and click <em>Add</em>. You can also drag objects from the Library onto the list.</li>
+</ol>
+
+<figure class="shot">
+	<video src="videos/tutorial_sop_add_objects_01.mp4" controls muted loop playsinline preload="metadata" aria-label="SOP"></video>
+	<figcaption><code>Ctrl+click</code> to pick several objects at once.</figcaption>
+</figure>
+<br>
+<h2 id="fit">5. Adding objects</h2>
+
+
+<figure class="shot">
+	<img src="images/tutorial_fences_tires_panel.jpg" alt="">
+	<figcaption>Distribution settings.</figcaption>
+</figure>
+
+<ol class="steps">
+	<li>Set <em>Method</em> to <em>Fit Spline</em>. This adds as many tire piles as will fit on the spline.</li>
+	<li>Set <em>Fit to spline</em> to <em>Spread gaps</em>, so that the last tire pile ends at the end of the spline.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_fences_tires_placed.jpg" alt="Twelve black tire piles of three kinds in a row along a straight spline at the edge of the road, with gaps between them">
+	<figcaption>Tire piles placed along the side of the road.</figcaption>
+</figure>
+
+<br>
+<h2 id="turn">6. Object alignment and randomization</h2>
+
+<p>Open <em>Transform</em>. From the <em>Position</em> dropdown menu select <em>Snap to ground</em> and from the <em>Alignment</em> menu select <em>Ground</em>.</p>
+
+<p>Finally add some position and rotation randomness.</p>
+
+<figure class="shot">
+	<video src="videos/tutorial_sop_randomisation_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Spline."></video>
+	<figcaption>Randomizing object placement.</figcaption>
+</figure>
+
+<br>
+<h2 id="list">Examples of objects to use</h2>
+
+<p>Search for these names in the Asset Library. A <em>dynamic</em> object moves or breaks when a car hits
+it. A <em>static</em> object stays where it is.</p>
+
+<table>
+	<tr><th>Kind</th><th>Dynamic</th><th>Static</th></tr>
+	<tr><td class="key">Tires</td><td><code>tirepile_black_01a</code>, <code>tirepile_muddy_02a_dyn</code></td><td><code>tirepile_tire pile_01</code> to <code>_03</code>, <code>tire_stack_01</code></td></tr>
+	<tr><td class="key">Concrete</td><td><code>concrete_block_02b_dyn</code>, <code>jointed_barrier_01</code></td><td><code>concrete_block_02</code>, <code>barrier_04_static</code>, <code>barrier_modular_01a</code></td></tr>
+	<tr><td class="key">Barriers</td><td><code>barrier_01_dyn</code>, <code>barrier_05</code>, <code>breakable_barrier_01</code>, <code>striped_caution_barrier_01</code></td><td><code>barrier_01</code>, <code>crowd_barrier_01</code></td></tr>
+	<tr><td class="key">Fences</td><td><code>wooden_fence_01</code>, <code>portable_fence_01</code>, <code>chainlinkfence_01</code></td><td><code>woodenlog_fence_01</code>, <code>chainlinkfence_04</code>, <code>rust_fence_01a</code></td></tr>
+	<tr><td class="key">Small</td><td><code>straw_bale_01</code>, <code>cone_01</code></td><td><code>bale_01</code></td></tr>
+</table>
+
+<br>
+<h2 id="next">Next steps</h2>
+
+<p><span class="lead-in">Next in the series:</span> <a href="tutorial_race_day.html">Race Day</a>. A finish line, a grandstand and a service park.</p>
+<ul>
+	<li>Every spline setting: <a href="splines.html">Splines</a>. Every row setting: <a href="spline_objects.html">Objects Along a Spline</a>.</li>
+	<li>Drive into your tire pile: <a href="test_publish.html">Test and publish</a>.</li>
+	<li>Your own barrier model: <a href="fbx_import.html">Preparing FBX Models</a>. Give it <code>col = true</code>, so that it stops the cars.</li>
+	<li>All the menus of the Scene Hierarchy: <a href="edit_track.html#hierarchy-menu">The Scene Hierarchy menu</a>.</li>
+</ul>
+
+<p class="top"><a href="tutorial_fences.html#">Back to top</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

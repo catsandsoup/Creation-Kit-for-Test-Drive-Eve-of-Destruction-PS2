@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test and Publish | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Test and Publish</h1>
+		<p class="lede">Drive your track from the editor, pack the mod into one zip file, and install
+		a zip file in the game.</p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="test_publish.html#test">Test a track</a>
+	<a href="test_publish.html#prepare">Before you share</a>
+	<a href="test_publish.html#share">Share Mod</a>
+	<a href="test_publish.html#install">Install a mod zip</a>
+	<a href="test_publish.html#enable">Enable a mod</a>
+	<a href="test_publish.html#problems">Problems</a>
+</nav>
+
+<div class="cards">
+	<a class="card" href="test_publish.html#test">
+		<h3 id="1-test">1. Test</h3>
+		<p>Start the track in the editor and drive it in the Game View.</p>
+	</a>
+	<a class="card" href="test_publish.html#share">
+		<h3 id="2-share">2. Share</h3>
+		<p><em>File &gt; Share Mod&hellip;</em> writes the whole mod into one zip file.</p>
+	</a>
+	<a class="card" href="test_publish.html#install">
+		<h3 id="3-install">3. Install</h3>
+		<p>The other player puts the zip file in the <code>mods</code> folder and installs it from the game's Mods screen.</p>
+	</a>
+</div>
+
+<h2 id="test">Test a track</h2>
+
+<ol class="steps">
+	<li>In the Library Panel, go to the track folder: <code>data/art/levels/&lt;mod&gt;/&lt;track&gt;/</code>.</li>
+	<li>Right-click the track's <code>.scne</code> file. Select <em>Start track (&lt;track&gt;)</em>. When the track is already loaded, select <em>Hotload Track</em> to reload it with your changes.</li>
+	<li>If there are unsaved changes, the editor asks about them first.</li>
+	<li>Click the Game View, or press <code>F4</code>, and drive. The game pauses while the Scene View is active.</li>
+</ol>
+
+<table>
+	<tr><th>Setting</th><th>Where</th></tr>
+	<tr><td class="key">Game mode</td><td><em>Edit &gt; Track Settings&hellip; &gt; Game Mode</em>: <em>Racing</em> or <em>Derby</em>. Save, then start the track again.</td></tr>
+	<tr><td class="key">Number of cars</td><td><em>Edit &gt; Change Number of Cars&hellip;</em>. Set <em>Number of cars in the grid</em> and select <em>Reload</em>. The race starts again with that number of cars. For a derby track, the dialog shows how many start points the track has.</td></tr>
+	<tr><td class="key">Weather</td><td><em>Edit &gt; Track Settings&hellip; &gt; Weather</em>.</td></tr>
+	<tr><td class="key">Other events</td><td><em>File &gt; Open Mod Event</em> starts another event of the mod, with its own game mode.</td></tr>
+</table>
+
+<p>Things to test:</p>
+<ul class="check">
+	<li>The AI drivers complete laps. If they stop or turn back, check the routes in <a href="edit_track.html#ai">Navigation</a>.</li>
+	<li>Laps count at every checkpoint.</li>
+	<li>A car that resets lands on the track.</li>
+	<li>There are no holes in the collision: drive along the edges and into the objects.</li>
+	<li>Dynamic objects react to hits.</li>
+</ul>
+
+<h2 id="prepare">Before you share</h2>
+
+<p>Open <em>Edit &gt; Mod Settings&hellip;</em> and check the details that other players see.</p>
+
+<ul class="check">
+	<li><em>Mod Name</em> is set. Share Mod does not work without a name.</li>
+	<li><em>Description</em> tells players what the mod contains.</li>
+	<li><em>Version</em> is new for each release, for example <code>1.0.0</code>, then <code>1.1.0</code>. Players see the version when they install over an older one.</li>
+	<li><em>Thumbnail</em> shows the mod in the list.</li>
+	<li>Each track has a <em>Title</em> and the correct <em>Game Mode</em> in Track Settings.</li>
+	<li>All files are saved: press <code>Ctrl+Shift+S</code>.</li>
+</ul>
+
+<h2 id="share">Share Mod</h2>
+
+<ol class="steps">
+	<li>Select <em>File &gt; Share Mod&hellip;</em>. The dialog shows what the other player gets: the preview image, name, version, author, description, the list of tracks, and the number and size of the files. It also shows the archive path, the steps to install the mod in the game, and how to play it yourself. Each track has a tab with its checks: see <a href="test_publish.html#track-checks">Track checks</a>.</li>
+	<li>Read the messages in the dialog. A blocking problem disables <em>Share</em>. A warning does not. <em>Share</em> is also gray while the editor measures memory and performance.</li>
+	<li>Choose the options: <em>Seal mod data</em> and <em>Include source files</em> (see the table below).</li>
+	<li>Select <em>Publish as .zip</em> or <em>Publish in Steamworks</em> to export the mod.</li>
+	<li>When the dialog shows <em>Mod successfully shared!</em>, select <em>Open containing folder</em>. The <em>Share</em> button now shows <em>Shared</em>. To share again, close the dialog and open it again.</li>
+</ol>
+
+<table>
+	<tr><th>Item</th><th>Value</th></tr>
+	<tr><td class="key">Default path</td><td><code>shared_mods/&lt;modfolder&gt;-&lt;version&gt;.zip</code> next to the game executable. It is not in <code>mods/</code>, so the game does not see it as a mod.</td></tr>
+	<tr><td class="key">Contents</td><td>The mod folder, with the folder itself at the top: <code>&lt;modfolder&gt;/modinfo.modi</code>, <code>&lt;modfolder&gt;/data/&hellip;</code>. Backup files (<code>.bak</code>) and build logs stay out.</td></tr>
+	<tr><td class="key">Seal mod data</td><td>On by default. All files under <code>data/</code> go into one pack, <code>&lt;modfolder&gt;/data.rpck</code>. Players can use the mod but cannot extract its files. A sealed mod cannot be opened in the editor, so keep your project: it is the only copy that you can edit.</td></tr>
+	<tr><td class="key">Include source files</td><td>Off by default. Source files are the FBX files and the texture images that have a built file next to them, and the <code>.meta</code> files. Turn it on for people who want to edit the mod. Not available while <em>Seal mod data</em> is on: a sealed archive never includes them.</td></tr>
+	<tr><td class="key">Limits</td><td>At most 4 GB and 65&nbsp;535 files.</td></tr>
+</table>
+
+<div class="two-col">
+	<div>
+		<h3 id="blocking-problems">Blocking problems</h3>
+		<ul>
+			<li><code>modinfo.modi</code> is missing from the mod folder.</li>
+			<li>The mod has no <code>data</code> folder.</li>
+			<li>The mod has no name.</li>
+			<li>A track is over the limit in all five memory and performance values.</li>
+		</ul>
+	</div>
+	<div>
+		<h3 id="warnings">Warnings</h3>
+		<ul>
+			<li>The mod has no description.</li>
+			<li>The preview image named in <code>modinfo.modi</code> is not in the mod folder.</li>
+		</ul>
+	</div>
+</div>
+
+<p>Share Mod leaves these files under <code>data/</code> out of the archive, and lists them after the share:</p>
+
+<ul>
+	<li>A file at a path that the game has (<em>replaces a game file</em>). A mod can only add files to the game.</li>
+	<li>A data file that the Community Editor did not make, for example a file copied from another mod.</li>
+	<li>A pack (<code>.rpck</code>).</li>
+	<li>A file of a type that a mod cannot carry. A <code>.png</code> file can go only in <code>data/gui/image/track/</code>, and a <code>.tga</code> file only in <code>data/art/postprocess/filters/</code>.</li>
+</ul>
+
+<div class="note">All other files in the mod folder go into the zip file. Delete files that you do not
+want to share before you select Share.</div>
+
+<h3 id="track-checks">Track checks</h3>
+
+<p>The dialog has one tab for each track. A green tab title means that all checks pass. Orange means that no AI car
+finished a lap, that a memory and performance value is over the limit, or that the track has overlapping copies. Red means that all five values are over
+the limit: <em>Share</em> is then gray.</p>
+
+<table>
+	<tr><th>Check</th><th>What it shows</th></tr>
+	<tr><td class="key">Make it yours</td><td>Five steps that compare the track with how it started: <em>Your own terrain</em>, <em>Terrain paint</em>, <em>Decals</em>, <em>Gameplay and environment</em>, and <em>Your own race line</em> (<em>Your own arena</em> on a derby track). A step that is not done never blocks <em>Share</em>.</td></tr>
+	<tr><td class="key">AI lap</td><td><em>AI finished a lap</em>, with the best lap time: an AI car finished a lap in a Navigation <a href="navigation.html#race">Race</a>, and you saved the track with no change after it. If not, a warning shows. Not for derby tracks.</td></tr>
+	<tr><td class="key">Overlapping copies</td><td>Copies of the same object at one spot, in the saved scenes of the track. They never block <em>Share</em>. On the track that is open in the editor, <em>Auto fix</em> keeps one copy at each spot and deletes the others: the dialog closes, the editor asks you to save the track, and Share Mod opens again. The check reads the saved track: after <em>Don't Save</em>, the warning stays until you save. For another track, open it and use <a href="start_project.html#levelsettings">Track Settings</a>.</td></tr>
+	<tr><td class="key">Memory and performance</td><td><em>Textures</em>, <em>Geometry</em>, <em>Unique object models</em>, <em>Scene objects</em> and <em>Instanced objects</em>. The white mark is the limit, the highest value of any official track. The gray mark is Main Circuit, a typical official track.</td></tr>
+</table>
+
+<h2 id="install">Install a mod zip in the game</h2>
+
+<p>The game installs a zip file from its own <code>mods</code> folder. You do not need the editor or an
+unzip tool.</p>
+
+<ol class="steps">
+	<li>Put the zip file directly in the <code>mods</code> folder next to the game executable. Do not unzip it.</li>
+	<li>Start the game. In the main menu, open the <em>OPTIONS</em> tab and select <em>MODS</em>.</li>
+	<li>Under <em>IN THE MODS FOLDER</em>, find the zip file. Select <em>REFRESH</em> if it is not in the list. <em>OPEN FOLDER</em> opens the <code>mods</code> folder.</li>
+	<li>Select the row and <em>INSTALL</em>. The game checks the archive and extracts it to <code>mods/&lt;modfolder&gt;/</code>.</li>
+	<li>If the archive has a warning, or the mod is already installed, the game asks <em>Install This Mod?</em> first.</li>
+	<li>When the row shows <em>Installed</em>, enable the mod in the list.</li>
+	<li>Select <em>BACK</em>. The game asks to restart: mods load only when the game starts.</li>
+</ol>
+
+<p>You can also unzip the archive into the <code>mods</code> folder by hand. The result is the same:
+<code>mods/&lt;modfolder&gt;/modinfo.modi</code>.</p>
+
+<h3 id="install-over-an-older-version">Install over an older version</h3>
+
+<p>When <code>mods/&lt;modfolder&gt;</code> already exists, the game shows the installed version and the
+version in the archive, and warns when the installed version is newer. The install replaces the old
+folder. If the install fails, the old version stays. The zip file stays in the <code>mods</code>
+folder after the install.</p>
+
+<p>The game writes <code>installed_by_game.txt</code> into each mod folder that it installs. When
+the folder has no such file, the game did not install it: it is a Community Editor project or a
+mod unzipped by hand. The game then warns that the install replaces everything in that folder. The Community
+Editor deletes the file when it opens a project, so an installed mod that you edit counts as a project.</p>
+
+<h3 id="play-your-own-mod">Play your own mod</h3>
+
+<p>Your Community Editor projects are in the same <code>mods</code> folder as the installed mods, so
+the game already sees them. Do not install your own zip file: it replaces the project with the
+archive. Open <em>MODS</em>, turn the project on with <em>TOGGLE</em>, and restart the game.</p>
+
+<h3 id="what-the-game-accepts">What the game accepts</h3>
+
+<table>
+	<tr><th>Rule</th><th>Message when it fails</th></tr>
+	<tr><td class="key">One mod folder</td><td>The archive holds exactly one folder at the top. Zip the mod <em>folder</em>, not its contents, and not several mods at once.</td></tr>
+	<tr><td class="key">modinfo.modi</td><td>The mod folder holds <code>modinfo.modi</code>. The game finds a mod by that file.</td></tr>
+	<tr><td class="key">data folder</td><td>The mod folder holds a <code>data</code> folder or a <code>data.rpck</code> pack, not both. With both, the game would load only the pack.</td></tr>
+	<tr><td class="key">Safe paths</td><td>No file path points outside the <code>mods</code> folder.</td></tr>
+</table>
+
+<p>An archive from <em>Share Mod</em> meets all these rules.</p>
+
+<h2 id="enable">Enable a mod</h2>
+
+<p>The <em>MODS</em> screen, on the <em>OPTIONS</em> tab of the main menu, lists every mod in the <code>mods</code> folder. <em>TOGGLE</em>
+turns a mod on or off. The game saves your choice and applies it at the next start.</p>
+
+<div class="note"><strong>Enabled mods may disable leaderboards and online play.</strong></div>
+
+<h2 id="problems">Problems</h2>
+
+<table>
+	<tr><th>Problem</th><th>Cause and fix</th></tr>
+	<tr><td class="key">No preview image in the Share dialog</td><td>The editor shows only a PNG preview in the mod folder. Pick a thumbnail in Mod Settings, or name a <code>.png</code> file.</td></tr>
+	<tr><td class="key">Share is grayed out</td><td>A blocking problem: no name, no <code>modinfo.modi</code> or no <code>data</code> folder. Set the name in Mod Settings. A red track tab also disables <em>Share</em>: reduce one of its memory and performance values. While the editor measures, <em>Share</em> is gray too.</td></tr>
+	<tr><td class="key">"Could not create &hellip; The folder may be read only."</td><td>The editor cannot make the <code>shared_mods</code> folder next to the game. Check that the game folder is not read-only, or start the editor from a folder that you can write to.</td></tr>
+	<tr><td class="key">The zip is not in the game list</td><td>It is not directly in <code>mods/</code>, or the list is old. Move the file and select <em>REFRESH</em>.</td></tr>
+	<tr><td class="key">"Cannot Install This Mod"</td><td>The archive breaks a rule in <a href="test_publish.html#install">What the game accepts</a>. Make it again with Share Mod.</td></tr>
+	<tr><td class="key">"Another program is using &hellip;"</td><td>A file browser or the editor has the mod folder open. Close it and try again.</td></tr>
+	<tr><td class="key">Installed but no change in the game</td><td>The mod is not enabled, or the game did not restart.</td></tr>
+</table>
+
+<p class="top"><a href="test_publish.html#">Back to top</a> &middot; <a href="index.html">Documentation home</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

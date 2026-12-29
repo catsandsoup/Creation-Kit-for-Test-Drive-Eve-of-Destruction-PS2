@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bend Objects Along a Spline | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-scene">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Bend Objects Along a Spline</h1>
+		<p class="lede">Bend a wall, a fence or a curb to go along a spline. The bent shape is saved as a
+		variant of the model, which you place like any other object. Works only for imported custom models.</p>
+		<p class="mode-tag"><span class="pill">Scene Edit mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="object_bend.html#overview">How it works</a>
+	<a href="object_bend.html#start">1. Start a bend</a>
+	<a href="object_bend.html#shape">2. Modify the spline</a>
+	<a href="object_bend.html#settings">3. Settings</a>
+	<a href="object_bend.html#variants">4. Variants</a>
+	<a href="object_bend.html#library">5. In the Asset Library</a>
+	<a href="object_bend.html#scale">6. Import scale</a>
+	<a href="object_bend.html#limits">Limits and pitfalls</a>
+</nav>
+
+<figure class="shot">
+	<img src="images/object_bend_view.jpg" alt="Three copies of a grass bank: one straight, one bent into a spline, and one bent into an S along a light blue spline inside an orange cage">
+	<figcaption>An object deformed with Object Bend component.</figcaption>
+</figure>
+
+<h2 id="overview">How it works</h2>
+
+<p>Adding Object Bend component to an object also adds a Spline Component that can be accessed by clicking <em>Edit Bend</em> button. Objects is deformed by the shape of the spline. The resulting object is saved as a new object and can be reused, thus saving memory.</p>
+
+<table>
+	<tr><th>Part</th><th>What it is</th></tr>
+	<tr><td class="key">Base model</td><td>The model you imported with <a href="fbx_import.html">Import Model</a>, for example <code>wall_01</code>.</td></tr>
+	<tr><td class="key">Variant</td><td>A bent copy of the base model, for example <code>wall_01_bend_01</code>. It is built from the base model's FBX file and saved in your mod next to it.</td></tr>
+	<tr><td class="key">Object Bend</td><td>The bend settings.</td></tr>
+	<tr><td class="key">Spline</td><td>The spline the model follows. Instructions for shaping splines are in <a href="splines.html">Splines</a>.</td></tr>
+</table>
+
+<div class="note">Only models you have imported to the editor can be bent. In the Asset Library, they have the <strong>MOD</strong> tag.</div>
+
+<h2 id="start">1. Start a bend</h2>
+
+<ol class="steps">
+	<li>Place your model in the level and select it.</li>
+	<li>In the Properties panel, click Add Component and select Object Bend.</li>
+	<li>A spline appears on the model, along its longest side. The bend settings appear under
+	<em>Object Bend</em>, with a <em>Variant Name</em> such as <code>bend_01</code>.</li>
+</ol>
+
+<h2 id="shape">2. Modify the Spline</h2>
+
+<p>The spline works as every other spline: move its points, <code>Alt+click</code> on the spline to add a point, and
+press <code>G</code> to move the selected points on the ground. You can also <code>Alt + drag</code> to snap the point to ground surface. More information can be found in <a href="splines.html">Splines</a>.</p>
+
+<figure class="shot">
+	<img src="images/object_bend_add_point.jpg" alt="A straight bend spline with the right-click menu open: Spline, Add point Alt+click">
+	<figcaption>Right-click the spline and select <em>Add point</em>, or <code>Alt+click</code> anywhere along the spline.</figcaption>
+</figure>
+
+<p>After moving a spline point and releasing the <em>Left Mouse Button</em>, the variant is built (it takes a moment) and the object shows the new shape.</p>
+
+<h2 id="settings">3. Settings</h2>
+
+<figure class="shot">
+	<img src="images/object_bend_settings.jpg" alt="The Object Bend component: Variant Name bend_01, Bend Mode Flat, Length Axis Z, Slices 32, Length Mode Keep Length">
+	<figcaption><em>Object Bend</em> component's settings.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Setting</th><th>Choices</th></tr>
+	<tr><td class="key">Variant Name</td><td>The name of the variant the bend saves to. Start with a letter, and use 1 to 64 lowercase letters, digits and <code>_</code>. A new name makes a new variant; the name of an existing variant of this model changes that variant.</td></tr>
+	<tr><td class="key">Bend Mode</td><td><em>Flat</em>: bends only sideways, and the object stays upright. On an upright object, a point that you move up or down goes back on the ground when you let go. <em>All directions</em>: the object also follows the spline up and down, for example over a hump.</td></tr>
+	<tr><td class="key">Length Axis</td><td>The model axis that goes along the spline. It starts with the longest side of the model. A new axis starts a straight spline along it. With <em>Y</em>, the model's height, the spline stands up through the middle of the object, for example to bend a pole: the bend is always <em>All directions</em>, and the points can't be put on the ground.</td></tr>
+	<tr><td class="key">Slices</td><td>How many cuts the model bends at, along the axis. It starts with one for each 0.5 m of the model, at least 4. More slices follow tight bends better.</td></tr>
+	<tr><td class="key">Length Mode</td><td><em>Keep Length</em>: the model keeps its length, and a longer spline has free space at its end. <em>Stretch</em>: the model stretches or shrinks to fill the spline.</td></tr>
+</table>
+
+<h2 id="variants">4. Variants</h2>
+
+<p>When a model has variants, a <em>Variant</em> row shows above the bend button.</p>
+
+<figure class="shot">
+	<img src="images/object_bend_variant_row.jpg" alt="The Xref component of a bent object: Xref Path, Nav Ground, Invisible, the Variant list showing bend_03 with the pen and trash can buttons, and the Edit Bend button">
+	<figcaption>The settings of an object that has a bent variant available.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Settings</th><th></th></tr>
+	<tr><td class="key">Variant list</td><td><em>(base model)</em> and each variant of the model. Pick one, and the object shows it in its place.</td></tr>
+	<tr><td class="key">Pen icon</td><td>Renames the variant shown. Its copies in this level get the new name. The base model can't be renamed.</td></tr>
+	<tr><td class="key">Trash can icon</td><td>Deletes the variant shown, after you confirm. Its copies in this level go back to the base model. The base model can't be deleted.</td></tr>
+</table>
+
+<h2 id="library">5. In the Asset Library</h2>
+
+<p>The Asset Library shows one thumbnail for a model and its variants. The list on the thumbnail (<em>BASE</em> or a variant name)
+picks which one a drag places. Right-click a thumbnail for more:</p>
+
+<figure class="shot">
+	<img src="images/object_bend_library_tile.jpg" alt="An Asset Library thumbnail with the MOD tag and the variant list open: BASE, bend_01, bend_02, bend_03, bend_04">
+	<figcaption>A model of your mod (<strong>MOD</strong>) with four variants. Pick one, then drag the thumbnail into the level.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Menu</th><th></th></tr>
+	<tr><td class="key">Show in Library Panel</td><td>Selects the model's FBX file in the Library Panel.</td></tr>
+	<tr><td class="key">Show in Scene Hierarchy</td><td>Selects the copies of the model (or of the variant the badge shows) in the open level.</td></tr>
+	<tr><td class="key">Build Asset</td><td>For a model of your mod: builds the model and all its variants again from the FBX file, for example after you changed the FBX in another program.</td></tr>
+</table>
+
+<h2 id="scale">6. Import scale</h2>
+
+<p>The variants are built at the model's <em>import scale</em>. Import Model saves the scale in the model's propertiees and you can change it there. Select the FBX file in the Library Panel and change <em>import scale</em> in the
+Properties panel.</p>
+
+<p>When you import the model again, its variants are built again from the new FBX file. With a new import scale, the
+bends scale with it.</p>
+
+<h2 id="next">Next steps</h2>
+
+<ul>
+	<li>Shape the spline: <a href="splines.html">Splines</a>.</li>
+	<li>Make the models to bend: <a href="fbx_import.html">Bring in your own models</a>.</li>
+	<li>Place a row of objects along a spline instead: <a href="spline_objects.html">Objects Along a Spline</a>.</li>
+</ul>
+
+<p class="top"><a href="object_bend.html#">Back to top</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final Touches | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a class="active" href="index.html#tutorials">Tutorials</a>
+			<a href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Tutorial</p>
+		<h1>Final Touches</h1>
+		<p class="lede">The last details before you share your track: decals, race weather, and a name and pictures for the menus. Part 9, the end of the
+		series.</p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="tutorial_final_touches.html#decals">1. Adding Decals</a>
+	<a href="tutorial_final_touches.html#weather">2. The weather</a>
+	<a href="tutorial_final_touches.html#name">3. Name, icon and loading screen</a>
+	<a href="tutorial_final_touches.html#done">4. Done</a>
+</nav>
+
+<p>This tutorial takes about 10 minutes. It uses the track of the earlier tutorial:
+<a href="tutorial_race_day.html">Race Day</a></p>
+
+<h2 id="decals">1. Adding Decals</h2>
+<p>Add Terrain Decals for the road.</p>
+<ol class="steps">
+	<li>Change <em>Track Edit Mode</em> to <em>Terrain Decals.</em></li>
+	<li>Click <em>New decal.</em></li>
+	<li>Change the decal material by clicking <img class="navbutton" src="images/terraindecals_browse.png" alt=""> <em>Browse</em>  in the Material settings.
+	<li>Select <em>decal_road_sand_tiretracks_7.</em></li>
+	<li>Adjust the decal's shape and position by moving the handles.
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_decals_add.jpg" alt="">
+	<figcaption>A terrain decal placed on the corner.</figcaption>
+</figure>
+
+
+<h3 id="insert">Fading decals</h3>
+
+<ol class="steps">
+
+	<li>Fade the decal by changing the values of <em>Top, Bottom, Start and End</em> in the <em>Fade settings</em>.</li>
+	
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_decals_fade.jpg" alt="">
+	<figcaption>Settings for Terrain decal fade distance.</figcaption>
+</figure>
+
+<h3 id="duplicate">Duplicating decals</h3>
+
+<ol class="steps">
+	<li><code>Right-click</code> the decal thumbnail and select <em>Duplicate decal(s)</em>.</li>
+	<li>Change the decal material by clicking <img class="navbutton" src="images/terraindecals_browse.png" alt=""> <em>Browse</em> in the <em>Material settings</em>.</li>
+	<li>Select <code>decal_road_sand_large_6</code>.</li>
+	<li>Adjust the decal's shape and position by moving the handles.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_decals_duplicate.jpg" alt="">
+	<figcaption>Decal drop-down menu.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/tutorial_decals_result.jpg" alt="">
+	<figcaption>Left: curve without decals, right: curve with two decals applied.</figcaption>
+</figure>
+
+
+<h2 id="weather">2. The weather</h2>
+
+<p>A track has a pre-assigned set of weathers. Players select one of them in the event settings menu or
+choose a Random one.</p>
+
+<ol class="steps">
+	<li>Select <em>Edit &gt; Track Settings&hellip;</em>.</li>
+	<li>Open the <em>Weather List</em> and tick the weathers for your track, for example <em>Clear Afternoon (track11_1)</em> for a sunny race. A default new track has one weather assigned: <em>Bright Day (sandpit_sunnyday_1)</em>.</li>
+	<li>Open <em>Current Weather</em> and select one of the ticked weathers, for example <em>Clear Afternoon (track11_1)</em>. It gets the mark <em>[default]</em> in the list. The Scene View shows the weather at once.</li>
+	<li>Click <em>Save</em>.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_final_touches_weather.jpg" alt="The Weather List open: Bright Day (sandpit_sunnyday_1) [default] and Clear Afternoon (track11_1) ticked, among more Bright Day, Clear Afternoon and Clear Midday weathers">
+	<figcaption>The <em>Weather List</em> with two weathers ticked.</figcaption>
+</figure>
+
+<h2 id="name">3. Name, icon and loading screen</h2>
+
+<p>The same window has the name of the track that players see in the menus. A new track is called
+<code>track_1</code>: give it a real name.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_final_touches_level_settings.jpg" alt="The Track Settings window with the title Forest Rally, a description, Game Mode Racing, the weathers, a Track Icon drawn from the road, a Loading Screen of the start area, the Track Assets and the Containers">
+	<figcaption>The Track Settings window, with the steps below done.</figcaption>
+</figure>
+
+<ol class="steps">
+	<li>Set <em>Title</em> to <code>Forest Rally</code> and write a short <em>Description</em>, for example <code>A gravel rally through a forest valley</code></li>
+	<li>Under <em>Menu Pictures</em>, click <em>Draw From Navigation Spline</em> for the <em>Track Icon</em>. The shape of the main road shows next to it.</li>
+	<li>Click <em>Save</em>.</li>
+	<li>The Loading Screen is a picture of the Scene View, and the camera does not move while Track Settings is open. Move the camera to a good view of the track, then open Track Settings again.</li>
+	<li>Click <em>Capture From Scene View</em> for the <em>Loading Screen</em>, then click <em>Save</em>. See <a href="start_project.html#levelsettings">Track Settings</a> for more.</li>
+</ol>
+
+
+<h2 id="done">4. Done</h2>
+
+<p>From a flat plane to a forest rally track. Press
+<code>Ctrl+Shift+S</code> to save everything, drive a few laps, and share it with
+<a href="test_publish.html#share">Share Mod</a>.</p>
+
+<ul>
+	<li>Test everything once more: <a href="test_publish.html">Test and publish</a>.</li>
+	<li>Make the next track: <a href="start_project.html#levels">Add a track</a>, or start from a copy of this one: <a href="edit_track.html#duplicate">Duplicate a track</a>.</li>
+</ul>
+
+<p class="top"><a href="tutorial_final_touches.html#">Back to top</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

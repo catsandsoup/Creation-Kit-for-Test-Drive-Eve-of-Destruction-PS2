@@ -1,0 +1,4 @@
+module CEodFfi {
+    header "eod_ffi.h"
+    export *
+}

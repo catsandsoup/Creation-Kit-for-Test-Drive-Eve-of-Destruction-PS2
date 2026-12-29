@@ -1,0 +1,32 @@
+//! Pure-Rust parsers, writers, and retail asset indexers for EOD Creation Kit.
+
+pub mod bundle;
+pub mod project;
+pub mod retail_detect;
+pub mod retail_index;
+pub mod retail_mesh;
+pub mod retail_query;
+pub mod retail_tex;
+mod retail_vif;
+pub mod rst0;
+
+pub use bundle::{
+    create_project_bundle, load_project_bundle, move_bundle_to_trash, save_project_bundle,
+    BundleError, BUNDLE_SUBDIRS, PROJECT_MANIFEST_FILENAME,
+};
+pub use project::{
+    slugify, track_id, EntityLayer, EodProjectFile, GameMode, InitialGroundPlanePreset,
+    MenuPictures, ProjectSettings, TrackEntry, TrackOrigin, WeatherPreset,
+    EODPROJ_SCHEMA_VERSION,
+};
+pub use retail_detect::{default_kit_cache_dir, detect_retail_install, RetailInstallStatus};
+pub use retail_index::{
+    load_catalog_cache, save_catalog_cache, scan_universal_library, CatalogMaterialEntry,
+    CatalogObjectEntry, CatalogTextureEntry, IndexError, RetailTrackTemplate, UniversalCatalog,
+    CATALOG_FILENAME, CATALOG_VERSION,
+};
+pub use retail_query::{
+    query_catalog, AssetQuery, AssetSearchItem, AssetSearchResult, AssetTab,
+};
+pub use retail_tex::{decode_texture, downsample_rgba_box, write_png_thumbnail, DecodedTexture};
+pub use rst0::{archive_crc32, Rst0Archive, Rst0Entry, Rst0Error};

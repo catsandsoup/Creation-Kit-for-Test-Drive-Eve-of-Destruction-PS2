@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navigation | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-nav">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Navigation</h1>
+		<p class="lede">The track data that the AI drivers and the race rules use: the road, its sectors,
+		the racing line, the start and finish, the start route, checkpoints, the starting grid and the pit point.
+		How to make it, race on it, check it and save it.</p>
+		<p class="mode-tag"><span class="pill">Navigation mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="navigation.html#concepts">Terms</a>
+	<a href="navigation.html#panel">The panel</a>
+	<a href="navigation.html#build">Make a race track</a>
+	<a href="navigation.html#save">Save</a>
+	<a href="navigation.html#checklist">Checklist</a>
+	<a href="navigation.html#check">Check results</a>
+	<a href="navigation.html#start-route">Start route</a>
+	<a href="navigation.html#pit">Pit point</a>
+	<a href="navigation.html#obstacles">Obstacles</a>
+	<a href="navigation.html#tools">Scene View tools</a>
+	<a href="navigation.html#road">Edit the road</a>
+	<a href="navigation.html#race">Race</a>
+	<a href="navigation.html#cars">Cars</a>
+	<a href="navigation.html#advanced">Advanced</a>
+	<a href="navigation.html#keys">Keys</a>
+	<a href="navigation.html#limits">Known limits</a>
+</nav>
+
+<p>Select <em>Navigation</em> in the <em>Track Edit Mode</em> list at the top of the editor. The
+<em>Navigation</em> panel opens. The Scene View shows the road of the track, and a row of
+tools at the bottom of the Scene View.</p>
+
+<figure class="shot">
+	<img src="images/ai_navigation_overview.jpg" alt="The Navigation mode from above: the road with its points, the START arrow on the start route, the FINISH arrow on the main road, the tool row at the bottom, and the Navigation panel with Advanced open">
+	<figcaption>The Navigation mode.</figcaption>
+</figure>
+
+<h2 id="concepts">Terms</h2>
+
+<table>
+	<tr><th>Term</th><th>Meaning</th></tr>
+	<tr><td class="key">Road</td><td>A smooth curve (a spline) through a few points along the middle of the track, with a width at each point. You edit the road; the editor makes the sectors from it.</td></tr>
+	<tr><td class="key">Route</td><td>A chain of sectors that the cars drive along. Each track has one <em>main route</em>. The other routes are alternative routes.</td></tr>
+	<tr><td class="key">Alternative route</td><td>A route that leaves the main route at one place and joins it again later: a shortcut, a second lane or a start road. Each one has its own road. Advanced lists them as <em>Alt 1</em>, <em>Alt 2</em> and so on.</td></tr>
+	<tr><td class="key">Sector</td><td>One slice of a route, across the road. The sectors decide where the cars can drive and in which direction. The editor makes them from the road: by default 5 to 40 m long, and shorter in turns (one sector for each 15 degrees of turn).</td></tr>
+	<tr><td class="key">Race area</td><td>The part of the road where the AI drives: the yellow race edges. A car that stays outside it too long is reset.</td></tr>
+	<tr><td class="key">Racing line</td><td>The line that the AI follows through the race area. The game calculates it from the sectors.</td></tr>
+	<tr><td class="key">Start line</td><td>The start/finish line: the first checkpoint of the main route. The lap counts here.</td></tr>
+	<tr><td class="key">Start route</td><td>The route that the race starts on. Usually the main route. It can be an alternative route instead, for example a start road beside the main road. The starting grid then stands on that route, and the start/finish line of the main route is only the finish line.</td></tr>
+	<tr><td class="key">Checkpoint</td><td>A gate across the road. The game counts progress and laps at the checkpoints. The start line counts as one. A car passes a checkpoint only between its two posts: a checkpoint narrower than the road can stop a shortcut beside it.</td></tr>
+	<tr><td class="key">Start grid</td><td>The places of the cars at the race start. Racing modes make the grid at every race start, behind the start line of the start route.</td></tr>
+	<tr><td class="key">Pit point</td><td>The place where your car waits before and after the race.</td></tr>
+</table>
+
+<p>All of the navigation data is saved in the track file (<code>.tcat</code>) of the track.</p>
+
+<h2 id="panel">The panel</h2>
+
+<figure class="shot">
+	<img src="images/ai_navigation_panel.jpg" alt="The Navigation panel: the save row, the game mode, the checklist with Road, Start route, Start line, Checkpoints, Start grid, Pit point and Check, the race controls and the open Advanced section">
+	<figcaption>The Navigation panel with <em>Advanced</em> open</figcaption>
+</figure>
+
+<p>The <em>Navigation</em> panel has these parts, from the top:</p>
+
+<ol>
+	<li><strong>Save row:</strong> the lock of the track file and the <em>Save</em> button. See <a href="navigation.html#save">Save</a>.</li>
+	<li><strong>Game mode:</strong> <em>Racing track</em> or <em>Derby arena</em>, and the game mode of the track. Change the game mode in Track Settings.</li>
+	<li><strong>Checklist:</strong> one row for each thing a race needs, with its state and its buttons. See <a href="navigation.html#checklist">Checklist</a>.</li>
+	<li><strong>Check results:</strong> the problems that the last check found. See <a href="navigation.html#check">Check results</a>.</li>
+	<li><strong>Race:</strong> race on the track in the Scene View. See <a href="navigation.html#race">Race</a>.</li>
+	<li><strong>Advanced:</strong> the controls of the routes and their roads. Closed by default. See <a href="navigation.html#advanced">Advanced</a>.</li>
+</ol>
+
+<p>A track that has sectors but no road gets a road when you open the panel: the editor fits it
+to the sectors. From then on, each edit of the road makes the sectors again, in the same undo step.</p>
+
+<h2 id="build">Make a race track</h2>
+
+<p>This is the usual order of work. Each step links to its reference section.</p>
+
+<ol class="steps">
+	<li><strong>Fit the road to the track.</strong> A track from a template already has a road. Move its points along the track in the Scene View, and add points with <em>Add point</em>. See <a href="navigation.html#road">Edit the road</a>. On an empty track, open <em>Advanced</em> and click <em>New spline</em>.</li>
+	<li><strong>Set the widths.</strong> Drag the yellow race edges and the orange outer edges. The race area must cover the road.</li>
+	<li><strong>Set the start line.</strong> Use the <em>Start line</em> tool and click the road where the race starts.</li>
+	<li><strong>Add checkpoints.</strong> Type a number next to <em>Add evenly</em> on the Checkpoints row and click it, or use the <em>Checkpoint</em> tool.</li>
+	<li><strong>Add alternative routes</strong> for shortcuts, if the track has them: the <em>New alt route</em> tool.</li>
+	<li><strong>Choose the start route</strong> if the race starts on a start road. See <a href="navigation.html#start-route">Start route</a>.</li>
+	<li><strong>Check the starting grid</strong> on the Start grid row. Show <em>Start grid</em> in the <a href="navigation.html#show">Show menu</a> to see it.</li>
+	<li><strong>Place the pit point</strong> with <em>Place</em> on the Pit point row. See <a href="navigation.html#pit">Pit point</a>.</li>
+	<li><strong>Click Check</strong> on the Check row and correct what it finds.</li>
+	<li><strong>Race</strong> on the track and watch the AI. See <a href="navigation.html#race">Race</a>.</li>
+	<li><strong>Save</strong> with <code>Ctrl+S</code>, then test the track. See <a href="test_publish.html">Test and publish</a>.</li>
+</ol>
+
+<h2 id="save">Save</h2>
+
+<table>
+	<tr><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">Lock</td><td>Open: the track file is writable. Closed: it is read-only. Hold the mouse on it to see the file. Click it for its menu: the file name and <em>Clear Read Only</em>, which makes a read-only track file writable.</td></tr>
+	<tr><td class="key">Save</td><td>Write the navigation data to the track file. It reads <em>Save *</em> while there are unsaved changes. The same as <code>Ctrl+S</code>. Gray when the track file is read-only or missing.</td></tr>
+</table>
+
+<figure class="shot">
+	<img src="images/ai_navigation_lock_menu.jpg" alt="The lock menu: the name of the track file and Clear Read Only, which is gray because the file is writable">
+	<figcaption>The lock menu. <em>Clear Read Only</em> is gray: the track file is already writable (the lock is open).</figcaption>
+</figure>
+
+<ul>
+	<li><code>Ctrl+Shift+S</code> saves every changed track, scene and terrain.</li>
+	<li>Save also builds the navigation heightmap again when the ground changed, and writes the <code>.lnhm</code> file next to the track.</li>
+	<li>An orange <code>*</code> next to the <em>Track Edit Mode</em> list also shows unsaved changes.</li>
+	<li>When you load another track or close the editor with unsaved changes, the editor asks: <em>Save</em>, <em>Don't Save</em> or <em>Cancel</em>.</li>
+	<li>When a save fails, a message says so. The track file may be read-only: use <em>Clear Read Only</em> in the lock menu.</li>
+	<li>With a read-only track file, the controls that change the start route or remove a route are gray. Hold the mouse on them to see why.</li>
+</ul>
+
+<h2 id="checklist">Checklist</h2>
+
+<p>Each row has a state mark: a green tick (done), an orange <em>i</em> (a note) or a red triangle
+(a problem that needs you). Hold the mouse on a value to see more.</p>
+
+<table>
+	<tr><th>Row</th><th>Shows</th><th>Buttons</th></tr>
+	<tr><td class="key">Road</td><td>The length of the track and the number of sectors of the main route. <em>No road yet</em>: the main route has no road. <em>No sectors from this shape</em>: the editor cannot make sectors from the road as it is now; the tooltip says why. <em>Cannot be read</em>: the stored road is damaged.</td><td><em>Generate</em> shows when the sectors do not follow the road, for example after an undo. It makes the sectors now, in one undo step. <em>Create</em> shows when the track has sectors but no road. It makes the road from the sectors, in one undo step.</td></tr>
+	<tr><td class="key">Start route</td><td>Only on a track with an alternative route. <em>Race starts on</em>: the route that the race starts on. With an alternative route as the start route, the row also shows the state of its road: the number of sectors, <em>No spline yet</em>, <em>No sectors from this shape</em> or <em>Cannot be read</em>.</td><td>The <em>Race starts on</em> list. <em>Create</em> makes the road of the start route from its sectors. <em>Generate</em> makes its sectors from its road. Each is one undo step. See <a href="navigation.html#start-route">Start route</a>.</td></tr>
+	<tr><td class="key">Start line</td><td>The sector of the main route where the start/finish line is, or <em>Not set</em>. With a start route, this line is the finish line.</td><td>Move it with the <em>Start line</em> tool, or drag its arrow.</td></tr>
+	<tr><td class="key">Checkpoints</td><td>The number of checkpoints of the route selected under <em>Advanced</em>. For the main route only the number: the start line counts as one, and a note shows below 2. For an alternative route, for example <em>3 on Alt 2</em>. <em>N narrow</em>: N checkpoints, on any route, do not cover the whole road. Click it to select them.</td><td><em>Add evenly</em> (main route only) replaces the checkpoints with the number in the field next to it, evenly along the road from the start line. <code>Ctrl+Z</code> puts the old ones back. <em>Auto fix</em> next to <em>N narrow</em> makes the narrow checkpoints full width, in one undo step.</td></tr>
+	<tr><td class="key">Checkpoint N, Finish line, N checkpoints</td><td>The selected checkpoints. Click the number tag of a checkpoint in the Scene View to select it.</td><td><em>Width</em>: how much of the road the checkpoints cover, 10 to 100 %. <em>Full width</em>: the whole road. For one checkpoint also <em>Offset</em> (move it toward the left or right edge, inside the room its width leaves) and <em>Remove</em>. The start/finish line cannot be removed. Each change is one undo step.</td></tr>
+	<tr><td class="key">Loops, Loop</td><td>The number of loops, when the track has loops. Click the rings of a loop in the Scene View to select it.</td><td><em>Width</em>: the distance between the two rings, along the road. <em>Radius</em>: the size of the loop (the rings are twice as tall). <em>Remove</em>. Each change is one undo step.</td></tr>
+	<tr><td class="key">Start grid</td><td>The grid settings in short, for example <em>3 per row, pole left, 0.5 m back</em>. <em>Off, N start points on route N</em>: grid generation is off, and the cars start on start points placed by hand. With no start points there, the row shows a problem. <em>No settings</em>: the track has no track file. In a derby: the number of start points placed by hand.</td><td><em>Settings</em> opens the grid settings under the checklist; <em>Close</em> closes them. <em>Turn on</em> (when grid generation is off) turns it on, in one undo step. See <a href="navigation.html#grid">Grid settings</a>.</td></tr>
+	<tr><td class="key">Pit point</td><td><em>Placed</em>, <em>Not placed</em> (a problem) or <em>On the grid</em> (a note). <em>Car change point</em>: the track has a car change point and uses it instead.</td><td><em>Place</em>, <em>Ahead of start</em>, <em>Turn around</em> and <em>Show</em>. See <a href="navigation.html#pit">Pit point</a>.</td></tr>
+	<tr><td class="key">Obstacles</td><td>Racing tracks and derby arenas. The number of track obstacles in the level, or <em>None</em>. One row for each obstacle under it: the name of its object, its shape and its size. On a racing track, a red triangle marks a polygon obstacle.</td><td><em>Add obstacle</em>, and the shape list, <em>Show</em> and <em>Remove</em> in each obstacle row. See <a href="navigation.html#obstacles">Obstacles</a>.</td></tr>
+	<tr><td class="key">Check</td><td><em>Not checked</em>, <em>No problems</em>, or the number of problems and warnings. <em>(before the last change)</em> means that you changed the track since the check.</td><td><em>Check</em> runs the Track Doctor: it finds the problems that stop the AI from racing on the track. See <a href="navigation.html#check">Check results</a>.</td></tr>
+</table>
+
+<figure class="shot">
+	<img src="images/ai_navigation_loop_row.jpg" alt="The Loops row with 1 loop, and the selected loop's row: Width 8.0 m, Radius 10.0 m and Remove">
+	<figcaption>A selected loop in the checklist: its <em>Width</em>, <em>Radius</em> and <em>Remove</em>. A new loop is 8 m wide with a 10 m radius.</figcaption>
+</figure>
+
+<h3 id="grid">Grid settings</h3>
+
+<p>Racing modes make the grid at every race start, for the cars of that race. It starts behind the
+start line of the start route. The editor also makes the grid again after each road edit, so the grid
+in the Scene View follows the road. It does not do this when grid generation is off.</p>
+
+<table>
+	<tr><th>Setting</th><th>Purpose</th></tr>
+	<tr><td class="key">Disable grid generation</td><td>Do not make a grid. The cars then start on start points placed by hand on the start route.</td></tr>
+	<tr><td class="key">Force first point side</td><td>Put the first car on the <em>left</em> or the <em>right</em>, or let the game choose (<em>none</em>).</td></tr>
+	<tr><td class="key">Space before first point</td><td>The gap between the start line and the first car.</td></tr>
+	<tr><td class="key">Max points in a row</td><td>How many cars stand side by side.</td></tr>
+	<tr><td class="key">First point lateral %</td><td>Where the first car stands across the road.</td></tr>
+	<tr><td class="key">Lateral spacing, Longitudinal spacing, Row spacing</td><td>The gaps between the cars and between the rows.</td></tr>
+</table>
+
+<h2 id="check">Check results</h2>
+
+<p>After a check, <em>Check results</em> under the checklist lists each problem (red) and warning (orange).
+Click a line to move the camera to the place. Hold the mouse on it to see the rest of the text and
+<em>What to do</em>. Some problems have an <em>Auto fix</em> button. It makes the fix in one undo step,
+then checks the track again. A gray line under the list says what the fix did, or why it could not
+act. One fix can also clear other problems with the same cause, so click <em>Auto fix</em> on one
+problem first, then look at the list again.</p>
+
+<figure class="shot">
+	<img src="images/navigation_check_pit_point.jpg" alt="The Pit point row reads On the grid, the Check row 0 problems, 1 warning, and Check results lists The pit point is on grid slot 9 with an Auto fix button; the tooltip says what to do">
+	<figcaption>A pit point placed on the grid: the Check row has a warning, with <em>Auto fix</em>. The tooltip says what to do.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/ai_navigation_check_results.jpg" alt="Check results with four problems, each with an Auto fix button">
+	<figcaption>Check results: four problems of an alternative route, each with <em>Auto fix</em>.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Problem</th><th>What Auto fix does</th></tr>
+	<tr><td class="key">Where an alternative route leaves or rejoins the main road</td><td>Moves the pink diamond forward or back along the main road, up to 60 m, to the nearest place where the problem goes away. If that does not help, moves the road point next to the diamond along the main road, so the route meets the road at a flatter angle. It never makes the route cross the main road.</td></tr>
+	<tr><td class="key">A sector that is too short, too long or folded</td><td>When a main road sector is too short between two checkpoints, moves the later checkpoint one or two sectors on (or the earlier one back, when the later one is the start/finish line). It never moves the start/finish line. Otherwise changes how the editor cuts the route into sectors: their shortest and longest length, and the turn angle per sector.</td></tr>
+	<tr><td class="key">A checkpoint the game drops or moves when the track loads</td><td>Moves the checkpoint to where the track load keeps it. It never moves the start/finish line, nor the checkpoints of the start route.</td></tr>
+	<tr><td class="key">A main road checkpoint on the stretch an alternative route replaces</td><td>Moves the checkpoint to where the alternative route leaves or rejoins the main road, whichever is nearer.</td></tr>
+	<tr><td class="key">The game never finds a car on an alternative route</td><td>The route runs so close to the main road that the game always reads its cars as on the main road. Auto fix narrows the sector border of the main road beside the route, halfway to it, and makes the sectors again. It shows only for a route that has its own road. If the route runs on the main road itself, move its road points away from it.</td></tr>
+	<tr><td class="key">An alternative route crosses the finish line but is not the start route</td><td>Makes the route the start route: the race then starts on it. When another route is the start route, this route takes its place. Only the start route may cross the finish line: on any other route, the lap that a car drives there is not counted.</td></tr>
+	<tr><td class="key">The road is off the ground</td><td>Updates the navigation heightmap, and puts the road points on the highest ground at their place. The road change is one undo step; the heightmap update stays after an undo.</td></tr>
+	<tr><td class="key">No pit point, or a pit point on the grid</td><td>Puts the pit point 15 m ahead of the start/finish line, the same as <em>Ahead of start</em>.</td></tr>
+</table>
+
+<p>Some problems have no Auto fix. The tooltip says what to do. For example:</p>
+
+<ul>
+	<li><strong>A route crosses the finish line and cannot be the start route</strong> (the pit lane, or a route after Alt 7): move where it leaves or rejoins the main road, so that the whole route is on one side of the finish line.</li>
+	<li><strong>The start route has no start points while grid generation is off:</strong> the game has nowhere to put the cars. Click <em>Turn on</em> on the Start grid row, or choose a start route that has start points.</li>
+</ul>
+
+<h2 id="start-route">Start route</h2>
+
+<p>The race can start on the main route, or on an alternative route: a start road beside the main
+road. The grid then stands on that route, and the cars join the main road where the route rejoins it.
+The lap still counts at the start/finish line of the main route. On such a track, the arrow on the
+main road reads <em>FINISH</em>, and the <em>START</em> arrow stands on the start route.</p>
+
+<figure class="shot">
+	<img src="images/navigation_start_route.jpg" alt="A start road beside the main road, seen from above: the START arrow and the grid on the start road, the white grid start square at the back of the grid, and the FINISH arrow on the main road">
+	<figcaption>Alternative start route next to main route</figcaption>
+</figure>
+
+<h3 id="choose-the-start-route">Choose the start route</h3>
+
+<p>The <em>Start route</em> row shows on a track that has an alternative route. Pick the route in its
+<em>Race starts on</em> list: <em>Main route</em> or <em>Route 1</em> to <em>Route 7</em> (the routes
+<em>Alt 1</em> to <em>Alt 7</em> under Advanced). Or right-click a route under <em>Advanced</em> and
+select <em>Make start route</em>, or <em>Start the race on the main route</em> on the start route.</p>
+
+<figure class="shot">
+	<img src="images/navigation_start_route_combo.jpg" alt="The Race starts on list open: Main route and Route 1 are gray, Route 2 is selected, and a tooltip says why Route 1 cannot be picked">
+	<figcaption>The <em>Race starts on</em> list. Gray routes cannot be picked now: hold the mouse on one to see why.</figcaption>
+</figure>
+
+<ul>
+	<li>Each change is one undo step. When grid generation is on, the editor makes the grid again on the new start route.</li>
+	<li>The new start route gets exactly three checkpoints: on its first sector, at START and on its last sector. START is the middle one. On a route that crosses the finish line, START goes on the route's own checkpoint nearest the finish line, or on its sector nearest the line. On a route that does not cross it, START goes on the last of the route's own checkpoints, or near where it rejoins the main road, so the whole route is behind START for the grid. Drag START to move it.</li>
+	<li>A route that cannot be the start route is gray in the list, with the reason when you hold the mouse on it. When a change is still refused, a window says why.</li>
+	<li>Only <em>Alt 1</em> to <em>Alt 7</em> can be the start route, and never the pit lane.</li>
+</ul>
+
+<h3 id="the-finish-line-and-the-start-route">The finish line and the start route</h3>
+
+<p>Only the start route may cross the finish line. On any other route, a car never crosses a start
+line, so the lap it drives there is not counted.</p>
+
+<ul>
+	<li>When an alternative route crosses the finish line and the track has no start route, that route becomes the start route by itself. This happens when you move the finish line onto it, or when the editor makes its sectors. It is in the same undo step, and a note says so.</li>
+	<li>A second route across the finish line is refused. The message names the start route.</li>
+	<li>While a route crosses the finish line, the race cannot start on the main route.</li>
+</ul>
+
+<h3 id="move-start-on-the-start-route">Move START on the start route</h3>
+
+<ol>
+	<li>Select the start route under <em>Advanced</em>, or click one of its road points in the Scene View.</li>
+	<li>Drag the <em>START</em> arrow by its shaft along the route. It moves one sector at a time.</li>
+	<li>Release the mouse to move START there, in one undo step. <code>Esc</code> cancels the drag.</li>
+</ul>
+
+<p>START stays after the first sector of the route and before its last one, and not right next to
+where the route leaves or rejoins the main road. The grid forms behind START, so the grid moves with it.
+When the start route is not selected, its START arrow does not react to the mouse.</p>
+
+<p>The white square on the start route is the <em>grid start</em>: where a car that resets before the
+start is put. You cannot move it. When the start route has start points, the game sets it from them
+at each race start. Hold the mouse on it to see this.</p>
+
+<div class="note warn"><strong>Known limits.</strong> You cannot grab the START arrow where it is under the
+Scene View toolbar at the top of the view, or on the disc at its base: that disc is a road point, and a
+press there takes the point. Pan the view, and grab the arrow by its shaft. Do not add or remove checkpoints
+on the start route with the <em>Checkpoint</em> tool: the start route must keep exactly three checkpoints.</div>
+
+<h3 id="remove-a-route">Remove a route</h3>
+
+<p>Select an alternative route under <em>Advanced</em> and click <em>Remove route</em> (next to
+<em>Delete spline</em>). A window asks first. The route goes with its sectors, its road and its
+checkpoints, in one undo step. When you remove the start route, the race starts on the main route,
+and the editor makes the grid again there.</p>
+
+<figure class="shot">
+	<img src="images/navigation_remove_route.jpg" alt="The Remove Alt 2 window: Remove Alt 2? Its sectors, its spline and its checkpoints go with it. It is the start route: the race will start on the main route, and the grid is made again there. Ctrl+Z puts it all back. Remove and Cancel">
+	<figcaption>The window that <em>Remove route</em> opens, for the start route.</figcaption>
+</figure>
+
+<h2 id="pit">Pit point</h2>
+
+<p>The game puts your car on the pit point before and after the race. Without a pit point, it uses the
+grid and reports an error. A pit point on the grid makes your car and a car on the grid start inside
+each other.</p>
+
+<table>
+	<tr><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">Place</td><td>Shows when the track has no pit point. Puts it 15 m ahead of the start/finish line, in the middle of the road, facing along it. The grid forms behind the line, so the pit point stays clear of the grid for any number of cars.</td></tr>
+	<tr><td class="key">Ahead of start</td><td>Shows when the track has a pit point. Moves it to the same place as <em>Place</em>.</td></tr>
+	<tr><td class="key">Turn around</td><td>Turns the pit point to face the other way.</td></tr>
+	<tr><td class="key">Show</td><td>Moves the camera to the pit point.</td></tr>
+	<tr><td class="key">Pit point tool</td><td>In the tool row. Click the ground: the pit point moves there, facing along the nearest main road.</td></tr>
+</table>
+
+<p>Each change is one undo step. Show <em>Pit point</em> in the <a href="navigation.html#show">Show menu</a> to see it in the Scene View.</p>
+
+<h2 id="obstacles">Obstacles</h2>
+
+<p>An obstacle is an area that the AI cars do not drive into, for example a pile of tires or a wall.
+The area is invisible in the game. Racing tracks and derby arenas use the same obstacles: each one is a
+<a href="edit_track.html#track-obstacle">Track Obstacle</a> component on an object in the level. The
+<em>Obstacles</em> row of the checklist lists them all. In a derby, it is under the <em>Arena</em> row.</p>
+
+<table>
+	<tr><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">Add obstacle</td><td>Select <em>Circle</em> (2 m radius) or <em>Rectangle</em> (4 x 4 m). The editor adds a new object with the name <em>Obstacle</em> to the active scene. It stands on the ground at the center of the view. The editor selects the new obstacle.</td></tr>
+	<tr><td class="key">Obstacle name</td><td>Click the name to select the obstacle. The row of the selected obstacle has a color.</td></tr>
+	<tr><td class="key">Radius, Width, Length</td><td>The size of the obstacle in meters: <em>Radius</em> for a circle, <em>Width</em> (along the world X axis) and <em>Length</em> (along the world Z axis) for a rectangle. Drag the field, or double-click it and type a value. The smallest size is 0.5 m.</td></tr>
+	<tr><td class="key">Shape list</td><td>In each obstacle row. Changes the obstacle to a <em>Circle</em> or a <em>Rectangle</em>.</td></tr>
+	<tr><td class="key">Show</td><td>Moves the camera to the obstacle and selects it.</td></tr>
+	<tr><td class="key">Remove</td><td>Removes the obstacle. When the object has nothing else, the object goes too. From another object, for example a model, only the <em>Track Obstacle</em> component goes.</td></tr>
+</table>
+
+<p>Each change is one undo step. The size fields, the shape list and <em>Remove</em> are gray when the obstacle is
+in a model, in a prefab or in a scene that is not active.</p>
+
+<h3 id="obstacles-move">Select, move and size an obstacle</h3>
+
+<p>You edit the obstacles in the Scene View, in the <em>AI Navigation</em> mode, with the <em>Select</em> tool. The
+Scene View shows each obstacle as a red line on the ground. The selected obstacle is blue and has two handles:
+a blue handle at its center and a white handle on its edge.</p>
+
+<table>
+	<tr><th>Action</th><th>Result</th></tr>
+	<tr><td class="key">Click in an obstacle</td><td>Selects the obstacle.</td></tr>
+	<tr><td class="key">Drag an obstacle, or its center handle</td><td>Moves the obstacle on the ground.</td></tr>
+	<tr><td class="key">Drag the white handle</td><td>Changes the size. On a circle, the handle is on the edge and sets the radius. On a rectangle, the handle is on a corner and sets the width and the length. The rectangle stays the same on the two sides of its center.</td></tr>
+	<tr><td class="key">Esc during a drag</td><td>Cancels the drag. The obstacle goes back.</td></tr>
+	<tr><td class="key">Esc, or click on the ground</td><td>Clears the selection.</td></tr>
+</table>
+
+<p>Each drag is one undo step. When you release the mouse button, the AI gets the new place and size. In a derby,
+the <em>AI navigation</em> row then shows that the navigation is old. Click <em>Regenerate</em>, or start a race:
+the editor builds it again.</p>
+
+<p>A point of a route or of the arena outline is in front of an obstacle: when you click on that point, you
+select the point, not the obstacle. When the obstacle is in a model, in a prefab or in a scene that is not
+active, its handles are gray and you cannot move it.</p>
+
+<div class="note">A rectangle obstacle is always along the world X and Z axes. The AI does not use the rotation of
+its object. A polygon obstacle has no size handle: drag it to move it, and change its points in the Property Panel.</div>
+
+<div class="note warn">The racing AI does not see polygon obstacles. Use a circle or a rectangle on a racing
+track. The checklist marks a polygon obstacle with a red triangle.</div>
+
+<div class="note">The obstacles are saved with the scene, not with the track file. <em>Save</em> in the
+Navigation panel does not save them. Press <code>Ctrl+Shift+S</code> to save every changed track and scene.</div>
+
+<h3 id="obstacles-derby">Old derby obstacles</h3>
+
+<p>Older derby arenas can also have obstacles in the track file. They are polygons, part of the arena
+outline. The <em>Arena</em> row shows their number, and each one has its own row under it:
+<em>Obstacle N</em> with the number of its points, <em>Show</em> and <em>Remove</em>. You cannot add new
+ones. Use <em>Add obstacle</em> in the <em>Obstacles</em> row instead.</p>
+
+<p>Edit the shape of an old obstacle in the Scene View. Drag a point to move it. <code>Ctrl</code>+click an
+edge to add a point. <code>Delete</code> removes the selected point. Each change is one undo step. An old
+obstacle must stay inside the arena outline, and it must not cross itself or another old obstacle. These
+obstacles are saved in the track file with <em>Save</em>.</p>
+
+<h2 id="tools">Scene View tools</h2>
+
+<p>The tool row is at the bottom of the Scene View. To move it, select <em>Edit &gt; Editor Settings&hellip;</em> and
+change <em>Context tool bar position</em>. A tool stays on until you click it again or press
+<code>Esc</code>. Hold the mouse on a button to see what it does. While the Curve, New alt route or
+Pit point tool is on, a hint next to the row says what to click.</p>
+
+<figure class="shot">
+	<img src="images/ai_navigation_tool_row.jpg" alt="The tool row: Add point, Remove point, Start line, Checkpoint, New alt route, Curve, Loop, Sector flags with its arrow, Pit point, Optimize and the eye">
+	<figcaption>The tool row, from the left: <em>Add point</em>, <em>Remove point</em> | <em>Start line</em>, <em>Checkpoint</em>, <em>New alt route</em>, <em>Curve</em>, <em>Loop</em>, <em>Sector flags</em> and its arrow, <em>Pit point</em> | <em>Optimize</em> | the eye.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Tool</th><th>Purpose</th></tr>
+	<tr><td class="key">Add point (Ctrl)</td><td>Click the road to add a point there. Hold <code>Ctrl</code> for one point, or click the button to keep the tool on.</td></tr>
+	<tr><td class="key">Remove point (Del)</td><td>Remove the selected points. Or press <code>Delete</code> with the mouse over the Scene View. A closed road keeps at least 4 points.</td></tr>
+	<tr><td class="key">Start line</td><td>Click the road where the race starts: the start/finish line moves there, in one undo step. With a start route, this moves the finish line. Main route only: select <em>Main</em> under Advanced first.</td></tr>
+	<tr><td class="key">Checkpoint</td><td>Click the road to add a checkpoint there, or click the road of a checkpoint to remove it. The start line stays. Do not use it on the start route.</td></tr>
+	<tr><td class="key">New alt route (Alt)</td><td>Click the main road at both ends of the route, in either order: the route takes the shorter way between the two clicks. Hold <code>Alt</code> for one route, or click the button. See the rules below.</td></tr>
+	<tr><td class="key">Curve</td><td>Rebuild a corner with three clicks: the two ends of the corner on the road (in either order), then the apex. The mouse bends the curve; a label shows the tightest radius. The points between the two ends become one smooth curve. A curve tighter than the race width is refused (red), and so is a curve over the place where an alternative route or the start route leaves or rejoins the main road. <code>Esc</code> goes back one click.</td></tr>
+	<tr><td class="key">Loop</td><td>Click the road to add a loop-the-loop there, in one undo step. Click the rings of a loop to select it: its width and radius show in the checklist.</td></tr>
+	<tr><td class="key">Sector flags</td><td>Pick the flag with the arrow next to the button: <em>AI slow down</em>, <em>AI full speed</em>, <em>Reset forward</em>, <em>Reset backward</em> or <em>Height from neighbours</em>. Then click the road where a stretch starts and where it ends, in either order: every sector of the stretch gets the flag, in one undo step. A stretch that already has the flag on every sector loses it. <code>Esc</code> goes back one click. A track can have <em>AI slow down</em> on at most 5 sectors: the tool says so when a stretch would make more. Use <em>Height from neighbours</em> where the road goes under a bridge, over another road or through a tunnel: the sectors of the stretch take their height from the nearest sectors without the flag before and after it, sloping evenly between them, so they stay on this road and not on the one above or below. Without the flag, the road above or below can make the AI think it is jumping when it is not; with it, the AI reads the height of the road correctly. On an alternative route those sectors can be on the main road. The flags stay with the road when the sectors are made again.</td></tr>
+	<tr><td class="key">Pit point</td><td>Click the ground where your car waits before and after the race. It faces along the nearest road. One undo step.</td></tr>
+	<tr><td class="key">Optimize</td><td>Remove the points that the road does not need, on the selected points or on all points, and keep the straights straight: a blue arrow marks a point whose direction is fixed. Optimize moves the road by less than 10 cm, so it changes nothing that would move the road more.</td></tr>
+</table>
+
+<h3 id="show">Show menu</h3>
+
+<figure class="shot">
+	<img src="images/ai_navigation_add_point.jpg" alt="The Add point tool, lit in the tool row; a green point on the road shows where a click adds a point">
+	<figcaption>Show menu that allows you to change what's visible on screen.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/ai_navigation_sector_flags.jpg" alt="The Sector flags tool lit in the tool row, with its list of five flags open; on the road, a green AI full speed line with its name">
+	<figcaption>The <em>Sector flags</em> tool with its list of flags open.</figcaption>
+</figure>
+
+<h3 id="rules-for-a-new-alternative-route">Rules for a new alternative route</h3>
+
+<ul>
+	<li>The two clicks must be at least 20 m apart along the main road. The route takes the shorter way between them.</li>
+	<li>The route cannot start or end on the start line, or too close to it.</li>
+	<li>The route must span at least 3 sectors of the main route. A track has at most 32 routes.</li>
+	<li>A route that crosses the finish line becomes the start route, if the track has none. See <a href="navigation.html#start-route">Start route</a>.</li>
+</ul>
+
+<p>The new route gets its own road, its own sectors and two checkpoints: one where it leaves the main
+route and one that tells the game which way a car went.</p>
+
+<h2 id="road">Edit the road in the Scene View</h2>
+
+<table>
+	<tr><th>Input</th><th>Result</th></tr>
+	<tr><td class="key">Click a point</td><td>Select it. A point of another route also selects that route.</td></tr>
+	<tr><td class="key">Drag a point</td><td>With the <em>Move</em> tool of the Scene View toolbar: move it. The selected points move with it and stay on the ground. Hold <code>Shift</code> for the gizmo, to move up and down.</td></tr>
+	<tr><td class="key">Rotate a point</td><td>With the <em>Rotate</em> tool: select one point and drag the ring to fix its direction. A blue arrow marks a fixed direction.</td></tr>
+	<tr><td class="key">Shift + click, Shift + drag a box</td><td>Add or remove points.</td></tr>
+	<tr><td class="key">Click empty ground</td><td>Clear the selection.</td></tr>
+	<tr><td class="key">Click the number tag of a checkpoint</td><td>Select the checkpoint. <code>Shift</code> or <code>Ctrl</code> + click: add it to the selected checkpoints, or remove it. The selected ones are yellow.</td></tr>
+	<tr><td class="key">Click the rings of a loop</td><td>Select the loop.</td></tr>
+	<tr><td class="key">Drag a yellow race edge</td><td>Move the edge of the race area. The road follows. <code>Alt</code> + drag widens both sides. With several points selected, all of them change.</td></tr>
+	<tr><td class="key">Drag an orange outer edge</td><td>Change the outer edges on both sides. <code>Alt</code> + drag changes one side.</td></tr>
+	<tr><td class="key">Drag the START or FINISH arrow of the main road</td><td>With <em>Main</em> selected: move the start/finish line one sector at a time. It cannot go back across sector 0, nor past the next checkpoint.</td></tr>
+	<tr><td class="key">Drag the START arrow of the start route</td><td>With the start route selected: move START along the route. See <a href="navigation.html#start-route">Start route</a>.</td></tr>
+	<tr><td class="key">Drag a pink diamond</td><td>Alternative routes: move the place where the route leaves or joins, along the main road.</td></tr>
+	<tr><td class="key">Esc</td><td>End the tool, then clear the selection. During a drag, <code>Esc</code> cancels the drag.</td></tr>
+</table>
+
+<figure class="shot">
+	<img src="images/ai_navigation_rotate.jpg" alt="The Rotate tool on a selected road point: the ring around the point and a label with the angle">
+	<figcaption>The <em>Rotate</em> tool on a selected point (cyan). Drag the ring to fix the direction of the road there. The label shows the angle.</figcaption>
+</figure>
+
+<ul>
+	<li>The editor makes the sectors again after each edit, and the grid too when grid generation is on. When it cannot make sectors from a new shape, the road turns red and goes back to where it was. The Road row says why.</li>
+	<li>Points that you add are put on the ground.</li>
+	<li>In a tight turn, the edges show where the sectors go: pulled in on the inside of the turn.</li>
+	<li>The ringed <em>0</em> is the first point of the main road. Sector 0 starts there.</li>
+	<li>All road edits have undo: <code>Ctrl+Z</code>.</li>
+	<li>Hold the mouse on <em>(?)</em> next to <em>Routes</em> under Advanced to see a short list of these controls.</li>
+</ul>
+
+<h2 id="race">Race</h2>
+
+<p>Race on the track in the Scene View while you edit it. The track stays loaded, so no edit is lost. The race runs
+only while the Scene View is the active view: <em>Race</em> and <em>Play</em> bring it to the front.</p>
+
+<table>
+	<tr><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">Race, Stop</td><td><em>Race</em> starts a new race with the cars and laps that you set, with no countdown. The camera follows a car from above: see <a href="navigation.html#cars">Re-center</a>. While the race runs, the button shows <em>Stop</em>. <em>Stop</em> puts the cars back on the start grid, paused, and the button shows <em>Race</em> again.</td></tr>
+	<tr><td class="key">cars, laps</td><td>The number of cars and laps of the next race.</td></tr>
+	<tr><td class="key">AI drives my car</td><td>The AI drives your car too.</td></tr>
+	<tr><td class="key">Pause, Play</td><td>Pause the race, or go on with it. <code>Space</code> with the mouse over the Scene View does the same. Shows only while a race runs.</td></tr>
+	<tr><td class="key">Speed 1x, 2x, 4x</td><td>Run the race faster. Shows only while a race runs.</td></tr>
+</table>
+
+<p>When you change the road, the start line or the checkpoints during a race, the race pauses.
+<em>Play</em> then goes on from where the cars are. Each car keeps its lap. The lap times start over.</p>
+
+<h3 id="laptimes">Lap times</h3>
+
+<p>Under the race controls, the panel lists the last 5 lap times of the selected car (click its tag),
+or of your car. The newest lap is at the top.</p>
+
+<ul>
+	<li><strong>Green:</strong> a lap on the track as it is now.</li>
+	<li><strong>Orange:</strong> a lap from before your last change to the track. Compare the green laps with the orange ones to see whether your change made the track faster.</li>
+	<li><em>standing start</em> marks lap 1, which starts from the grid. <em>reset</em> marks a lap in which the car was reset. Do not compare these laps with the others.</li>
+	<li>The last lap is the one that ends at the finish. The slow drive after the finish is not timed.</li>
+	<li>After a change during a race, press <em>Play</em>. The first lap after the change starts where the car is, so it is left out: the first green time shows when the car crosses the start line the second time. When the race has ended, press <em>Race</em> for more laps.</li>
+</ul>
+
+<figure class="shot">
+	<img src="images/ai_navigation_lap_times.jpg" alt="The lap times of the selected car: lap 2 in green, laps 3 and 2 of the earlier layout in orange">
+	<figcaption>Lap 2 on the changed track (green) is about 0.5 s faster than the laps before the change (orange).</figcaption>
+</figure>
+
+<h2 id="cars">Cars</h2>
+
+<p>With <em>Cars</em> on in the <a href="navigation.html#show">Show menu</a>, a tag over each car shows its race position. Your car's tag
+is orange. A car that has finished the race has a gray tag with a checkered flag.</p>
+
+<table>
+	<tr><th>Input</th><th>Result</th></tr>
+	<tr><td class="key">Click a tag</td><td>Select the car. Its tag also shows its speed, in km/h. The lap times show its laps.</td></tr>
+	<tr><td class="key">Right-click a tag</td><td>A menu: <em>Follow</em> shows the car with the car camera; the road and the sectors stay on. <em>Follow from above</em> moves the editor camera with the car and keeps your view; move the camera to change the view. <em>Stop following</em> ends it.</td></tr>
+	<tr><td class="key">Re-center</td><td>Follow the selected car, or your car, from above, with the car in the center of the view. The button shows at the bottom left of the Scene View while a race runs and no car is followed. A new race starts with it on.</td></tr>
+	<tr><td class="key">Esc</td><td>Stop following. In the Game View, <code>Esc</code> opens the pause menu.</td></tr>
+</table>
+
+<figure class="shot">
+	<img src="images/ai_navigation_follow_menu.jpg" alt="A selected car's tag with its race position and speed, and the menu with Follow and Follow from above">
+	<figcaption>The tag of a selected car: race position 1, 83 km/h. A right-click opens the menu.</figcaption>
+</figure>
+
+<h2 id="advanced">Advanced</h2>
+
+<p>Open <em>Advanced</em> for the controls of the routes and their roads. Most of them are icon
+buttons: hold the mouse on a button to see its name and what it does.</p>
+
+<table>
+	<tr><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">Routes</td><td>The main route and each alternative route (<em>Main</em>, <em>Alt 1</em>, <em>Alt 2</em> ...), with the state of its road: <em>Synced</em>, <em>Out of sync</em> or <em>No spline</em>. The start route reads <em>(start route)</em>. Click a row, or a point of a shown road in the Scene View, to edit that route. The eye shows or hides a route. The lock makes only that road react to clicks. Right-click an alternative route for <em>Make start route</em>, or <em>Start the race on the main route</em> on the start route. Hold the mouse on <em>(?)</em> to see the Scene View controls.</td></tr>
+	<tr><td class="key">AI cars</td><td>Alternative route only: how many of the AI cars take the route where it leaves the main route, 0 to 100 %. The main route keeps the rest; <em>Main</em> next to it shows how many. When the alternative routes that leave at the same place add up to more than 100 %, no AI car stays on the main route there.</td></tr>
+	<tr><td class="key">Create spline from sectors&hellip;</td><td>Only when the route has no road: fit a road to its sectors. An alternative route needs the road of the main route first.</td></tr>
+	<tr><td class="key">New spline</td><td>Main route only, when it has no road: a closed loop of 8 points on the ground at the center of the view. If the route has sectors, a window asks first.</td></tr>
+	<tr><td class="key">Generate sectors from spline</td><td>Make the sectors of the route from its road. The editor does this after each edit; use it after a change made somewhere else. For an alternative route, the main route must be in sync first.</td></tr>
+	<tr><td class="key">Generate from scratch</td><td>Main route only, for a road that <em>Generate sectors</em> refuses. It makes new sectors and removes what it cannot keep: the checkpoints, zones and loops of the main route, the stretch each track camera covers, and the alternative routes that have no road. A window lists what goes. One <code>Ctrl+Z</code> brings it all back.</td></tr>
+	<tr><td class="key">Re-fit spline from sectors</td><td>Replace the road with a new fit to the sectors. Asks first.</td></tr>
+	<tr><td class="key">Delete spline</td><td>Remove the road of the route. Its sectors stay. Asks first.</td></tr>
+	<tr><td class="key">Remove route</td><td>Alternative route only: remove the whole route. Asks first. See <a href="navigation.html#start-route">Remove a route</a>.</td></tr>
+	<tr><td class="key">N points, N overrides</td><td>The number of road points of the route, and of its sector flags and racing line changes.</td></tr>
+	<tr><td class="key">Sectors: min, max, deg</td><td>How the editor makes the sectors of the route: the shortest sector (5 to 20 m), the longest sector on straights (10 to 40 m), and how much the road may turn in one sector (1 to 45 degrees; less gives more sectors in turns).</td></tr>
+	<tr><td class="key">Fit all routes</td><td>Fit the main route, then every alternative route on the new main road, and make their sectors, in one undo step. A window shows the result first.</td></tr>
+	<tr><td class="key">Rebuild all routes</td><td>Make the sectors of the main route and of every alternative route that has a road, in one undo step. Asks first when a route has sector edits of its own.</td></tr>
+	<tr><td class="key">Reverse direction</td><td>Turn the race direction round at the start line. The start line, the checkpoints and the alternative routes keep their places. With a start route, its road is turned round too, START keeps its distance before the rejoin, and the grid is turned round. Asks first.</td></tr>
+	<tr><td class="key">Problems and notes</td><td>What the editor found when it last made the sectors, with the number of lines. Red: it cannot make the sectors. Orange: a problem, for example a race area that is too narrow. Click a line to move the camera to the place. A problem where an alternative route leaves or rejoins the main road has an <em>Auto fix</em> button, the same as in <a href="navigation.html#check">Check results</a>.</td></tr>
+	<tr><td class="key">Recent messages</td><td>The messages that the panel showed before, with the route of each, newest first. They stay after edits, undo and a change of route. <em>x</em> removes one line; <em>Clear</em> removes all. The list is emptied when you load another track or remove a route.</td></tr>
+</table>
+
+<h2 id="keys">Keys and mouse</h2>
+
+<table>
+	<tr><th>Input</th><th>Result</th></tr>
+	<tr><td class="key">Ctrl+S</td><td>Save the track.</td></tr>
+	<tr><td class="key">Ctrl+Shift+S</td><td>Save all.</td></tr>
+	<tr><td class="key">Ctrl+Z, Ctrl+Y</td><td>Undo, redo.</td></tr>
+	<tr><td class="key">Ctrl (hold)</td><td>Add point, for one click.</td></tr>
+	<tr><td class="key">Alt (hold)</td><td>New alt route, for one route.</td></tr>
+	<tr><td class="key">T</td><td>Look straight down on the track, with the mouse over the Scene View.</td></tr>
+	<tr><td class="key">Delete</td><td>Remove the selected points, with the mouse over the Scene View. With no point selected: remove the selected checkpoint (one at a time; never the start line) or the selected loop.</td></tr>
+	<tr><td class="key">Esc</td><td>End the tool, cancel a drag, clear the selection, or stop following a car.</td></tr>
+</table>
+
+<h2 id="limits">Known limits</h2>
+
+<ul>
+	<li>The START arrow of the start route cannot be grabbed under the Scene View toolbar, or on the disc at its base. See <a href="navigation.html#start-route">Start route</a>.</li>
+	<li>Do not use the <em>Checkpoint</em> tool on alternative routes, they need to have exactly three checkpoints.</li>
+	<li>The navigation heightmap has one ground height at each place. Where the road goes under a bridge, over another road or through a tunnel, the AI can think it is jumping when it is not. Give those sectors the <em>Height from neighbours</em> flag with the <a href="navigation.html#tools">Sector flags</a> tool.</li>
+</ul>
+
+<p>The Community Editor does not have these navigation tools yet:</p>
+
+<ul>
+	<li>Reset points: the list of reset points and <em>In use</em>.</li>
+	<li>Start points that you place by hand, for Derby arenas and for a grid with grid generation off.</li>
+	<li>The route type of an alternative route.</li>
+	<li>A manual update of the navigation heightmap. Save updates it.</li>
+</ul>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

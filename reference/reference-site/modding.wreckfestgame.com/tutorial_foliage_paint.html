@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plant the Forest | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-foliage">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a class="active" href="index.html#tutorials">Tutorials</a>
+			<a href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Tutorial</p>
+		<h1>Plant the Forest</h1>
+		<p class="lede"> In this part of the tutorial series you learn how to use the Foliage Paint.</p>
+		<p class="mode-tag"><span class="pill">Foliage Paint mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="tutorial_foliage_paint.html#panel">1. Foliage Paint panel</a>
+	<a href="tutorial_foliage_paint.html#add">2. Add the trees</a>
+	<a href="tutorial_foliage_paint.html#density">3. Set the density</a>
+	<a href="tutorial_foliage_paint.html#paint">4. Paint the forest</a>
+	<a href="tutorial_foliage_paint.html#erase">5. Clear the road</a>
+	<a href="tutorial_foliage_paint.html#under">6. Smaller vegetation</a>
+	<a href="tutorial_foliage_paint.html#single">7. One tree at a time</a>
+	<a href="tutorial_foliage_paint.html#save">8. Save and look</a>
+</nav>
+
+<p>This tutorial takes about 20 minutes. It uses the forest track of <a href="tutorial_terrain_layers.html">Your
+Own Ground</a>: the gravel road with its start road, the sand clearing and the mud shortcut. Any track works too. Every
+control that you meet here is described on <a href="edit_track.html#placer">Edit a Track: Foliage Paint</a>.</p>
+
+<h2 id="panel">1. Foliage Paint panel</h2>
+
+<p>Trees and bushes are placed using Foliage Paint that places
+<em>instanced</em> objects: the game draws thousands of copies of one model at a low cost. They are
+not in the Scene Hierarchy. The track keeps them in one file, <code>object_painter.obpa</code>.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_start.jpg" alt="Foliage Paint mode over the painted track, with no placed objects, the five object types of a Blank Track and the brush settings on the right">
+	<figcaption>Foliage paint shows objects on the left and settings on the right.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Part</th><th>Use</th></tr>
+	<tr><td class="key">Add object, Select all, Select none</td><td>Add object types to the track. Tick all or no types in the list.</td></tr>
+	<tr><td class="key">Colliders</td><td>The objects with collision, such as trees, against the limit of the track.</td></tr>
+	<tr><td class="key">Objects</td><td>The object types of the track, with the number of placed objects of each. Tick a type to paint it.</td></tr>
+	<tr><td class="key">object_painter.obpa</td><td><em>Drop meshes</em>, <em>Clear all</em>, <em>Save</em> and <em>Load</em>. <em>Clear all</em> removes all objects. While a type is ticked, it reads <em>Clear all (Selected)</em> and removes only the ticked types. It asks first and has no undo.</td></tr>
+	<tr><td class="key">Brush settings</td><td>The brush mode and its size and density.</td></tr>
+	<tr><td class="key">Properties</td><td>The values of the type that you clicked in the list.</td></tr>
+</table>
+
+<h2 id="add">2. Add the trees</h2>
+
+<p>A forest looks real with a mix of trees. Use three types: a spruce, a pine and a birch.</p>
+
+<ol class="steps">
+	<li>Click <em>Add object</em>. The <em>Add object</em> window opens. It shows the object types of the game and of your mod.</li>
+	<li>Type <code>spruce_06</code> in the search field and click <code>foliage_tree_spruce_06</code>.</li>
+	<li>Click <em>Add (1)</em>. The type shows at the end of the object list, after the five types that a Blank Track already has.</li>
+	<li>Do the same for <code>foliage_tree_pine_07</code> and <code>foliage_tree_birch_04</code>.</li>
+	<li>Add three small plants for later: <code>foliage_fern_01</code>, <code>foliage_tree_pine_sapling_02</code> and <code>foliage_lupine_01</code>.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_picker.jpg" alt="The Add object window with the search spruce_06 and one selected tree">
+	<figcaption>The <em>Add object</em> window. <code>Ctrl</code>+click selects more than one type, and a double-click adds one at once.</figcaption>
+</figure>
+
+<h2 id="density">3. Set the density</h2>
+
+<p>A new type starts with a <em>Density</em> of <code>1</code>. Density needs to be adjusted for each
+object individually.</p>
+
+<ol class="steps">
+	<li>Select an object from the list. Its <em>Properties</em> show on the right.</li>
+	<li>Click a setting to type in a value.</li>
+	<li>Do this for each type, with the values of the table.</li>
+</ol>
+
+<table>
+	<tr><th>Type</th><th>Density</th><th>Mesh Radius</th><th>Scale range</th></tr>
+	<tr><td class="key">foliage_tree_spruce_06</td><td>0.015</td><td>2.5</td><td>0.8 &ndash; 1.3</td></tr>
+	<tr><td class="key">foliage_tree_pine_07</td><td>0.015</td><td>2.5</td><td>0.85 &ndash; 1.25</td></tr>
+	<tr><td class="key">foliage_tree_birch_04</td><td>0.015</td><td>2.5</td><td>0.8 &ndash; 1.2</td></tr>
+	<tr><td class="key">foliage_fern_01</td><td>0.05</td><td>0.4</td><td>0.8 &ndash; 1.3</td></tr>
+	<tr><td class="key">foliage_tree_pine_sapling_02</td><td>0.015</td><td>1.0</td><td>0.5 &ndash; 1.0</td></tr>
+	<tr><td class="key">foliage_lupine_01</td><td>0.05</td><td>0.2</td><td>0.8 &ndash; 1.2</td></tr>
+</table>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_list.jpg" alt="The object list with six types and the Properties of foliage_tree_spruce_06: Density 0.015, Mesh Radius 2.5, Scale range 0.8 to 1.3">
+	<figcaption>Settings for <code>foliage_tree_spruce_06</code></figcaption>
+</figure>
+
+<p><em>Mesh Radius</em> is the space that one object keeps free: with the overlap test on, no other
+object grows inside it. <em>Scale range</em> gives each object a random size between the two values,
+so the forest does not look like copies. <em>Random Yaw</em> turns each one to a random side.</p>
+
+<h2 id="paint">4. Paint the forest</h2>
+
+<ol class="steps">
+	<li>In the object list, tick the three trees. Untick the small plants.</li>
+	<li>In <em>Brush settings</em>, select <em>Paint</em>.</li>
+	<li>Set <em>Brush size</em> to <code>30</code>.</li>
+	<li>Set <em>Overlap test</em> to <em>All</em>. Then no tree grows inside another, and the three types mix.</li>
+	<li>Hold the left mouse button and paint a band all round the outside of the track, a little away from the road.</li>
+	<li>Paint a second band further out, and one in the infield.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_overlap.jpg" alt="The Overlap test list open: None, Selected, Identical and All">
+	<figcaption>The <em>Overlap test</em> list. <em>All</em> keeps every object clear of every other.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_forest.jpg" alt="The track from above, with dense forest bands round it and in the infield; some trees stand on the road and on the sand clearing">
+	<figcaption>Trees painted.</figcaption>
+</figure>
+
+<p>Paint over an area again and nothing changes: the brush fills up to the density, and not more.
+To make an area less dense, lower <em>Density scale</em> before you paint it. Keep an eye on the
+<em>Colliders</em> line: trees have collision, and at the limit no more trees are placed.</p>
+
+<h2 id="erase">5. Clear the road</h2>
+
+<p>Trees on the road make a short race. Erase them.</p>
+
+<ol class="steps">
+	<li>Keep the three trees ticked. The brushes act only on the ticked types.</li>
+	<li>Select <em>Erase</em>. Keep <em>Erase percentage</em> at <code>100</code>.</li>
+	<li>Set <em>Brush size</em> to <code>16</code>, a little wider than the road with its verge.</li>
+	<li>Paint along the road, all the way round, then along the shortcut and the start road.</li>
+	<li>Set <em>Brush size</em> to <code>25</code> and erase the trees on the sand clearing and on the mud pit.</li>
+	<li>Click <em>Save</em>.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_erased.jpg" alt="The track from above with a clear road, shortcut and start road, a clear sand clearing and a clear mud pit, and dense forest round them">
+	<figcaption>Remove objects with the Erase brush.</figcaption>
+</figure>
+
+<div class="note">With <em>Erase percentage</em> below <code>100</code>, each stroke takes away only
+some of the trees. Use it to thin out a forest edge, so that the drivers can see a little into the forest.</div>
+
+<h2 id="under">6. Smaller vegetation</h2>
+
+<p>A forest floor is not bare. Add smaller foliage at the edge of the forest to make the track look more alive.</p>
+
+<ol class="steps">
+	<li>Untick the trees. Tick <code>foliage_fern_01</code> , <code>foliage_tree_pine_sapling_02</code> and <code>foliage_lupine_01</code>.</li>
+	<li>Select <em>Paint</em>. Set <em>Overlap test</em> to <em>None</em>. Lower <em>Density scale</em> to paint less dense foliage.</li>
+	<li>Paint smaller foliage along the edge of the forest between the trees and the road.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_edge.jpg" alt="A low view over the infield forest between two parts of the road, with a light green strip of ferns and bilberry at the edge of the forest beyond the road">
+	<figcaption>Smaller foliage painted between the road and trees makes the forest look more realistic.</figcaption>
+</figure>
+
+<h2 id="single">7. Single object mode</h2>
+
+<p>The brushes are for placing many objects at once. You can also place a single instance by using the Single mode.</p>
+
+<ol class="steps">
+	<li>Tick only <code>foliage_tree_spruce_06</code>.</li>
+	<li>Select <em>Single</em>. Each click places one tree.</li>
+	<li>Click once at the place for the tree.</li>
+</ol>
+
+<p>To move an object use the tools of the Scene View toolbar (top left of the viewport):</p>
+
+<ol class="steps">
+	<li>Click <img class="navbutton" src="images/scnviewtlbr_select.png" alt=""> <em>Select</em> (the arrow) on the toolbar. The brush turns off.</li>
+	<li>Click a tree. It turns blue.</li>
+	<li>Click <img class="navbutton" src="images/scnviewtlbr_move.png" alt=""> <em>Move</em> on the toolbar, or press <code>W</code>. Drag the arrows or the green square of the gizmo.</li>
+	<li>Not right? Press <code>Ctrl+Z</code>. Each drag of the gizmo is one undo step.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_select.jpg" alt="One spruce next to the mud shortcut selected (blue), with the Move gizmo on it">
+	<figcaption>The single spruce selected, with the <img class="navbutton" src="images/scnviewtlbr_move.png" alt=""> <em>Move tool</em>. <img class="navbutton" src="images/scnviewtlbr_rotate.png" alt=""> <em>Rotate</em> and <img class="navbutton" src="images/scnviewtlbr_scale.png" alt=""> <em>Scale</em> work the same way.</figcaption>
+</figure>
+
+<p>To remove the selected trees, press <code>Delete</code> and click <em>Delete</em> in the window.
+<code>Ctrl+Z</code> puts them back. To select many trees, drag a box with the <img class="navbutton" src="images/scnviewtlbr_select.png" alt=""> <em>Select</em> tool, or
+use the <em>Select (Brush)</em> mode.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_delete.jpg" alt="The Delete Placed Objects window: Delete 1 selected object(s)? Ctrl+Z undoes it. With Delete and Cancel">
+	<figcaption>The editor asks before it deletes. <code>Ctrl+Z</code> brings the objects back.</figcaption>
+</figure>
+
+<p>To delete an object from the Foliage Paint object list, right-click it and select <em>Delete</em>. This
+removes the object from the list of paintable objects and removes all instances from the scene. This
+action has no undo.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_type_menu.jpg" alt="The row menu of the type foliage_tree_alder_04: Mesh: foliage_tree_alder_04, Delete? and the line Confirm delete all instances of foliage_tree_alder_04?">
+	<figcaption>The menu of a type in the list.</figcaption>
+</figure>
+
+<h2 id="save">8. Save and look</h2>
+
+<p>Click <em>Save</em> in the <em>object_painter.obpa</em> section, or press <code>Ctrl+S</code>. The
+editor writes <code>object_painter.obpa</code> into the folder of your track, in your mod.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_object_placer_top.jpg" alt="The finished track from above: the gravel road with shortcut and start road, the sand clearing and the mud pit, with forest round them">
+	<figcaption>The finished forest from above.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="https://modding.wreckfestgame.com/images/tutorial_object_placer_hero.jpg" alt="A view over the mud shortcut and the single spruce, with dense spruce, pine and birch forest beyond the road">
+	<figcaption>Muddy shortcut hidden between foliage</figcaption>
+</figure>
+
+<h2 id="next">Next steps</h2>
+
+<p><span class="lead-in">Next in the series:</span> <a href="tutorial_fences.html">Place the Tire Piles</a>. You put tire walls along the track.</p>
+<ul>
+	<li>Drive it: <a href="test_publish.html">Test and publish</a>.</li>
+	<li>Add rocks, stumps and fallen trees with the same steps. Search <code>stump</code> or <code>debris</code> in the <em>Add object</em> window.</li>
+	<li>Paint your own models: bring them in with <a href="fbx_import.html#import">Import Model</a> as a <em>Foliage Paint Object</em>, and they show in the <em>Add object</em> window.</li>
+	<li>All the brushes, the gizmo and the Properties: <a href="edit_track.html#placer">Edit a Track: Foliage Paint</a>.</li>
+</ul>
+
+<p class="top"><a href="tutorial_foliage_paint.html#">Back to top</a> &middot; <a href="edit_track.html#placer">Reference: Foliage Paint &rarr;</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

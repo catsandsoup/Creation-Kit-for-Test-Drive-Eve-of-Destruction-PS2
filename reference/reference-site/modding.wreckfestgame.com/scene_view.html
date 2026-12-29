@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene View | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Scene View</h1>
+		<p class="lede">The edit viewport: its camera, the toolbar and each of its lists, how to
+		select, move and place objects, assign materials and measure distances.</p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="scene_view.html#views">Scene View and Game View</a>
+	<a href="scene_view.html#camera">Camera</a>
+	<a href="scene_view.html#toolbar">Toolbar</a>
+	<a href="scene_view.html#select">Select</a>
+	<a href="scene_view.html#move">Transform tools</a>
+	<a href="scene_view.html#drop">Drop</a>
+	<a href="scene_view.html#ruler">Ruler</a>
+</nav>
+
+<h2 id="views">Scene View and Game View</h2>
+
+<p>The editor has two views of the track. They share one dock slot in the middle of the window.</p>
+
+<table>
+	<tr><th>View</th><th>Purpose</th></tr>
+	<tr><td class="key">Game View</td><td>The track as the game renders it, with the game camera. Drive the car here. The Play and Pause buttons above the view start and stop the game.</td></tr>
+	<tr><td class="key">Scene View</td><td>The edit view, with the editor camera. Select, move and place objects here.</td></tr>
+</table>
+
+<ul>
+	<li>Press <code>F4</code> to switch between the two views. You can also click the tab of the view.</li>
+	<li>The game pauses when the Scene View opens, so the cars and the physics stop while you edit.</li>
+	<li>When you go back to the Game View, the game continues if it ran before you left it.</li>
+</ul>
+
+<p>The edit tools of this page work in the Scene View only. The <a href="edit_track.html#modes">track-edit
+mode</a> decides which of them you can use.</p>
+
+<h2 id="camera">Camera</h2>
+
+<table>
+	<tr><th>Input</th><th>Action</th></tr>
+	<tr><td class="key">Right mouse button</td><td>Hold to look around. Move with the movement keys while you hold it.</td></tr>
+	<tr><td class="key">Middle mouse button</td><td>Hold and drag to pan.</td></tr>
+	<tr><td class="key">Mouse wheel</td><td>Move the camera forward and back.</td></tr>
+	<tr><td class="key">Right button + wheel</td><td>Change the camera speed, 10 % for each step.</td></tr>
+	<tr><td class="key">F</td><td>Frame selection.</td></tr>
+</table>
+
+<p><em>Edit &gt; Editor Settings&hellip;</em> holds <em>Editor Camera Mouse Sensitivity</em>.</p>
+
+<h2 id="toolbar">Toolbar</h2>
+
+<p>The bar across the top of the Scene View holds the tools on the left and the view options on the
+right. Hold the mouse on a control for one second to see its name. After the first name shows, the
+names of the other controls show at once.</p>
+
+<figure class="shot">
+	<img src="images/scene_view_toolbar.jpg" alt="The Scene View toolbar with its controls numbered 1 to 11">
+	<figcaption>The Scene View toolbar. The numbers match the table below.</figcaption>
+</figure>
+
+<table>
+	<tr><th>#</th><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">1</td><td class="key">Select</td><td>Click to select. Key <code>Q</code>.</td></tr>
+	<tr><td class="key">2</td><td class="key">Move</td><td>Drag the gizmo to move the selection. See <a href="scene_view.html#tool-move">Move</a>. Key <code>W</code>.</td></tr>
+	<tr><td class="key">3</td><td class="key">Rotate</td><td>Drag the gizmo to rotate the selection. See <a href="scene_view.html#tool-rotate">Rotate</a>. Key <code>E</code>.</td></tr>
+	<tr><td class="key">4</td><td class="key">Scale</td><td>Drag the gizmo to scale the selection. See <a href="scene_view.html#tool-scale">Scale</a>. Key <code>R</code>.</td></tr>
+	<tr><td class="key">5</td><td class="key">Ruler</td><td>Measure distances. See <a href="scene_view.html#ruler">Ruler</a>.</td></tr>
+	<tr><td class="key">6</td><td class="key">Gizmo space</td><td><em>World</em> or <em>Local</em> axes. See <a href="scene_view.html#space">Gizmo space</a>.</td></tr>
+	<tr><td class="key">7</td><td class="key">Snap</td><td>The magnet turns snapping on or off. The arrow opens the step values. See <a href="scene_view.html#snap">Snapping</a>.</td></tr>
+	<tr><td class="key">8</td><td class="key">Selectable</td><td>Which kinds of object a click can select. See <a href="scene_view.html#selectable">Selectable</a>.</td></tr>
+	<tr><td class="key">9</td><td class="key">Show</td><td>Show or hide the volumes. See <a href="scene_view.html#show">Show</a>.</td></tr>
+	<tr><td class="key">10</td><td class="key">Selection display</td><td>Show or hide the editor helpers. See <a href="scene_view.html#display">Selection display</a>.</td></tr>
+	<tr><td class="key">11</td><td class="key">Projection</td><td>Perspective or orthographic camera. See <a href="scene_view.html#projection">Projection</a>.</td></tr>
+</table>
+
+<p>A control with a small arrow opens a list. Click outside the list to close it. The icon of a
+two-choice control shows the current choice.</p>
+
+<p>The whole bar is gray while the Scene View does not use the editor camera, for example while the
+camera changes.</p>
+
+<h3 id="space">Gizmo space</h3>
+
+<figure class="shot">
+	<img src="images/scene_view_gizmo_space.jpg" alt="The Gizmo space list: World and Local">
+</figure>
+
+<table>
+	<tr><th>Choice</th><th>Gizmo axes</th></tr>
+	<tr><td class="key">World</td><td>The axes of the track. Up is always up.</td></tr>
+	<tr><td class="key">Local</td><td>The axes of the selected object. They turn with the object.</td></tr>
+</table>
+
+<p>Key <code>X</code> switches between the two. With more than one object selected, Local uses the
+axes of the first object.</p>
+
+<h3 id="snap">Snapping</h3>
+
+<figure class="shot">
+	<img src="images/scene_view_snapping.jpg" alt="The Snapping list: Move, Rotate and Scale, each with an on/off box and a step">
+</figure>
+
+<p>Click the magnet to turn snapping on or off for all three tools. Key <code>K</code>. The magnet is
+highlighted while snapping is on for one or more tools.</p>
+
+<p>Click the arrow next to the magnet to open <em>Snapping</em>. Each row has an on/off box and a step:</p>
+
+<table>
+	<tr><th>Row</th><th>Step</th></tr>
+	<tr><td class="key">Move</td><td>The grid step in meters, one value for each axis (X, Y, Z).</td></tr>
+	<tr><td class="key">Rotate</td><td>The angle step in degrees.</td></tr>
+	<tr><td class="key">Scale</td><td>The scale step, one value for each axis (X, Y, Z).</td></tr>
+</table>
+
+<p>The default steps are 1 m for Move, 15&deg; for Rotate and 1 for Scale.</p>
+
+<p>Snapping applies to the game-object gizmo only. Terrain Decals and Foliage Paint do not use it.</p>
+
+<h3 id="selectable">Selectable</h3>
+
+<figure class="shot">
+	<img src="images/scene_view_selectable.jpg" alt="The Selectable list: sector, start point, pit point, checkpoint, loop and game object">
+</figure>
+
+<p>The filter icon opens a list of the kinds of object that a click in the Scene View can select:</p>
+
+<ul>
+	<li><em>game object</em>: the models and objects of the scene.</li>
+	<li><em>sector</em>, <em>checkpoint</em>, <em>start point</em>, <em>pit point</em> and <em>loop</em>: the track navigation of Navigation mode.</li>
+</ul>
+
+<ul>
+	<li>Clear a box to make clicks go through that kind. The objects still show.</li>
+	<li>Use it when an object is in the way. For example, clear <em>game object</em> to click a sector under a tree.</li>
+	<li>The icon is highlighted while a kind is off. Hold the mouse on it to see which kinds are on.</li>
+	<li>The filter applies to clicks in the view only. A click in the Scene Hierarchy always selects.</li>
+	<li>The editor keeps the filter for the next session.</li>
+</ul>
+
+<div class="note"><strong>A click does nothing?</strong> Look at the filter icon first. When it is
+highlighted, the kind that you click is probably off.</div>
+
+<h3 id="show">Show</h3>
+
+<figure class="shot">
+	<img src="images/scene_view_show.jpg" alt="The Show list: Reverb Volumes, Rain Kill Volumes and Volume Triggers">
+</figure>
+
+<p>The eye icon opens a list of volume types that you can show or hide:</p>
+
+<ul>
+	<li><em>Reverb Volumes</em></li>
+	<li><em>Rain Kill Volumes</em></li>
+	<li><em>Volume Triggers</em></li>
+</ul>
+
+<p>The icon shows a crossed eye while one or more types are hidden. Selected objects always show. The
+list works in Scene Edit and Navigation only. In Navigation the list also has a <em>Navigation</em> column: see
+<a href="navigation.html#show">Show menu</a>.</p>
+
+<h3 id="display">Selection display</h3>
+
+<figure class="shot">
+	<img src="images/scene_view_selection_display.jpg" alt="The Selection display list: Full and None">
+</figure>
+
+<table>
+	<tr><th>Choice</th><th>What shows</th></tr>
+	<tr><td class="key">Full</td><td>The editor helpers of all objects: volume icons and shapes, collider spheres and reset-point arrows. Selected objects also show a cross at their pivot and their collision shape.</td></tr>
+	<tr><td class="key">None</td><td>No helpers, no pivot crosses and no collision shapes. Selected volumes still show.</td></tr>
+</table>
+
+<p>Use <em>None</em> to see the track as the player sees it, without the helpers in the way.</p>
+
+<h3 id="projection">Projection</h3>
+
+<figure class="shot">
+	<img src="images/scene_view_projection.jpg" alt="The Projection list: Perspective and Orthographic">
+</figure>
+
+<table>
+	<tr><th>Choice</th><th>Camera</th></tr>
+	<tr><td class="key">Perspective</td><td>The normal 3D camera. Far objects look smaller.</td></tr>
+	<tr><td class="key">Orthographic</td><td>No perspective. Objects keep their size at every distance. Use it to line up objects, for example from above.</td></tr>
+</table>
+
+<h3 id="modes">Toolbar in each mode</h3>
+
+<p>The bar shows in every mode. Each mode turns off the controls that it does not use.</p>
+
+<table>
+	<tr><th>Mode</th><th>Tools</th><th>Gizmo space</th><th>Snap and Show</th></tr>
+	<tr><td class="key">Scene Edit</td><td>All</td><td>Yes</td><td>Yes</td></tr>
+	<tr><td class="key">Terrain Paint</td><td>None. The brush paints.</td><td>No</td><td>No</td></tr>
+	<tr><td class="key">Terrain Decals</td><td>Select, Move, Rotate. They act on decals.</td><td>Yes</td><td>No</td></tr>
+	<tr><td class="key">Foliage Paint</td><td>Select, Move, Rotate, Scale. They act on placed objects.</td><td>Yes</td><td>No</td></tr>
+	<tr><td class="key">Navigation</td><td>All. Selected game objects show no outline and no gizmo.</td><td>Yes</td><td>Yes</td></tr>
+</table>
+
+<p>Selectable, Selection display and Projection work in all modes.</p>
+
+<h2 id="select">Select objects</h2>
+
+<p>These rules apply to game objects in Scene Edit and Navigation. Navigation does not show the selected objects in
+the Scene View: there is no orange outline and no gizmo. To move an object, switch to Scene Edit. Terrain Decals and Foliage Paint
+have their own selection. See <a href="edit_track.html#decal">Terrain Decals</a> and
+<a href="edit_track.html#placer">Foliage Paint</a>.</p>
+
+<table>
+	<tr><th>Input</th><th>Result</th></tr>
+	<tr><td class="key">Click</td><td>Select the object under the cursor. The selection changes when you release the button.</td></tr>
+	<tr><td class="key">Ctrl / Shift + click</td><td>Add the object to the selection.</td></tr>
+	<tr><td class="key">Ctrl + click a selected object</td><td>Remove it from the selection.</td></tr>
+	<tr><td class="key">Click again</td><td>Select the next object under the cursor, when objects overlap.</td></tr>
+	<tr><td class="key">Click empty space</td><td>Clear the selection.</td></tr>
+	<tr><td class="key">Drag</td><td>Draw a box. Release to select all objects in it.</td></tr>
+	<tr><td class="key">Ctrl + drag</td><td>Add the objects in the box to the selection.</td></tr>
+	<tr><td class="key">Esc</td><td>Clear the selection, in Scene Edit and Navigation. During a drag, <code>Esc</code> cancels the drag instead.</td></tr>
+</table>
+
+<ul>
+	<li>A click on an imported model selects the whole model, not one of its parts.</li>
+	<li>A click on an object in a group selects the whole group.</li>
+	<li>Frozen objects stay selectable, so you can look at their properties. The gizmo does not move them.</li>
+	<li>A click on an object in another scene asks if you want to make that scene the active scene. Click <em>Yes</em> to select the object and edit it.</li>
+	<li>The top-right corner of the view shows how many objects are selected.</li>
+</ul>
+
+<h2 id="move">Transform tools: Move, Rotate and Scale</h2>
+
+<p>The transform tools change the position, the angle and the size of the selected objects.</p>
+
+<ol class="steps">
+	<li>Select one or more objects.</li>
+	<li>Pick Move, Rotate or Scale on the toolbar, or press <code>W</code>, <code>E</code> or <code>R</code>.</li>
+	<li>The gizmo appears on the selection. Drag one of its handles.</li>
+</ol>
+
+<p>The gizmo uses one color for each axis. <em>Gizmo space</em> on the toolbar sets the direction of
+the axes: the track (World) or the object (Local).</p>
+
+<table>
+	<tr><th>Color</th><th>Axis</th></tr>
+	<tr><td class="key">Red</td><td>X</td></tr>
+	<tr><td class="key">Green</td><td>Y, up</td></tr>
+	<tr><td class="key">Blue</td><td>Z</td></tr>
+	<tr><td class="key">Orange</td><td>The handle under the cursor, or the handle that you drag.</td></tr>
+</table>
+
+<h3 id="tool-move">Move</h3>
+
+<table>
+	<tr><th>Handle</th><th>Drag to</th></tr>
+	<tr><td class="key">Arrow</td><td>Move along that axis only.</td></tr>
+	<tr><td class="key">Colored square</td><td>Move on the plane of the two other axes. The green square moves on X and Z, so the height does not change.</td></tr>
+	<tr><td class="key">White center square</td><td>Move parallel to the screen.</td></tr>
+</table>
+
+<p>With Move snapping on, the object moves in steps of the <em>Move</em> grid, one step value for each
+axis.</p>
+
+<h3 id="tool-rotate">Rotate</h3>
+
+<table>
+	<tr><th>Handle</th><th>Drag to</th></tr>
+	<tr><td class="key">Red ring</td><td>Turn around X: tip the object forward or back.</td></tr>
+	<tr><td class="key">Green ring</td><td>Turn around Y: turn the object left or right.</td></tr>
+	<tr><td class="key">Blue ring</td><td>Turn around Z: roll the object to the side.</td></tr>
+	<tr><td class="key">White outer circle</td><td>Nothing. It shows the outline of the gizmo.</td></tr>
+</table>
+
+<ul>
+	<li>Press on a ring and drag along it. The angle that you turn shows in orange.</li>
+	<li>The rings show their front half only, the half that faces the camera.</li>
+	<li>With Rotate snapping on, the object turns in steps of the <em>Rotate</em> angle, 15&deg; by default.</li>
+</ul>
+
+<h3 id="tool-scale">Scale</h3>
+
+<table>
+	<tr><th>Handle</th><th>Drag to</th></tr>
+	<tr><td class="key">Axis handle</td><td>Make the object longer or shorter along that axis.</td></tr>
+	<tr><td class="key">White center square</td><td>Scale all three axes together.</td></tr>
+</table>
+
+<ul>
+	<li>Only imported models can scale: the models that you place from the Library Panel or the Asset Library. On other objects the Scale gizmo is gray.</li>
+	<li>Dynamic objects, the objects that move with the physics, cannot scale.</li>
+	<li>A model with collision always scales the same on all three axes, because the physics supports only even scaling. Each axis handle then scales the whole model.</li>
+	<li>With Scale snapping on, the size changes in steps of the <em>Scale</em> values.</li>
+</ul>
+
+<h3 id="tool-multi">More than one object</h3>
+
+<ul>
+	<li>The gizmo sits at the center of the selected objects.</li>
+	<li>Move moves all of them by the same distance.</li>
+	<li>Rotate and Scale turn and scale each object around its own pivot. The objects stay where they are.</li>
+	<li>In Local space, the gizmo uses the axes of the first selected object.</li>
+</ul>
+
+<h3 id="tool-keys">Keys during a drag</h3>
+
+<table>
+	<tr><th>Input</th><th>Result</th></tr>
+	<tr><td class="key">Esc during a drag</td><td>Cancel the drag. The objects go back to where they were.</td></tr>
+	<tr><td class="key">Shift + drag</td><td>Move a copy of the selection. The originals stay. Hold <code>Shift</code> when you start the drag.</td></tr>
+	<tr><td class="key">Ctrl + drag</td><td>Keep the objects on the ground.</td></tr>
+	<tr><td class="key">Alt + drag</td><td>Keep the objects on the ground and align them to the surface.</td></tr>
+	<tr><td class="key">G / Alt+G</td><td>Drop the selection to the ground / and align it to the surface.</td></tr>
+	<tr><td class="key">Ctrl+Z</td><td>Undo the drag. One drag is one undo step.</td></tr>
+</table>
+
+<h3 id="tool-grey">When the gizmo is gray</h3>
+
+<p>A gray gizmo does not move. Look for one of these causes:</p>
+
+<ul>
+	<li>The object is in a scene that is not the active scene. The active scene shows <em>[Current]</em> in the Scene Hierarchy. Right-click the other scene and pick <em>Make active</em>.</li>
+	<li>The Scale tool is active and the object is not an imported model, or it has dynamic objects.</li>
+</ul>
+
+<p>Two more cases show no gizmo at all. A frozen object stays selectable, but the gizmo ignores it. For
+an object in a group, select the group: a click on the object already does that.</p>
+
+<h3 id="tool-exact">Exact values</h3>
+
+<p>To type an exact value, use the <em>Transform</em> component in the Properties panel:</p>
+
+<table>
+	<tr><th>Field</th><th>Value</th></tr>
+	<tr><td class="key">Position</td><td>X, Y, Z in meters.</td></tr>
+	<tr><td class="key">Rotation</td><td>X, Y, Z in degrees.</td></tr>
+	<tr><td class="key">Scale</td><td>X, Y, Z. From 0.1 to 16. Only for models with static visuals.</td></tr>
+</table>
+
+<p>The full key list is in <a href="edit_track.html#hotkeys">Hotkeys</a>.</p>
+
+<h2 id="drop">Place objects and assign materials</h2>
+
+<p>Drag a file from the Library Panel or the Asset Library into the Scene View. Drops work in Scene
+Edit and Navigation.</p>
+
+<h3 id="models">Models</h3>
+
+<ul>
+	<li>The model is placed where the cursor points at the terrain. When the cursor points at the sky, the model is placed 20 m in front of the camera.</li>
+	<li>Hold <code>Ctrl</code> while you drop to align the model to the slope of the ground.</li>
+	<li>The new model goes into the current scene and becomes the selection.</li>
+	<li><code>Ctrl+Z</code> removes it again.</li>
+</ul>
+
+<h3 id="materials">Materials</h3>
+
+<p>A material (<code>.mtrl</code>) changes the look of objects that are already in the track.</p>
+
+<ol class="steps">
+	<li>Select the objects that get the material.</li>
+	<li>Drag the material onto one of the selected objects.</li>
+	<li>If the objects have more than one material slot, a list opens. Click a slot to replace only that slot, or <em>All slots</em> to replace every slot. Hold the mouse on a slot to see its current material.</li>
+</ol>
+
+<ul>
+	<li>With one slot only, the material applies at once.</li>
+	<li>A drop on an object that is not selected does nothing. So does a drop with nothing selected.</li>
+	<li>Frozen objects do not change.</li>
+	<li><code>Ctrl+Z</code> undoes the whole drop in one step.</li>
+	<li>Other files, for example textures, do nothing when you drop them in the view.</li>
+</ul>
+
+<h2 id="ruler">Ruler</h2>
+
+<p>The Ruler measures straight-line distances on the terrain. Use it to check sizes before you build:
+the width of the track, the length of a jump, the gap between two walls.</p>
+
+<h3 id="measure-a-distance">Measure a distance</h3>
+
+<ol class="steps">
+	<li>Click the Ruler button on the toolbar.</li>
+	<li>Click the terrain to add the first point.</li>
+	<li>Click the terrain again to add the next point. A white line joins it to the point before it.</li>
+	<li>Read the length of the segment, in meters, above the middle of the line.</li>
+	<li>Add more points to measure a path. Each segment shows its own length.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/scene_view_ruler.jpg" alt="The Ruler: two points on a barrier with the segment length 4.1802 m between them">
+	<figcaption>Two Ruler points along a barrier, seen from above. The label shows the length of the segment.</figcaption>
+</figure>
+
+<p>The points show as dark-blue circles. Each point sits 10 cm above the terrain, so the terrain does
+not hide it.</p>
+
+<h3 id="edit-the-points">Edit the points</h3>
+
+<table>
+	<tr><th>Input</th><th>Result</th></tr>
+	<tr><td class="key">Click a point</td><td>Select it. A Move gizmo appears on it.</td></tr>
+	<tr><td class="key">Drag the gizmo</td><td>Move the point. The lengths update while you drag.</td></tr>
+	<tr><td class="key">Delete</td><td>Remove the selected point. When it is between two points, a new line joins them.</td></tr>
+	<tr><td class="key">Click empty space</td><td>Clear the point selection. The next click adds a point again.</td></tr>
+	<tr><td class="key">Ruler button again</td><td>Go back to Select. The points hide.</td></tr>
+</table>
+
+<ul>
+	<li>A click selects a point within about 1 m of it.</li>
+	<li>The point gizmo always uses the track axes and ignores snapping. It can lift a point off the ground, for example to measure the height of a wall.</li>
+	<li>Points go on terrain only. A click on the sky adds no point.</li>
+</ul>
+
+<h3 id="what-the-ruler-keeps">What the Ruler keeps</h3>
+
+<ul>
+	<li>The points stay while the editor runs. Click the Ruler button again to see them.</li>
+	<li>They stay at the same positions when you load another track.</li>
+	<li>They are not saved. They go when you close the editor.</li>
+	<li>Ruler edits have no undo.</li>
+	<li>The Ruler shows the length of each segment, not the total of the path.</li>
+	<li>Terrain Paint, Terrain Decals and Foliage Paint turn the Ruler off. The points come back in Scene Edit and Navigation.</li>
+</ul>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

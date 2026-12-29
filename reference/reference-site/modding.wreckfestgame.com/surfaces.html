@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surfaces | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-paint">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Surfaces</h1>
+		<p class="lede">A surface controls what happens when cars drive on the ground: the physics, how
+		bumpy it is, the tire sound, the dust, and the dirt that collects on the cars. This page shows
+		where you choose a surface, what its settings do, and how a mod adds its own surfaces.</p>
+		<p class="mode-tag"><span class="pill">Terrain Paint mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="surfaces.html#what">What a surface is</a>
+	<a href="surfaces.html#choose">Choose a surface</a>
+	<a href="surfaces.html#settings">Surface settings</a>
+	<a href="surfaces.html#new">Add a surface</a>
+	<a href="surfaces.html#rules">Rules for mod surfaces</a>
+	<a href="surfaces.html#live">Test your changes</a>
+	<a href="surfaces.html#problems">Problems</a>
+</nav>
+
+<h2 id="what">What a surface is</h2>
+
+<p>Each surface is one file: <code>data/property/surface/&lt;name&gt;.srfc</code>. The file name is the
+name of the surface, for example <code>gravel</code> or <code>mud_wet</code>. The game comes with its
+base surfaces. A mod can add more.</p>
+
+<p>A surface holds the physics of the ground.</p>
+
+<div class="note">The surface of a static object comes from its material, not from the model file. When
+you change the surface of a material, the collision uses the new surface at once. You do not have to
+import the model again.</div>
+
+<h2 id="choose">Choose a surface</h2>
+
+<table>
+	<tr><th>Where</th><th>How</th></tr>
+	<tr><td class="key">Material (.mtrl)</td><td>Select the <code>.mtrl</code> file. In the Properties panel, set
+	<em>Surface</em>. The list has the base surfaces, then the surfaces of your mod.
+	A new material starts on <code>default</code>. See
+	<a href="fbx_import.html#materials">Materials &amp; textures</a>.</td></tr>
+	<tr><td class="key">Terrain layer</td><td>In Terrain Paint, open the menu of the layer and use
+	<em>Surface</em>. <em>Ground</em> lists the normal surfaces, base and mod surfaces together in
+	alphabetical order. <em>Special</em> lists surfaces with a gameplay effect, such as reset zones,
+	<code>nofriction</code> and <code>speedup</code>. See
+	<a href="edit_track.html#layers">Terrain Paint</a> and the tutorial
+	<a href="tutorial_terrain_layers.html#surface">Your Own Ground</a>.</td></tr>
+</table>
+
+<p>A surface without the <em>tire collision</em> flag is not in the layer menu, because the tires do not
+touch it.</p>
+
+<h2 id="settings">Surface settings</h2>
+
+<p>Select a <code>.srfc</code> file of your mod to see its settings in the Properties panel. You cannot
+open the base surfaces of the game. To start from a base surface, make a copy with
+<a href="surfaces.html#new">New Surface&hellip;</a>.</p>
+
+<table>
+	<tr><th>Setting</th><th>What it does</th></tr>
+	<tr><td class="key">dynamics</td><td>The tire model: how the tires grip and slide on this ground, for
+	example <code>tarmac</code>, <code>gravel</code>, <code>mud</code> or <code>snow</code>. Pick one from
+	the list. A mod cannot add tire models.</td></tr>
+	<tr><td class="key">friction</td><td>How a physics object (except car body, see: body friction) slides on this surface when it touches it. 0 to 2, default 0.75.</td></tr>
+	<tr><td class="key">bump</td><td>The bumps that the car feels: none, smooth, medium, rough, curb,
+	offroad, dirt or mud.</td></tr>
+	<tr><td class="key">tire offset</td><td>How far the tire sinks into soft ground, in meters (0 to
+	&minus;0.25). The tire never goes up above the surface.</td></tr>
+	<tr><td class="key">body friction</td><td>How the car body slides on this surface when it touches it.
+	0 to 2, default 1.</td></tr>
+	<tr><td class="key">body restitution</td><td>How much the car body bounces off this surface. 0 to
+	1.</td></tr>
+	<tr><td class="key">tire effect</td><td>The <code>.fxts</code> file with the dust, particles and tire
+	sound. Empty means no tire effects.</td></tr>
+	<tr><td class="key">skidmarks</td><td>The kind of skid marks that the tires leave (0 to 8).</td></tr>
+	<tr><td class="key">flags</td><td><em>body collision</em> and <em>tire collision</em>: what can touch
+	the surface. <em>reset</em>: the car is put back on the track. <em>force skidmarks</em>: skid marks
+	also with little slip. Keep both collision flags on for normal ground.</td></tr>
+	<tr><td class="key">dirtSpeed, dirtColor, dirtSpeedScale, dirtSlipSlideScale</td><td>The dirt that
+	collects on the cars: how fast (seconds to a fully dirty car), its color, and the extra dirt from
+	slip and slide. Set dirtSpeedScale to 0 for no dirt.</td></tr>
+	<tr><td class="key">Driver shakiness</td><td>How much the driver shakes on this surface: 0 none, 1
+	full.</td></tr>
+	<tr><td class="key">ingame name</td><td>The name that the game shows for the surface.</td></tr>
+</table>
+
+<p>The other settings fine-tune the physics. Keep the values of the surface that you copied, unless you
+know what they do.</p>
+
+<h2 id="new">Add a surface to your mod</h2>
+
+<ol class="steps">
+	<li>In the Library Panel, right-click a folder of your mod and select <em>New Surface&hellip;</em>.
+	The item is there only when a mod project is open.</li>
+	<li>In <em>Copy from</em>, select the base surface that is closest to what you want.</li>
+	<li>Type the <em>Name</em>. It starts with the name prefix of your mod. Use only <code>a-z</code>,
+	<code>0-9</code> and <code>_</code>.</li>
+	<li>Click <em>Create</em>. The editor writes <code>data/property/surface/&lt;name&gt;.srfc</code> in your
+	mod and selects it.</li>
+	<li>Change the settings in the Properties panel, then choose the new surface in a material or a terrain
+	layer.</li>
+</ol>
+
+<p>The new surface is a full copy of the base surface. Only the <em>ingame name</em> changes: the name
+without the mod prefix, with spaces for <code>_</code>, in capitals. For example,
+<code>mymod_icy_patch</code> shows as ICY PATCH.</p>
+
+<p>The dialog checks the name:</p>
+
+<table>
+	<tr><th>Message</th><th>What to do</th></tr>
+	<tr><td class="key">Use only a-z, 0-9 and _ in the name.</td><td>Remove spaces and other
+	characters.</td></tr>
+	<tr><td class="key">'&lt;name&gt;' is a base surface.</td><td>A mod cannot change a base surface. Use a
+	new name.</td></tr>
+	<tr><td class="key">'&lt;name&gt;' is reserved for materials.</td><td>Use another name.</td></tr>
+	<tr><td class="key">A surface with this name already exists in the mod.</td><td>Use another name, or
+	edit the existing surface.</td></tr>
+	<tr><td class="key">The name does not start with the mod prefix.</td><td>A warning only. Use the prefix,
+	so that your surfaces do not collide with the surfaces of other mods.</td></tr>
+</table>
+
+<h2 id="rules">Rules for mod surfaces</h2>
+
+<ul class="check">
+	<li>All mods that a player has on share 128 places for mod surfaces. Add only the surfaces that you
+	need.</li>
+	<li>When two mods have a surface with the same name, the first mod wins, and the game ignores the
+	other one. The mod prefix prevents this.</li>
+	<li>A mod cannot change, replace or remove a base surface.</li>
+	<li>A mod cannot change the list of base surfaces (<code>surfacelist.srfl</code>). The game ignores
+	such a file in a mod.</li>
+	<li>Share Mod does not check these rules. Test the mod with the other mods that you expect players to
+	use.</li>
+</ul>
+
+<h2 id="live">Test your changes</h2>
+
+<p>When you save a <code>.srfc</code> file, the change applies at once, also while a car drives. Two changes need a track reload:</p>
+
+<ul>
+	<li>After you add or rename a surface, the log can show <q>Mod surface ids changed; reload the track so
+	the terrain uses the new ids.</q> Reload the track before you test the terrain.</li>
+	<li>When a material turns the collision of a whole object on or off.</li>
+</ul>
+
+<h2 id="problems">Problems</h2>
+
+<table>
+	<tr><th>Problem</th><th>Cause and fix</th></tr>
+	<tr><td class="key">New Surface&hellip; is not in the menu</td><td>No mod project is open. Open your mod
+	project.</td></tr>
+	<tr><td class="key">My surface is not in the layer menu</td><td>The surface has no <em>tire
+	collision</em> flag. Turn it on in <em>flags</em>.</td></tr>
+	<tr><td class="key">Cars drive on a material as on <code>default</code></td><td>The material names a
+	surface that does not exist. The log says <q>surface '&lt;name&gt;' is not a known surface. Using
+	'default'.</q> Pick the surface again in the material.</td></tr>
+	<tr><td class="key">No dust and no tire sound on my surface</td><td>Its <em>tire effect</em> is empty,
+	or the <code>.fxts</code> file has an empty <em>player</em> or <em>ai</em> block.</td></tr>
+	<tr><td class="key">"dynamics '&lt;name&gt;' is not in the tire dynamics list"</td><td>Pick
+	<em>dynamics</em> from the list. The game uses <code>default</code> until you do.</td></tr>
+	<tr><td class="key">"Mods add &lt;N&gt; surfaces; mod surfaces are limited to 128"</td><td>The mods
+	together have too many surfaces, so no mod surface works. The message lists the mods and their
+	counts. Remove surfaces, or turn off a mod.</td></tr>
+	<tr><td class="key">"is a base surface name; mods cannot change base surfaces"</td><td>A file in your
+	mod has the name of a base surface. Rename it with New Surface&hellip;.</td></tr>
+</table>
+
+<p class="top"><a href="surfaces.html#">Back to top</a> &middot; <a href="index.html">Documentation home</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

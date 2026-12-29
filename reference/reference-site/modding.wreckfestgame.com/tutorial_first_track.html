@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your First Track | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-scene">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a class="active" href="index.html#tutorials">Tutorials</a>
+			<a href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Tutorial</p>
+		<h1>Your First Track</h1>
+		<p class="lede">Make a new mod with an empty track, learn to move the camera, and place the
+		first landmark of your track. This is part 1 of a series: together, the tutorials build one rally
+		track through a dense forest.</p>
+		<p class="mode-tag"><span class="pill">Scene Edit mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="tutorial_first_track.html#project">1. Create the project</a>
+	<a href="tutorial_first_track.html#camera">2. Move the camera</a>
+	<a href="tutorial_first_track.html#objects">3. Find objects</a>
+	<a href="tutorial_first_track.html#landmark">4. Place a landmark</a>
+	<a href="tutorial_first_track.html#next">Next steps</a>
+</nav>
+
+<p>This tutorial takes about 10 minutes. You need the Community Editor and nothing else. Each step
+links to the reference page that has all the details.</p>
+
+<div class="note"><strong>One track, nine tutorials.</strong> Each tutorial builds on the track
+from the previous tutorial: <a href="tutorial_first_track.html">Your First Track</a>, <a href="tutorial_terrain.html">Import a Terrain</a>, <a href="tutorial_spline.html">Create the Navigation for AI</a>,
+<a href="tutorial_terrain_paint.html">Paint the Track</a>, <a href="tutorial_terrain_layers.html">Your Own Ground</a>,
+<a href="tutorial_foliage_paint.html">Plant the Forest</a>, <a href="tutorial_fences.html">Place the Tire Piles</a>, <a href="tutorial_race_day.html">Race Day</a> and <a href="tutorial_final_touches.html">Final Touches</a>.</div>
+
+<h2 id="project">1. Create the project</h2>
+
+<p>A project is a mod that includes one or more tracks.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_first_level_start_screen.jpg" alt="The start screen of the Community Editor">
+	<figcaption>The start screen. <em>New Project</em> is on the left side.</figcaption>
+</figure>
+
+<ol class="steps">
+	<li>Start the Community Editor. It opens on the start screen.</li>
+	<li>Select <em>New Project</em>, then <em>Blank Track</em>. A blank track has no template: you build everything yourself.</li>
+	<li>In the <em>Project Name</em> field, type <code>Forest Rally</code>. This name is permanent.</li>
+	<li>Optional: type a <em>Description</em>. <em>Author</em> starts as your Steam name. You can change these fields and <em>Version</em> later.</li>
+	<li>Under <em>Track</em>, keep the <em>Track Name</em> <code>Track 1</code>. The line under it shows the track id, <code>forest_rally__track_1</code>.</li>
+	<li>Keep <em>AI Layout</em> on <em>Race</em>. Keep <em>Weather</em> on its default, <em>Bright Day</em>. You can change the weather later.</li>
+	<li>Select <em>Create Project</em>. The editor makes the mod folder and the track, then loads the track.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_first_level_new_project.jpg" alt="The New Project form for a Blank Track, with the project name and the track name filled in">
+	<figcaption>The Forest Rally project, ready to create.</figcaption>
+</figure>
+
+<div class="note">The first load in a session also loads the game data, so it can take a minute.
+Later loads are faster.</div>
+
+<p>The name rules and the list of files that the editor makes are on
+<a href="start_project.html#names">Start a Project</a>.</p>
+
+<h2 id="camera">2. Move the camera</h2>
+
+<p>When the track loads, the editor window opens. Look at <em>Track Edit Mode</em> on the toolbar.
+The editor remembers the mode of your last session. If the mode is not <em>Scene Edit</em>, open the
+list and select <em>Scene Edit</em>.</p>
+
+<p>Edit the track in the <em>Scene View</em>, the view in the middle of the window. If the <em>Game View</em> is active, press <code>F4</code> or click the
+<em>Scene View</em> tab.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_first_level_editor.jpg" alt="The editor window with the new empty track in the Scene View">
+	<figcaption>The editor window in Scene Edit mode. The Scene View is in the middle, the Scene
+	Hierarchy on the left, the Properties panel on the right, the Library Panel at the bottom.</figcaption>
+</figure>
+
+<p>Hold the right mouse button and move the mouse to rotate the viewport. To move the camera, hold the right
+mouse button and press <code>W</code> <code>A</code> <code>S</code> <code>D</code> to move the camera forward, backward, left and right.</p>
+
+<table>
+	<tr><th>Input</th><th>Action</th></tr>
+	<tr><td class="key">Hold the right mouse button</td><td>Look around: move the mouse to turn the camera.</td></tr>
+	<tr><td class="key">Right button + W A S D</td><td>Move forward, backward, left and right. The arrow keys do the same.</td></tr>
+	<tr><td class="key">Right button + E / Q</td><td>Fly up / down.</td></tr>
+	<tr><td class="key">Right button + left Shift / left Ctrl</td><td>Move faster / slower while you hold the key.</td></tr>
+	<tr><td class="key">Right button + mouse wheel</td><td>Change the camera speed, 10&nbsp;% for each step.</td></tr>
+	<tr><td class="key">Hold the middle mouse button</td><td>Pan: slide the camera sideways and up and down.</td></tr>
+	<tr><td class="key">Mouse wheel</td><td>Move the camera forward and back.</td></tr>
+	<tr><td class="key">F</td><td>Frame selection.</td></tr>
+</table>
+
+<ol class="steps">
+	<li>Move the mouse over the Scene View.</li>
+	<li>Hold the right mouse button. Press <code>W</code> to move forward and move the mouse to look around.</li>
+	<li>Hold the right mouse button and press <code>Q</code> or <code>E</code> to move the camera down or up.</li>
+</ol>
+
+<p>If the camera turns too fast or too slow, change <em>Editor Camera Mouse Sensitivity</em> in
+<em>Edit &gt; Editor Settings&hellip;</em>. All camera controls are on <a href="scene_view.html#camera">Scene View</a>.</p>
+
+<h2 id="objects">3. Find objects</h2>
+
+<p>The track can have many types of objects, such as buildings, barriers, tires and trees. The
+editor has two places to find them.</p>
+
+<ol class="steps">
+	<li>Make sure that <em>Track Edit Mode</em> on the toolbar shows <em>Scene Edit</em>. The Library Panel and the Asset Library show in this mode.</li>
+	<li>At the bottom of the window, select the <em>Library Panel</em> tab. It shows the files of your mod: the folder tree on the left, the files of the selected folder on the right.</li>
+	<li>Press <code>Ctrl+F</code>, or select the <em>Asset Library</em> tab next to the Library Panel. The Asset Library shows a thumbnail of each asset that you can use in your track.</li>
+	<li>The first time, the Asset Library shows <em>Scanning&hellip;</em>. Wait until the thumbnails show. This takes a few seconds.</li>
+	<li>Select a tab: <em>Objects</em>, <em>Materials</em>, <em>Textures</em> or <em>Decals</em>. The number on each tab is the number of assets. Scroll to see the whole list; the thumbnails load as they come into view.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_first_level_library_panel.jpg" alt="Scene Edit mode with the Library Panel at the bottom of the window">
+	<figcaption>The Library Panel showing the files of a newly created mod.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/tutorial_first_level_asset_library.jpg" alt="The Asset Library on the Objects tab, with the search watertower_01 and the thumbnails of two water towers">
+	<figcaption>The Asset Library tab with the search <code>watertower_01</code> active. You can toggle the tab with <code>Ctrl+F</code>.</figcaption>
+</figure>
+
+<p>To find an asset, type in the search field of the Asset Library:</p>
+
+<table>
+	<tr><th>Search</th><th>Shows</th></tr>
+	<tr><td class="key">barrier</td><td>Assets with <code>barrier</code> in the name.</td></tr>
+	<tr><td class="key">tag:barrier</td><td>Assets with the tag <code>barrier</code>.</td></tr>
+	<tr><td class="key">file:barrel</td><td>Assets with a file name that starts with <code>barrel</code>. <code>*</code> stands for any text, for example <code>file:*_01</code>.</td></tr>
+	<tr><td class="key">-file:barrel</td><td>Hides the assets with a file name that starts with <code>barrel</code>.</td></tr>
+	<tr><td class="key">mod:</td><td>Only the assets of your mod.</td></tr>
+	<tr><td class="key">-mod:</td><td>Hides the assets of your mod.</td></tr>
+</table>
+
+<p>To place an object in the track, drag it from the Library Panel or the Asset Library into the
+Scene View. See <a href="scene_view.html#drop">Place objects and assign materials</a>.</p>
+
+<p>To use your own model, import an FBX file with <em>File &gt; Import Model&hellip;</em>. The object shows in the Library Panel and the Asset Library. See
+<a href="fbx_import.html#import">The Import Model dialog</a>.</p>
+
+<h2 id="landmark">4. Place a landmark</h2>
+
+<p>A landmark is an object that the player sees from far away. Start your track with a water
+tower in the middle of the track.</p>
+
+<ol class="steps">
+	<li>In the Asset Library, select the <em>Objects</em> tab and type <code>watertower_01</code> in the search field.</li>
+	<li>Drag <code>watertower_01</code> from the Asset Library into the Scene View, near the middle of the track. Release the mouse button.</li>
+	<li>The water tower shows in the Scene View and in the Scene Hierarchy. The Properties panel shows its position.</li>
+	<li>Press <code>Ctrl+S</code> to save the scene.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_first_level_tree.jpg" alt="A water tower in the middle of the empty track, selected, with the Asset Library at the bottom">
+	<figcaption>The water tower.</figcaption>
+</figure>
+
+<p>Save often. <code>Ctrl+S</code> saves data of the current Track Edit mode. <code>Ctrl+Shift+S</code> saves all. An orange <code>*</code> next to the mode list shows unsaved changes.</p>
+
+<div class="note">Do not drag trees, bushes or grass into the track. Trees and bushes are added using Foliage Paint. Small grass is generated by a special type of Terrain Paint layer. The forest
+comes in <a href="tutorial_foliage_paint.html">Plant the Forest</a>.</div>
+
+<h2 id="next">Next steps</h2>
+
+<p><span class="lead-in">Next in the series:</span> <a href="tutorial_terrain.html">Import a Terrain</a>. You replace the flat plain with a forest valley.</p>
+<ul>
+	<li>Place and move objects: <a href="edit_track.html#scene">Scene Edit mode</a> and <a href="scene_view.html#move">Move, Rotate and Scale</a>.</li>
+	<li>All the controls to paint the ground: <a href="edit_track.html#blend">Terrain Paint mode</a>.</li>
+	<li>All the steps of a race track: <a href="navigation.html#build">Make a race track</a>.</li>
+	<li>Drive it and share it: <a href="test_publish.html">Test and publish</a>.</li>
+</ul>
+
+<p class="top"><a href="tutorial_first_track.html#">Back to top</a> &middot; <a href="start_project.html">Reference: Start a Project &rarr;</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

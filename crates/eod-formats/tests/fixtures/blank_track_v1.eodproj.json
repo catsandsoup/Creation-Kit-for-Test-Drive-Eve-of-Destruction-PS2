@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "settings": {
+    "name": "Forest Rally",
+    "slug": "forest_rally",
+    "description": "A rally through a dense forest",
+    "author": "Modder",
+    "version": "1.0.0"
+  },
+  "tracks": [
+    {
+      "name": "Track 1",
+      "track_id": "forest_rally__track_1",
+      "folder": "source/tracks/track_1/",
+      "game_mode": "racing",
+      "weather": "bright_day",
+      "origin": {
+        "kind": "blank",
+        "initial_ground_plane": {
+          "preset": "km5"
+        }
+      },
+      "menu_pictures": {}
+    }
+  ],
+  "active_track_id": "forest_rally__track_1"
+}

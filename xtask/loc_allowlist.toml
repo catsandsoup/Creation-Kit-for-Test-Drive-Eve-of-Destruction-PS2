@@ -1,0 +1,10 @@
+# Owner-signed exceptions to the 450 non-blank LOC cap.
+# Each entry requires an explicit reason approved by the repository owner.
+#
+# Example:
+# [[allow]]
+# path = "crates/eod-formats/src/some_table.rs"
+# max_loc = 600
+# reason = "Owner-approved static lookup table"
+
+allow = []

@@ -1,0 +1,166 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import a Terrain | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-scene">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a class="active" href="index.html#tutorials">Tutorials</a>
+			<a href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Tutorial</p>
+		<h1>Import a Terrain</h1>
+		<p class="lede">Blank Track starts on a flat plane. In this tutorial
+		you replace the plane with a forest valley: a terrain model that comes with the editor. Part 2 of
+		the series.</p>
+		<p class="mode-tag"><span class="pill">Scene Edit mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="tutorial_terrain.html#start">0. Before you start</a>
+	<a href="tutorial_terrain.html#import">1. Import the terrain</a>
+	<a href="tutorial_terrain.html#set">2. Make it the ground of the track</a>
+	<a href="tutorial_terrain.html#ground">3. Placing objects on the ground</a>
+	<a href="tutorial_terrain.html#own">Your own terrain model</a>
+	<a href="tutorial_terrain.html#next">Next steps</a>
+</nav>
+
+<p>This tutorial takes about 10 minutes. It uses the track of <a href="tutorial_first_track.html">Your
+First Track</a>, with its water tower. Any track with terrain paint works too.</p>
+
+<h2 id="start">0. Before you start</h2>
+
+<p>The <em>terrain</em> is the ground of the track: the model that the cars drive on and that you paint
+in Terrain Paint. Do this tutorial first so you have a foundation to build your track on.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_before.jpg" alt="The Scene View: a flat plain to the horizon, with the water tower in the middle">
+	<figcaption>Before: the flat plain of a new track, and the water tower of Your First Track.</figcaption>
+</figure>
+
+<p>The editor comes with an example terrain: <code>forest_valley.fbx</code>, a valley of 1 km by 1 km
+with hills round it. It is located in the Examples folder of the Community Editor, in
+<code>data\community_editor\examples\</code>.</p>
+
+<h2 id="import">1. Import the terrain</h2>
+
+<ol class="steps">
+	<li>Open your track in <em>Scene Edit</em> mode.</li>
+	<li>Select <em>File &gt; Import Model&hellip;</em>.</li>
+	<li>Click the <em>&hellip;</em> button next to <em>Source FBX</em>. Go to <code>data\community_editor\examples\</code> in the folder of the editor, and open <code>forest_valley.fbx</code>.</li>
+	<li><em>Model Name</em> becomes <code>forest_valley</code>. Keep it, and keep <em>Import Scale</em> at <code>1</code>.</li>
+	<li>Set <em>Object Type</em> to <em>Terrain</em>. The editor then gives the model the terrain material of your track, so you can paint it.</li>
+	<li>Click <em>Import</em>. The import takes a few seconds.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_import.jpg" alt="The Import Model dialog with forest_valley.fbx as Source FBX, forest_valley as Model Name, Import Scale 1 and Object Type Terrain">
+	<figcaption>The Import Model window with a terrain object selected.</figcaption>
+</figure>
+
+<p>The new model is now in your mod, in <code>data/art/objects/forest_valley/</code>. The track does not
+use it yet.</p>
+
+<div class="note">The object type <em>Terrain</em> is available only in a track with terrain paint. Every
+Blank Track has terrain paint.</div>
+
+<h2 id="set">2. Make it the ground of the track</h2>
+
+<ol class="steps">
+	<li>Open the <em>Edit</em> menu. <em>Set Terrain Scene&hellip;</em> shows the terrain that the track uses now, <code>track_1_terrain.scne</code>.</li>
+	<li>Select <em>Set Terrain Scene&hellip;</em>. A file window opens in the folder of the track.</li>
+	<li>Go to the folder of your mod, then <code>data\art\objects\forest_valley\</code>, and open <code>forest_valley.scne</code>.</li>
+	<li>The track loads again, with the valley as its ground.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_file_menu.jpg" alt="The File menu of the editor; Set Terrain Scene shows track_1_terrain.scne">
+	<figcaption>The File menu. The name in brackets is the terrain of the track.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_after.jpg" alt="The Scene View after the change: the water tower on the flat floor of the valley, with a wall of hills behind it">
+	<figcaption>After: the water tower on the floor of the valley, and the hills round it.</figcaption>
+</figure>
+
+<p>Open <em>Edit</em> menu: <em>Set Terrain Scene&hellip;</em> now shows <code>[forest_valley.scne]</code>.</p>
+
+<div class="note warn"><strong>Set Terrain Scene changes the track for every event</strong> that uses
+the track. To go back to the flat plain, select <em>Set Terrain Scene&hellip;</em> again and pick
+<code>track_1_terrain.scne</code> in the folder of the track.</div>
+
+<h2 id="ground">3. Placing objects on the ground</h2>
+
+<p>If the terrain model changes on a track that already has objects placed they can end up floating in the air or being partially or fully beneath the terrain.</p>
+
+<ol class="steps">
+	<li>In the <em>Scene Hierarchy</em>, open <code>track_1.scnh</code> and select the water tower. To select more objects, <code>Ctrl+Click</code> them, or click the first and <code>Shift+click</code> the last.</li>
+	<li><code>Right+click</code> the selection and select <em>Adjust to ground</em>. Or press <code>G</code>.</li>
+	<li>Press <code>Ctrl+S</code> to save the track.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_ground_menu.jpg" alt="The right-click menu of an object in the Scene Hierarchy, with Adjust to ground near the bottom">
+	<figcaption>The right-click menu of an object. <em>Adjust to ground</em> is near the bottom.</figcaption>
+</figure>
+
+<h2 id="own">Your own terrain model</h2>
+
+<p>You can make a terrain in Blender, 3Ds Max or any other 3D modelling software that supports exporting in FBX format. The editor imports it in the same
+way as the valley. The model needs four things:</p>
+
+<ul>
+	<li>One mesh, with one material named <code>terrain</code>.</li>
+	<li>Node or custom property <code>col=true</code>. <strong>Without it the cars fall through the ground</strong>, and the AI and the editor tools cannot find the ground.</li>
+	<li>Two UV sets or channels. First one used for displaying the terrain layers. Second one is for Terrain Paint data and certain type of terrain textures.</li>
+	<li>A unit size in metres. If your 3D software uses centimetres, set <em>Import Scale</em> to <code>0.01</code>.</li>
+</ul>
+
+<p>All the details are on <a href="fbx_import.html#terrain">Preparing FBX Models: Terrain</a> and
+<a href="fbx_import.html#properties">Node properties</a>.</p>
+
+<h2 id="next">Next steps</h2>
+
+<p><span class="lead-in">Next in the series:</span> <a href="tutorial_spline.html">Create the Navigation for AI</a>. You turn the oval into a real track through the valley.</p>
+<ul>
+	<li>All the rules for a terrain model: <a href="fbx_import.html#terrain">Preparing FBX Models: Terrain</a>.</li>
+	<li>All the controls of the Scene Hierarchy: <a href="edit_track.html#scene">Scene Edit mode</a>.</li>
+	<li>All about saving the track and the heightmap: <a href="navigation.html#save">Navigation: Save</a>.</li>
+</ul>
+
+<p class="top"><a href="tutorial_terrain.html#">Back to top</a> &middot; <a href="fbx_import.html#terrain">Reference: Terrain &rarr;</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

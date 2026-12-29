@@ -1,0 +1,8 @@
+[package]
+name = "eod-kit-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+eod-bridge = { workspace = true }

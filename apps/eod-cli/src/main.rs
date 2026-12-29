@@ -1,0 +1,262 @@
+//! Headless CLI proving 100% of `StudioCommand`s execute with zero GUI/GPU dependencies.
+
+use anyhow::{bail, Context, Result};
+use eod_core::{StudioCommand, StudioState};
+use eod_formats::{
+    default_kit_cache_dir, detect_retail_install, load_catalog_cache, query_catalog, AssetQuery,
+    AssetTab, GameMode, InitialGroundPlanePreset, TrackOrigin, WeatherPreset,
+};
+use std::path::PathBuf;
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(sub) = args.first().map(String::as_str) else {
+        print_usage();
+        return Ok(());
+    };
+
+    match sub {
+        "new" => cmd_new(&args[1..]),
+        "status" => cmd_status(&args[1..]),
+        "add-track" => cmd_add_track(&args[1..]),
+        "settings" => cmd_settings(&args[1..]),
+        "remove" => cmd_remove(&args[1..]),
+        "exec-json" => cmd_exec_json(&args[1..]),
+        "retail-detect" => cmd_retail_detect(&args[1..]),
+        "index-retail" => cmd_index_retail(&args[1..]),
+        "list-templates" => cmd_list_templates(&args[1..]),
+        "search-assets" => cmd_search_assets(&args[1..]),
+        "-h" | "--help" | "help" => {
+            print_usage();
+            Ok(())
+        }
+        other => bail!("unknown subcommand `{other}` (run `eod-cli --help`)"),
+    }
+}
+
+fn print_usage() {
+    println!(
+        "eod-cli — Headless EOD Creation Kit CLI\n\
+         Subcommands:\n\
+         \x20 new            --dir <dir> --name <name> [--track <name>] [--ground-km 1|5|10|<f32>] [--mode racing|derby] [--weather ...]\n\
+         \x20 status         --bundle <path.eodproj>\n\
+         \x20 add-track      --bundle <path.eodproj> --name <track_no_spaces> [--ground-km ...] [--mode ...]\n\
+         \x20 settings       --bundle <path.eodproj> [--description <text>] [--author <name>] [--version <ver>]\n\
+         \x20 remove         --bundle <path.eodproj> [--trash-dir <dir>]\n\
+         \x20 exec-json      [--bundle <path.eodproj>] '<json StudioCommand>'\n\
+         \x20 retail-detect  [--disc <path>]\n\
+         \x20 index-retail   [--disc <path>] [--cache <dir>]\n\
+         \x20 list-templates [--cache <dir>]\n\
+         \x20 search-assets  --tab objects|materials|textures|decals|all [--q <query>] [--category <cat>] [--limit <n>] [--cache <dir>]"
+    );
+}
+
+fn cmd_new(args: &[String]) -> Result<()> {
+    let dir = PathBuf::from(require_flag(args, "--dir")?);
+    let name = require_flag(args, "--name")?;
+    let track = opt_flag(args, "--track").unwrap_or_else(|| "Track 1".to_string());
+    let author = opt_flag(args, "--author").unwrap_or_else(|| "Creator".to_string());
+    let description = opt_flag(args, "--description").unwrap_or_default();
+    let version = opt_flag(args, "--version").unwrap_or_else(|| "1.0.0".to_string());
+    let mode = parse_mode(opt_flag(args, "--mode").as_deref().unwrap_or("racing"))?;
+    let weather = parse_weather(opt_flag(args, "--weather").as_deref().unwrap_or("bright-day"))?;
+    let ground = parse_ground(opt_flag(args, "--ground-km").as_deref().unwrap_or("5"))?;
+
+    let mut studio = StudioState::new();
+    let outcome = studio.dispatch(StudioCommand::CreateProject {
+        parent_dir: dir,
+        project_name: name,
+        description,
+        author,
+        version,
+        first_track_name: track,
+        game_mode: mode,
+        weather,
+        origin: TrackOrigin::Blank {
+            initial_ground_plane: ground,
+        },
+    })?;
+    println!("{}", serde_json::to_string_pretty(&outcome)?);
+    Ok(())
+}
+
+fn cmd_status(args: &[String]) -> Result<()> {
+    let bundle = PathBuf::from(require_flag(args, "--bundle")?);
+    let mut studio = StudioState::new();
+    studio.dispatch(StudioCommand::OpenProject { bundle_dir: bundle })?;
+    let project = studio.project().context("project missing after open")?;
+    println!("{}", serde_json::to_string_pretty(project)?);
+    Ok(())
+}
+
+fn cmd_add_track(args: &[String]) -> Result<()> {
+    let bundle = PathBuf::from(require_flag(args, "--bundle")?);
+    let name = require_flag(args, "--name")?;
+    let mode = parse_mode(opt_flag(args, "--mode").as_deref().unwrap_or("racing"))?;
+    let weather = parse_weather(opt_flag(args, "--weather").as_deref().unwrap_or("bright-day"))?;
+    let ground = parse_ground(opt_flag(args, "--ground-km").as_deref().unwrap_or("5"))?;
+
+    let mut studio = StudioState::new();
+    studio.dispatch(StudioCommand::OpenProject { bundle_dir: bundle })?;
+    studio.dispatch(StudioCommand::AddTrack {
+        track_name: name,
+        game_mode: mode,
+        weather,
+        origin: TrackOrigin::Blank {
+            initial_ground_plane: ground,
+        },
+    })?;
+    let saved = studio.dispatch(StudioCommand::SaveProject)?;
+    println!("{}", serde_json::to_string_pretty(&saved)?);
+    Ok(())
+}
+
+fn cmd_settings(args: &[String]) -> Result<()> {
+    let bundle = PathBuf::from(require_flag(args, "--bundle")?);
+    let description = opt_flag(args, "--description");
+    let author = opt_flag(args, "--author");
+    let version = opt_flag(args, "--version");
+
+    let mut studio = StudioState::new();
+    studio.dispatch(StudioCommand::OpenProject { bundle_dir: bundle })?;
+    studio.dispatch(StudioCommand::UpdateProjectSettings {
+        description,
+        author,
+        version,
+        thumbnail_path: None,
+    })?;
+    let saved = studio.dispatch(StudioCommand::SaveProject)?;
+    println!("{}", serde_json::to_string_pretty(&saved)?);
+    Ok(())
+}
+
+fn cmd_remove(args: &[String]) -> Result<()> {
+    let bundle = PathBuf::from(require_flag(args, "--bundle")?);
+    let trash_dir = opt_flag(args, "--trash-dir").map(PathBuf::from);
+    let mut studio = StudioState::new();
+    let outcome = studio.dispatch(StudioCommand::RemoveProjectToTrash {
+        bundle_dir: bundle,
+        trash_dir,
+    })?;
+    println!("{}", serde_json::to_string_pretty(&outcome)?);
+    Ok(())
+}
+
+fn cmd_exec_json(args: &[String]) -> Result<()> {
+    let bundle = opt_flag(args, "--bundle").map(PathBuf::from);
+    let json_payload = args.last().context("missing JSON StudioCommand argument")?;
+    let cmd: StudioCommand = serde_json::from_str(json_payload)
+        .with_context(|| format!("parsing StudioCommand JSON: {json_payload}"))?;
+    let mut studio = StudioState::new();
+    if let Some(bundle_dir) = bundle {
+        studio.dispatch(StudioCommand::OpenProject { bundle_dir })?;
+    }
+    let outcome = studio.dispatch(cmd)?;
+    if studio.is_dirty() {
+        studio.dispatch(StudioCommand::SaveProject)?;
+    }
+    println!("{}", serde_json::to_string_pretty(&outcome)?);
+    Ok(())
+}
+
+fn cmd_retail_detect(args: &[String]) -> Result<()> {
+    let disc = opt_flag(args, "--disc").map(PathBuf::from);
+    let status = detect_retail_install(disc.as_deref());
+    println!("{}", serde_json::to_string_pretty(&status)?);
+    Ok(())
+}
+
+fn cmd_index_retail(args: &[String]) -> Result<()> {
+    let disc_dir = opt_flag(args, "--disc").map(PathBuf::from);
+    let cache_dir = opt_flag(args, "--cache").map(PathBuf::from);
+    let mut studio = StudioState::new();
+    let outcome = studio.dispatch(StudioCommand::IndexRetailAssets {
+        disc_dir,
+        cache_dir,
+    })?;
+    println!("{}", serde_json::to_string_pretty(&outcome)?);
+    Ok(())
+}
+
+fn cmd_list_templates(args: &[String]) -> Result<()> {
+    let cache = opt_flag(args, "--cache")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_kit_cache_dir);
+    let catalog = load_catalog_cache(&cache)
+        .with_context(|| format!("loading catalog from {} (run `index-retail` first)", cache.display()))?;
+    println!("{}", serde_json::to_string_pretty(&catalog.track_templates)?);
+    Ok(())
+}
+
+fn cmd_search_assets(args: &[String]) -> Result<()> {
+    let cache = opt_flag(args, "--cache")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_kit_cache_dir);
+    let tab = parse_tab(opt_flag(args, "--tab").as_deref().unwrap_or("objects"))?;
+    let search = opt_flag(args, "--q");
+    let category = opt_flag(args, "--category");
+    let limit = opt_flag(args, "--limit").and_then(|s| s.parse::<usize>().ok());
+
+    let catalog = load_catalog_cache(&cache)
+        .with_context(|| format!("loading catalog from {} (run `index-retail` first)", cache.display()))?;
+    let res = query_catalog(
+        &catalog,
+        &AssetQuery {
+            tab: Some(tab),
+            search,
+            category,
+            limit,
+        },
+    );
+    println!("{}", serde_json::to_string_pretty(&res)?);
+    Ok(())
+}
+
+fn opt_flag(args: &[String], flag: &str) -> Option<String> {
+    args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+}
+
+fn require_flag(args: &[String], flag: &str) -> Result<String> {
+    opt_flag(args, flag).with_context(|| format!("missing required flag `{flag}`"))
+}
+
+fn parse_mode(s: &str) -> Result<GameMode> {
+    match s {
+        "racing" => Ok(GameMode::Racing),
+        "derby" => Ok(GameMode::Derby),
+        other => bail!("invalid --mode `{other}`"),
+    }
+}
+
+fn parse_weather(s: &str) -> Result<WeatherPreset> {
+    match s {
+        "bright-day" => Ok(WeatherPreset::BrightDay),
+        "overcast" => Ok(WeatherPreset::Overcast),
+        "sunset" => Ok(WeatherPreset::Sunset),
+        "night" => Ok(WeatherPreset::Night),
+        "same-as-template" => Ok(WeatherPreset::SameAsTemplate),
+        other => bail!("invalid --weather `{other}`"),
+    }
+}
+
+fn parse_ground(s: &str) -> Result<InitialGroundPlanePreset> {
+    match s {
+        "1" => Ok(InitialGroundPlanePreset::Km1),
+        "5" => Ok(InitialGroundPlanePreset::Km5),
+        "10" => Ok(InitialGroundPlanePreset::Km10),
+        other => Ok(InitialGroundPlanePreset::Custom {
+            extent_km: other.parse()?,
+        }),
+    }
+}
+
+fn parse_tab(s: &str) -> Result<AssetTab> {
+    match s {
+        "objects" => Ok(AssetTab::Objects),
+        "materials" => Ok(AssetTab::Materials),
+        "textures" => Ok(AssetTab::Textures),
+        "decals" => Ok(AssetTab::Decals),
+        "all" => Ok(AssetTab::All),
+        other => bail!("invalid --tab `{other}`"),
+    }
+}

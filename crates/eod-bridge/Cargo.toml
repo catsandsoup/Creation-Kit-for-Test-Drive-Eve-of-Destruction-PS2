@@ -1,0 +1,10 @@
+[package]
+name = "eod-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+eod-formats = { workspace = true }
+eod-core = { workspace = true }
+eod-cooker = { workspace = true }

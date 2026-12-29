@@ -1,0 +1,31 @@
+With Update 10, Wreckfest 2 on PC will get a community editor and Steam Workshop support. It will also include the new Skogland track, four challenges, and refinements to the handling.
+
+Key Points at a Glance
+The Community Editor is launching in Early Access and lets you create your own tracks and derby arenas.
+Steam Workshop mods can be activated and sorted using the Mod Manager.
+Skogland comes in two layouts, plus four new Challenge Events.
+The handling has been revamped: improved AI, easier-to-control slides, and finer tuning increments.
+Also new are an engine temperature gauge and a Steam Deck graphics preset.
+Community Editor: Build Your Own Tracks
+The editor launches directly from Steam or via the RomuCommunityEditor.exe file in the game folder. You can build a track from scratch or start with a template, import your own models and textures, paint terrain and vegetation, and place fences or props along splines.
+
+Once the layout, checkpoints, and the AI racing line or Derby Arena are complete, you can test-drive against the AI right in the editor and publish the track to the Steam Workshop. This saves you the trouble of going through the main game when you’re fine-tuning turn radii or track layout.
+
+The editor is an Early Access tool. Updates may break your mods. Our recommendation: Make a regular backup of each project before installing an update. You can find guides and tutorials on the official Wreckfest Modding page.
+
+Mod Manager and Multiplayer
+You can enable or disable subscribed workshop mods in the new Mod Manager and set the loading order. Subscriptions update automatically, and activated custom tracks appear directly in the track selection.
+
+In multiplayer, everyone on the server must have the same mod list. You can download any missing mods when you join a game. Mods add content without replacing files from the base game. The game skips faulty mods and displays a warning. You don’t earn Accolade experience in events that use mods—keep this in mind when planning your progress.
+
+Skogland, Challenges, and Better Staging
+Skogland introduces a new track that you can drive in both the main direction and the opposite direction. There are also four Challenge Events: Into the Woods, Mud in Your Eye, Time Attack V, and Wrong Way Round.
+
+The races themselves feel different, too. In single-player mode, you start with a flyover camera as the cars roll onto the grid, and the wait time until the green light varies to make starts less predictable. A new drone camera tilts into the turns, and after crossing the finish line, you’ll see your last lap time for four seconds. Laps driven the wrong way no longer count, and cars that have been eliminated no longer hold up the countdown for the next race.
+
+Handling and Tuning
+The AI handles turns better and more aggressively. It’s easier to recover from slides using a gamepad or keyboard without overcorrecting right away. Minor physics adjustments reduce loss of grip and provide more stability.
+
+In the setup menu, adjustable stabilizers and limited-slip differentials now have vehicle-specific default values instead of a one-size-fits-all baseline. This means you start with a more appropriate base setup. The quick-tuning options for the differential, spring rate, and stabilizer balance now use finer increments, making it easier to make precise adjustments.
+
+In Realistic Damage mode, an engine temperature gauge with warnings shows just how hard you’re pushing your car. On top of that, there are general performance improvements and a dedicated graphics preset for the Steam Deck.

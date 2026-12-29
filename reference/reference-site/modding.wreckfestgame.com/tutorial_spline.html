@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create the Navigation for AI | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-nav">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a class="active" href="index.html#tutorials">Tutorials</a>
+			<a href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Tutorial</p>
+		<h1>Create the Navigation for AI</h1>
+		<p class="lede">A new track comes with an oval by default. In this tutorial you
+		adjust it into a longer forest rally track.</p>
+		<p class="mode-tag"><span class="pill">Navigation mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="tutorial_spline.html#start">0. Before you start</a>
+	<a href="tutorial_spline.html#bend">1. Creating the navigation</a>
+	<a href="tutorial_spline.html#no">2. Turns and checkpoints</a>
+	<a href="tutorial_spline.html#curve">3. The hairpin</a>
+	<a href="tutorial_spline.html#altroute">4. Alternative route</a>
+	<a href="tutorial_spline.html#finish">5. Start line and checkpoints</a>
+	<a href="tutorial_spline.html#startroad">6. The starting grid</a>
+	<a href="tutorial_spline.html#check">7. Check</a>
+	<a href="tutorial_spline.html#save">8. Save</a>
+</nav>
+
+<p>This tutorial takes about 25 minutes. It uses the mod and the track from
+<a href="tutorial_first_track.html">Your First Track</a>: the <code>Forest Rally</code> project with
+the water tower in the middle of the oval, in the valley of <a href="tutorial_terrain.html">Import a Terrain</a>. All settings introduced here are described in <a href="navigation.html">Navigation</a> in more detail.</p>
+
+<h2 id="start">0. Before you start</h2>
+
+<p>The navigation for the AI is a chain of <em>sectors</em>, one after
+the other. A track can have hundreds of them. The editor updates
+the sectors after each spline edit.</p>
+
+<ol class="steps">
+	<li>Open your track. Set <em>Track Edit Mode</em> on the toolbar to <em>Navigation</em>.</li>
+	<li>The <em>Navigation</em> panel opens on the right. A row of tools opens up at the bottom of the Scene View.</li>
+	<li>Move the mouse over the Scene View and press <code>T</code> for a top-down view.</li>
+<!--	<li>In the <em>Projection</em> list on the Scene View toolbar, select <em>Orthographic</em>.</li>-->
+	<li>Use the mouse wheel to zoom out until you see the oval and a bit of empty space around it in the viewport. For a faster zoom use <code>Shift+Mouse Wheel</code>. You can use the middle mouse button to move the camera if the oval is outside the viewport.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_oval.jpg" alt="The oval of the new track from above: the road with its white points, the sectors, the racing line and the START arrow">
+	<figcaption>The oval of the new track, from above. White: the road and its points. Pink: the racing line. Green: the sectors. The START arrow shows the start line and the direction of the race.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_panel.jpg" alt="The Navigation panel: the Save button, the checklist with Road, Start route, Start line, Checkpoints, Start grid, Pit point and Check, and Race">
+	<figcaption>The Navigation panel, here at the end of this tutorial. You use the checklist and <em>Race</em> in this tutorial. The <em>Start route</em> row shows only when the track has a second route.</figcaption>
+</figure>
+
+<h2 id="bend">1. Creating the navigation</h2>
+
+<ol class="steps">
+	<li>Select the <img class="navbutton" src="images/scnviewtlbr_move.png" alt=""> <em>Move</em> tool on the Scene View toolbar.</li>
+	<li>Click a road point to select it.</li>
+	<li>Click and drag to move the point. The sectors update to follow the spline.</li>
+	<li>Make the track longer by moving the points. In the end the route should look like in the screenshot below.</li>
+</ol>
+
+<p>To move a whole side of the oval at once, hold <code>Shift</code> and drag a box round its
+points. Then drag one of the selected points to move them all together.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_shape.jpg" alt="The oval bent into a longer track with a bulge on the right, one point selected with its race and outer edge handles">
+	<figcaption>The default oval adjusted to form a longer rally track. The selected point (cyan) shows its handles: yellow for the race edges, orange for the outer edges.</figcaption>
+</figure>
+
+<p>In a tight turn, the race edges pull in on the inside of the turn. That is the editor keeping the
+sectors from folding over each other. No action is needed. To keep the full width there, make the
+turn gentler: move the point to the outside, or add a point before and after it.</p>
+
+<h3 id="insert">More corners need more points</h3>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_tool_row.jpg" alt="The tool row: Add point, Remove point, Start line, Checkpoint, New alt route, Curve, Loop, Sector flags, Pit point, Optimize and Show">
+	<figcaption>The tool row at the bottom of the Scene View, from the left: <img class="navbutton" src="images/navbutton_add_point.png" alt=""> <em>Add point</em>, <img class="navbutton" src="images/navbutton_remove_point.png" alt=""> <em>Remove point</em> | <img class="navbutton" src="images/navbutton_start_line.png" alt=""> <em>Start line</em>, <img class="navbutton" src="images/navbutton_checkpoint.png" alt=""> <em>Checkpoint</em>, <img class="navbutton" src="images/navbutton_new_alt_route.png" alt=""> <em>New alt route</em>, <img class="navbutton" src="images/navbutton_curve.png" alt=""> <em>Curve</em>, <img class="navbutton" src="images/navbutton_loop.png" alt=""> <em>Loop</em>, <img class="navbutton" src="images/navbutton_sector_flags.png" alt=""> <em>Sector flags</em>, <img class="navbutton" src="images/navbutton_pit_point.png" alt=""> <em>Pit point</em> | <img class="navbutton" src="images/navbutton_optimize.png" alt=""> <em>Optimize</em> | <img class="navbutton" src="images/navbutton_show.png" alt=""> <em>Show</em>. Hold the mouse on a tool to see what it does.</figcaption>
+</figure>
+
+<ol class="steps">
+	<li>Click <img class="navbutton" src="images/navbutton_add_point.png" alt=""> <em>Add point (Ctrl)</em> in the tool row.</li>
+	<li>Click on the road spline where you want the new point to be placed.</li>
+	<li>Click <img class="navbutton" src="images/navbutton_add_point.png" alt=""> <em>Add point</em> again, or press <code>Esc</code>, to stop adding points. For one point only, hold <code>Ctrl</code> and click the road spline.</li>
+	<li>You can use the <img class="navbutton" src="images/scnviewtlbr_move.png"> <em>Move</em> tool to move the point.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_add_point.jpg" alt="The Add point tool, lit in the tool row; a green point on the road shows where a click adds a point">
+	<figcaption><img class="navbutton" src="images/navbutton_add_point.png" alt=""> <em>Add point</em> is on: the green point on the road shows where a click adds a point.</figcaption>
+</figure>
+
+<p>Misplaced a point? <code>Ctrl+Z</code> undoes every road edit, one step at a time. To remove a point,
+select it and click <img class="navbutton" src="images/navbutton_remove_point.png" alt=""> <em>Remove point (Del)</em>. Or select the point and press <code>Delete</code>.</p>
+
+<h3 id="width">Navpoint handles</h3>
+
+<p>Each point has its own width. The yellow race edges show where the AI drives. These edges can be difficult to see because they run very close to the green sector lines. The orange outer
+edges show the outside of the road.</p>
+
+<ul>
+	<li>Drag a yellow race edge to move that edge of the race area. <code>Alt + drag</code> widens both sides.</li>
+	<li>Drag an orange outer edge to change the outer edges on both sides. <code>Alt + drag</code> changes one side.</li>
+	<li>To change several points at once, select them first: click one, then <code>Shift + click</code> the others.</li>
+</ul>
+
+<figure class="shot">
+	<video src="videos/tutorial_navline_handles_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Navpoint handles."></video>
+	<figcaption>The Navpoint handles.</figcaption>
+</figure>
+
+<p>The race area should cover the road. Give the corners a bit more width: that is where the cars
+crash. All the inputs are on <a href="navigation.html#road">Edit the road</a>.</p>
+
+<h2 id="no">2. Turns and checkpoints</h2>
+
+<p>Drag a point far out, to make a long, thin hairpin. There is a good chance that the editor doesn't allow it. The new shape turns orange. When you release the point, the road goes back to where it was.
+Check recent messages for more information.</p>
+
+<figure class="shot">
+	<video src="videos/tutorial_navline_drag_out_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Navline point dragged out creating a too tight corner."></video>
+	<figcaption>A point dragged too far. The line changes to orange: the editor cannot create sectors from it. When you release the point, the line goes back to its original location.</figcaption>
+</figure>
+
+<p>The line takes a turn that is too sharp for a road this wide. Add a spline point to make
+the turn gentler, or make the road narrower here. In step 3, the
+<img class="navbutton" src="images/navbutton_curve.png" alt=""> <em>Curve</em> tool makes a clean hairpin for you.</p>
+
+<ol class="steps">
+	<li>Find the <em>Checkpoints</em> row of the checklist.</li>
+	<li>Type <code>2</code> in the field next to <em>Add evenly</em>.</li>
+	<li>Click <em>Add evenly</em>. Now the track has the start line and one more checkpoint. You add more in step 5.</li>
+</ol>
+
+<h2 id="curve">3. The hairpin</h2>
+
+<p>A hairpin made of a few dragged points is often lumpy. The <img class="navbutton" src="images/navbutton_curve.png" alt=""> <em>Curve</em> tool rebuilds a corner
+as one smooth curve.</p>
+
+<ol class="steps">
+	<li>Click <img class="navbutton" src="images/navbutton_curve.png" alt=""> <em>Curve</em> in the tool row.</li>
+	<li>Click the road where the hairpin starts.</li>
+	<li>Click the road where the hairpin ends.</li>
+	<li>Move the mouse to bend the curve. A label shows the tightest radius.</li>
+	<li>Click to set the apex. The points between the two ends become one smooth curve.</li>
+</ol>
+
+<figure class="shot">
+	<video src="videos/tutorial_spline_hairpin_01.mp4" controls muted loop playsinline preload="metadata" aria-label="The Curve tool makes a hairpin: a click at each end of the corner, then the mouse bends the curve and a click sets the apex"></video>
+	<figcaption>The <img class="navbutton" src="images/navbutton_curve.png" alt=""> <em>Curve</em> tool in action: click both ends of the corner, move the curve with the mouse, and click to set the apex.</figcaption>
+</figure>
+
+<p>An orange spline means the curve isn't wide enough. Move it farther out until it turns light blue.</p>
+
+<div class="note">The <img class="navbutton" src="images/navbutton_curve.png" alt=""> <em>Curve</em> tool is good for every corner, not only hairpins. Then click
+<img class="navbutton" src="images/navbutton_optimize.png" alt=""> <em>Optimize</em> in the tool row: it removes the points that the road does not need.</div>
+
+<h2 id="altroute">4. Alternative route</h2>
+
+<p>An <em>alternative route</em> is an optional part of a track. It branches off the main route and joins
+back later.</p>
+
+<ol class="steps">
+	<li>Click <img class="navbutton" src="images/navbutton_new_alt_route.png" alt=""> <em>New alt route (Alt)</em> in the tool row.</li>
+	<li>Click the main road at one end of the alternative route. A pink diamond marks it, and the hint at the bottom of the Scene View reads <em>Click the other end</em>.</li>
+	<li>Click the main road at the other end of the alternative route. The order of the two points selected does not matter: the alternative route takes the shorter way between them. The editor makes the route, its road, its sectors and its two checkpoints in one step.</li>
+</ol>
+
+<figure class="shot">
+	<video src="videos/tutorial_alt_route_01.mp4" controls muted loop playsinline preload="metadata" aria-label="New alternative route."></video>
+	<figcaption>Use <img class="navbutton" src="images/navbutton_new_alt_route.png" alt=""> <em>New alt route</em> to create an alternative route.</figcaption>
+</figure>
+
+<div class="note">The two points must be at least 20 m apart along the main road. The alternative route
+cannot start or end on the start line or too close to it. Only the start road may cross the start
+line (step 6). If a point breaks a rule, a message says which one. See
+<a href="navigation.html#tools">Scene View tools</a>.</div>
+
+
+<p>A new alternative route creates a simple line between its two points. Give it a shape of its own:</p>
+
+<ol class="steps">
+	<li>In the panel, open <em>Advanced</em>. The <em>Routes</em> list shows the main route and the new alternative route, <em>Alt 1</em>.</li>
+	<li>Click the row of the alternative route. Its points show in the Scene View. You can also click one of its points in the Scene View.</li>
+	<li>Drag its points to give it a shape of its own.</li>
+	<li>The pink diamonds are its ends. Drag a diamond along the main road to move the place where the route leaves or joins.</li>
+	<li>When you are done, click <em>Main</em> in the <em>Routes</em> list to edit the main road again.</li>
+	<li>Repeat the process and create another alternative route somewhere in the track.</li>
+</ol>
+
+<h2 id="finish">5. Start line and checkpoints</h2>
+
+<p>The green <em>START</em> arrow is the start/finish line. Put it on the long straight where there's
+enough room for a start grid.</p>
+
+<ol class="steps">
+	<li>Click <img class="navbutton" src="images/navbutton_start_line.png" alt=""> <em>Start line</em> in the tool row.</li>
+	<li>Click the road where the race starts. The start/finish line moves there.</li>
+</ol>
+
+<p>You can also drag the <em>START</em> arrow along the road. It moves one sector at a time.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_start.jpg" alt="The Start line tool, lit in the tool row with the hint Click the road where the race starts, and the green START arrow on the long straight with a car behind it">
+	<figcaption>The <img class="navbutton" src="images/navbutton_start_line.png" alt=""> <em>Start line</em> tool and the green <em>START</em> arrow on the long straight. The line across the road is the start/finish line. The cars line up behind it.</figcaption>
+</figure>
+
+<p>The game counts the progress and the laps of each car at the checkpoints. Now that the shape is
+done, add them:</p>
+
+<ol class="steps">
+	<li>In the <em>Routes</em> list under <em>Advanced</em>, click <em>Main</em>. The <em>Checkpoints</em> row counts the checkpoints of the route selected there, and <em>Add evenly</em> works only on the main route.</li>
+	<li>Type <code>9</code> in the field next to <em>Add evenly</em> on the <em>Checkpoints</em> row.</li>
+	<li>Click <em>Add evenly</em>. The checkpoints go evenly along the road from the start line. The start line counts as one.</li>
+</ol>
+
+<p>To add one checkpoint by hand on the main road or the alternative route, click <img class="navbutton" src="images/navbutton_checkpoint.png" alt=""> <em>Checkpoint</em> in the
+tool row and click the road. To remove one, click the road of the checkpoint with the same tool. To
+see the checkpoints, show <em>Checkpoints</em> in the <img class="navbutton" src="images/navbutton_show.png" alt=""> <em>Show</em> menu on the Scene View toolbar at the top.</p>
+
+<p>A car passes a checkpoint only between its two posts. A new checkpoint covers the whole road.
+To make one narrower, for example to stop an alternative route beside it, click its number tag in the Scene
+View and change <em>Width</em> on its row in the checklist. If the <em>Checkpoints</em> row shows
+<em>N narrow</em>, click it to select those checkpoints, and click <em>Auto fix</em> to make them
+cover the whole road.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_checkpoint.jpg" alt="Checkpoint 5 selected in yellow across the road, and its row in the checklist with Width 100 %, Offset and Remove">
+	<figcaption>Checkpoint 5 is selected (yellow). Its row in the checklist shows its width and offset. This picture is from the end of the tutorial, so the checklist already shows the start road of step 6.</figcaption>
+</figure>
+
+<p>The alternative route already has its two checkpoints: one where it leaves and one that tells the game
+which way a car went.</p>
+
+<h2 id="startroad">6. The starting grid</h2>
+
+<p>Make it on the long straight with the start line:</p>
+
+<ol class="steps">
+	<li>In the <em>Routes</em> list under <em>Advanced</em>, click <em>Main</em>.</li>
+	<li>Click <img class="navbutton" src="images/navbutton_new_alt_route.png" alt=""> <em>New alt route (Alt)</em> in the tool row.</li>
+	<li>Click the main road about 50 m before the <em>START</em> arrow.</li>
+	<li>Click the main road about 50 m after the <em>START</em> arrow. The two clicks must be at least 20 m apart along the main road.</li>
+</ol>
+
+<figure class="shot">
+	<video src="videos/tutorial_alt_start_route_01.mp4" controls muted loop playsinline preload="metadata" aria-label="The new start road between two pink diamonds, on top of the main road, with its START arrow and the first car of the grid"></video>
+	<figcaption>Use <img class="navbutton" src="images/navbutton_new_alt_route.png" alt=""> <em>New alt route</em> to create a custom starting grid beside the main route's current starting grid.</figcaption>
+</figure>
+
+<p>The new route is too close to the main route. A warning message about the issue can be seen in <em>Recent messages</em>. Move the newly created alternative route until it's a bit further away.</p>
+
+<ol class="steps">
+	<li>Select <em>Alt 3 </em> in the <em>Routes</em> list. Its points show in the Scene View.</li>
+	<li>Drag a selection round the points between the two pink diamonds.</li>
+	<li>Drag the points further away from the Main route.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_start_route_row.jpg" alt="The Start route row with the Race starts on list open: Main route and Route 1 gray, Route 2 selected, and the tooltip Route 2 crosses the finish line, so the race must start on it">
+	<figcaption>The <em>Race starts on</em> list. Main route, Route 1 and Route 2 are gray because Route 3 crosses the finish line.</figcaption>
+</figure>
+
+<h3 id="startarrow">Move the grid</h3>
+
+<p>The <em>START</em> arrow on the start road shows where the front of the grid stands. To move it:</p>
+
+<ol class="steps">
+	<li>Click <em>Alt 3 (start route)</em> in the <em>Routes</em> list under <em>Advanced</em> tab</li>
+	<li>Drag the <em>START</em> arrow by its shaft along the start road. Do not grab the disc at its base: that is a road point.</li>
+</ol>
+
+<p>The small white square on the start road is the <em>grid start</em>: a car that resets before
+the start is put there. You cannot drag it. Hold the mouse on it to see what it is.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_start_drag.jpg" alt="The START arrow of the start road dragged further along the start road, nearer to where it joins the main road">
+	<figcaption>The <em>START</em> arrow of the start road, dragged further along it.</figcaption>
+</figure>
+
+<div class="note warn">The start road keeps exactly three checkpoints: where it leaves, its
+<em>START</em> and where it joins. The editor sets them for you. Do not add or remove checkpoints on
+it with the <img class="navbutton" src="images/navbutton_checkpoint.png" alt=""> <em>Checkpoint</em> tool: that tool is for the main road and the alternative route. With the
+start road selected, the <em>Checkpoints</em> row reads <em>3 on Alt 2</em>.</div>
+
+<p>Changed your mind? Select the start road in the <em>Routes</em> list and click <em>Remove
+route</em>, next to <em>Delete spline</em> in the <em>Spline</em> row. The
+grid and race start are then moved back to the Main route.</p>
+
+<h2 id="check">7. Check</h2>
+
+<p>The Check tool finds the things that stop the AI from racing on the track. Click <em>Check</em> on the
+<em>Check</em> row of the checklist.</p>
+
+<ul>
+	<li><em>No problems</em>: the track is ready to race.</li>
+	<li>Problems or warnings: <em>Check results</em> opens under the checklist with one line for each. Click a line to see the place. Hold the mouse on it to see what to do.</li>
+	<li><em>(before the last change)</em>: you changed the track after the check. Click <em>Check</em> again.</li>
+</ul>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_check.jpg" alt="Check results with one problem of the alternative route: the main route has a checkpoint on the stretch route 1 replaces, with an Auto fix button">
+	<figcaption>Check results: 1 problem and proposed fix for it. <em>Auto fix</em> button tries to fix problem automatically.</figcaption>
+</figure>
+
+<p>Many problems have an <em>Auto fix</em> button. Click it. It tries a fix, checks the track again,
+and keeps the fix only when the problem goes away. A gray line under the list says what it did. Press
+<code>Ctrl+Z</code> to undo the automatic fix. One fix can also clear other problems with the same cause:
+fix one problem, then look at the list again before you fix the next.</p>
+
+<p>Typical problems after you add an alternative route or a start road:</p>
+
+<ul>
+	<li><em>The main route has a checkpoint on sector N, on the stretch route 1 replaces</em>: a car that takes the alternative route never passes that checkpoint. Auto fix moves the checkpoint to where the alternative route leaves or joins the road.</li>
+	<li><em>Where route 1 joins the main road, part of its last sector is off the main road</em>: the alternative route meets the road at a sharp angle. Auto fix moves the pink diamond along the main road, or the road point next to it, so the alternative route meets the road at a flatter angle.</li>
+	<li><em>Route N crosses the finish line, but the race does not start on it</em>: cars that drive it do not get that lap counted. Auto fix makes it the start route.</li>
+	<li><em>Route 1 sector N: too short</em> or <em>too long</em>: Auto fix changes how the editor cuts the route into sectors.</li>
+</ul>
+
+<p>When Auto fix cannot fix it, the gray line says so. Then fix the road by hand: move the road points
+there, and click <em>Check</em> again.</p>
+
+<h2 id="save">8. Save</h2>
+
+<p>Click <em>Save *</em> at the top of the panel, or press <code>Ctrl+S</code>. The button then reads
+<em>Save</em>, and the orange <code>*</code> next to <em>Track Edit Mode</em> goes away. The road,
+the routes, the start road and the checkpoints are saved in the track file, so next time you can
+adjust the track again from where you left it.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_spline_final.jpg" alt="The finished track: the road with a hairpin, an alternative route and a start road, the START and FINISH arrows, all checklist rows green with No problems, and Save * at the top of the panel">
+	<figcaption>The finished track. Every row of the checklist is green, and <em>Save *</em> at the top of the panel waits for a click.</figcaption>
+</figure>
+
+<h2 id="next">Next steps</h2>
+<p><span class="lead-in">Next in the series:</span> <a href="tutorial_terrain_paint.html">Paint the Track</a>. You paint a gravel road along your new track.</p>
+<ul>
+	<li>Drive it yourself: <a href="test_publish.html">Test and publish</a>.</li>
+	<li>All the ways to edit the road: <a href="navigation.html#road">Edit the road</a> and <a href="navigation.html#keys">Keys and mouse</a>.</li>
+	<li>Check the starting grid: <a href="navigation.html#grid">Grid settings</a>.</li>
+	<li>What the Community Editor cannot do yet, for example reset points or start points placed by hand: <a href="navigation.html#limits">Known limits</a>.</li>
+	<li>Build the scenery along your new road: <a href="edit_track.html#scene">Scene Edit mode</a>.</li>
+</ul>
+
+<p class="top"><a href="tutorial_spline.html#">Back to top</a> &middot; <a href="navigation.html#build">Reference: Navigation &rarr;</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

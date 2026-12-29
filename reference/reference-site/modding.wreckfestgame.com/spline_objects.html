@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Objects Along a Spline | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-scene">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Objects Along a Spline</h1>
+		<p class="lede">With Spline Object Placer you can generate objects along a spline and modify them with various adjustments.</p>
+		<p class="mode-tag"><span class="pill">Scene Edit mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="spline_objects.html#overview">How it works</a>
+	<a href="spline_objects.html#placer">1. Add objects</a>
+	<a href="spline_objects.html#distribution">2. Distribution</a>
+	<a href="spline_objects.html#transform">3. Position and alignment</a>
+	<a href="spline_objects.html#placed">4. Placed objects</a>
+</nav>
+
+
+
+<h2 id="overview">How it works</h2>
+
+
+<table>
+	<tr><th>Component</th><th>What it does</th></tr>
+	<tr><td class="key">Spline Component</td><td>Spline Component is the base for Spline Object Placer Component. Detailed information about it can be found in <a href="splines.html">Splines</a>.</td></tr>
+	<tr><td class="key">Spline Object Placer</td><td>Generates objects along the spline.</td></tr>
+</table>
+<br>
+<h2 id="placer">1. Add objects</h2>
+
+<p>Start by adding a <em>Spline Object Placer</em> component after the <em>Spline</em> component. Add objects to Spline Object Placer with the <em>Add Object</em> button or by dragging the objects from the <em>Library Panel</em>.</p>
+
+<figure class="shot">
+	<video src="videos/sop_objects_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Navpoint handles."></video>
+	<figcaption>Adding a Spline Object Placer component to a Spline Component and adding objects to it using <em>Add Object</em> button and via the <em>Asset Library.</em></figcaption>
+</figure>
+<br>
+<h2 id="distribution">2. Distribution</h2>
+
+<table>
+	<tr><th>Method</th><th></th></tr>
+	<tr><td class="key">Specified Amount</td><td>Uses the <em>Object Amount</em> setting to distribute objects evenly on the spline.</td></tr>
+	<tr><td class="key">Fit Spline</td><td>Automatically adds or removes objects from the spline depending on spline length.</td></tr>
+</table>
+
+<table>
+	<tr><th>Spacing</th><th></th></tr>
+	<tr><td class="key">By object length</td><td>Each object sits centred at its place on the spline. With <em>Fit Spline</em>, <em>Gap amount</em> is the space between the objects.</td></tr>
+	<tr><td class="key">Fixed distance</td><td>Same as object length but distance between objects is measured using their pivot points (usually object centre).</td></tr>
+</table>
+
+<figure class="shot">
+	<video src="videos/sop_distribution_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Navpoint handles."></video>
+	<figcaption>Overview of Spline Object Placer distribution settings.</figcaption>
+</figure>
+<br>
+<h2 id="transform">3. Position and alignment</h2>
+
+<figure class="shot">
+	<img src="images/placer_transform.jpg" alt="The Transform section: Height On the ground, Align Follow the spline, Offset, Rotation, and Turn around with the dice button next to it">
+	<figcaption>The <em>Transform</em> section. The dice button before the Flip dropdown generates new random values.</figcaption>
+</figure>
+
+<figure class="shot">
+	<video src="videos/sop_posalign_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Navpoint handles."></video>
+	<figcaption>Position and Alignment.</em></figcaption>
+</figure>
+
+<figure class="shot">
+	<video src="videos/sop_offsetrotation_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Navpoint handles."></video>
+	<figcaption>Offset and Rotation</em></figcaption>
+</figure>
+
+<p>In cases where the start and end objects need to be different from the ones distributed between them use the dropdown menu in the <em>Objects to Place</em> section to set an object as start or end piece or both.
+
+<figure class="shot">
+	<video src="videos/sop_placement_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Navpoint handles."></video>
+	<figcaption>Initial placement.</em></figcaption>
+</figure>
+
+<table>
+	<tr><th>Setting</th><th>Choices</th></tr>
+	<tr><td class="key">Position</td><td><em>Snap to spline</em>: Places the objects along the spline. <em>Snap to Ground</em> Places objects on the ground above or below the spline.</td></tr>
+	<tr><td class="key">Align</td><td><em>Spline</em>: Rotates objects so they align with the spline. <em>Ground</em>: Rotates objects so they align with the ground.</td></tr>
+	<tr><td class="key">Offset</td><td>Changes position of all distributed objects: X to the side, Y up, Z along the spline.</td></tr>
+	<tr><td class="key">Rotation</td><td>Changes rotation of all distributed objects.</td></tr>
+	<tr><td class="key">Flip</td><td>Randomly rotates distributed objects by 180 degrees. Useful for example when placing concrete barriers.</td></tr>
+</table>
+
+<h3 id="randomization">Randomization</h3>
+
+<figure class="shot">
+	<img src="images/placer_randomization.jpg" alt="The Randomization section: Offset min and max, Rotation min and max, and the New values buttons">
+	<figcaption>A random offset and rotation for all object instances.</figcaption>
+</figure>
+
+<figure class="shot">
+	<video src="videos/sop_randomization_01.mp4" controls muted loop playsinline preload="metadata" aria-label="Navpoint handles."></video>
+	<figcaption>An overview of different Randomization settings.</em></figcaption>
+</figure>
+
+<p>Use the Dice buttons to generate new random values between the distance min/max and degree min/max set in Offset and Rotation.</p>
+<br>
+<h2 id="placed">4. Placed objects</h2>
+
+<div>
+		<table>
+			<tr><th>Button</th><th></th></tr>
+			<tr><td class="key">Convert to scene objects</td><td>Converts all objects to regular scene objects and places them in a folder. Does not remove the Spline Component.</td></tr>
+			<tr><td class="key">Show bounds</td><td>Show the objects bounding box.</td></tr>
+		</table>
+		<p>Last property of the SOP component is the stats panel. It shows info about the Spline and Spline Object Placer components with their current settings.</p>
+	</div>
+	<figure class="shot">
+		<img src="images/placer_placed.jpg" alt="The Placed objects section with the counts of each cone and the triangle total">
+		<figcaption>Spline Component and Spline Object Placer Component stats.</figcaption>
+	</figure>
+</div>
+<br>
+<h2 id="next">Next steps</h2>
+
+<ul>
+	<li>Shape the curve: <a href="splines.html">Splines</a>.</li>
+	<li>Build a tire wall step by step: <a href="tutorial_fences.html">Place the Tire Piles</a>.</li>
+	<li>Thousands of trees and rocks are a job for <a href="tutorial_foliage_paint.html">Foliage Paint</a>, not for a spline.</li>
+	<li>Drive into your row: <a href="test_publish.html">Test and publish</a>.</li>
+</ul>
+
+<p class="top"><a href="spline_objects.html#">Back to top</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

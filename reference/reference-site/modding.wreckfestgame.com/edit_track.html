@@ -1,0 +1,616 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit a Track | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Edit a Track</h1>
+		<p class="lede">The editor window and the five track-edit modes: Scene Edit, Terrain Paint,
+		Terrain Decals, Foliage Paint and Navigation. The Scene View and Navigation have their own
+		pages: <a href="scene_view.html">Scene View</a> and <a href="navigation.html">Navigation</a>.</p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="edit_track.html#window">Editor window</a>
+	<a href="edit_track.html#modes">Track-edit modes</a>
+	<a href="scene_view.html">Scene View &rarr;</a>
+	<a href="edit_track.html#scene">Scene Edit</a>
+	<a href="edit_track.html#blend">Terrain Paint</a>
+	<a href="edit_track.html#decal">Terrain Decals</a>
+	<a href="edit_track.html#placer">Foliage Paint</a>
+	<a href="navigation.html">Navigation &rarr;</a>
+	<a href="edit_track.html#hotkeys">Hotkeys</a>
+</nav>
+
+<h2 id="window">The editor window</h2>
+
+<p>The editor is one window built from dockable panels. Drag a panel by its tab to dock it in a
+different place. Drag the edge of a panel to resize it. <em>Window &gt; Reset Default</em> puts all
+panels back.</p>
+
+<table>
+	<tr><th>Panel</th><th>Purpose</th></tr>
+	<tr><td class="key">Game View</td><td>The track as the game renders it. Drive the car here.</td></tr>
+	<tr><td class="key">Scene View</td><td>The edit viewport with the editor camera. Select, move and place objects here. The game pauses while the Scene View is active. See <a href="scene_view.html">Scene View</a>.</td></tr>
+	<tr><td class="key">Scene Hierarchy</td><td>The object tree of the loaded track. Search filters the tree.</td></tr>
+	<tr><td class="key">Properties</td><td>The data of the selection. Changes write back to the file that owns the data.</td></tr>
+	<tr><td class="key">Library Panel</td><td>The files of your mod: models, materials, textures and tracks. Drag a model into the Scene View to place it.</td></tr>
+	<tr><td class="key">Asset Library</td><td>A browser with a thumbnail of each asset of your mod and of each game asset that the template tracks use, and a search by name, file name and tag. In Scene Edit it is a tab next to the Library Panel. Open it with <em>Window &gt; Asset Library</em> or <code>Ctrl+F</code>.</td></tr>
+	<tr><td class="key">Undo History</td><td>The list of your edits. See <a href="edit_track.html#undo">Undo History</a>. Open it with <em>Window &gt; Undo History</em>.</td></tr>
+</table>
+
+<h3 id="game-view-toolbar">Game View toolbar</h3>
+
+<p>The aspect list sets the shape of the Game View: <em>Free Aspect</em> (the shape of the panel), <em>32:9</em>,
+<em>21:9</em>, <em>16:9</em>, <em>16:10</em> or <em>4:3</em>. The editor adds black bars round the view. Use it to see
+what players with another screen see. The <em>Play</em> and <em>Pause</em> buttons start and stop the game.</p>
+
+<h3 id="console">The console bar</h3>
+
+<p>The line at the bottom of the window shows the last message of the editor, for example
+<em>&gt; Ready.</em> Errors are red and warnings are orange. Messages that come quickly scroll by one after
+the other.</p>
+
+<ul>
+	<li>Click the line to open the full log: a table with the time and the text of each message.</li>
+	<li>Click a row to select it. <code>Shift</code>-click selects a range. <code>Ctrl+C</code> copies the selected rows.</li>
+	<li>Right-click in the log: <em>Copy Line</em>, <em>Copy Lines</em>, <em>Copy All</em> and <em>Clear Log</em>.</li>
+	<li>The log keeps the last 2048 messages. <em>Edit &gt; Editor Settings&hellip; &gt; Debug Console</em> sets the number. A change clears the log.</li>
+	<li><em>Edit &gt; Editor Settings&hellip; &gt; Show Console</em> hides or shows the line.</li>
+</ul>
+
+<div class="note">When something does not work, open the log first. Most errors say what is wrong and
+which file it is. Copy the lines into your bug report.</div>
+
+<h3 id="undo">Undo History</h3>
+
+<p><code>Ctrl+Z</code> undoes the last edit, and <code>Ctrl+Y</code> does it again. The <em>Undo History</em>
+panel shows all the steps, the oldest at the top:</p>
+
+<ul>
+	<li>Click a line to go back to that step. Click a later line to go forward again.</li>
+	<li>Steps that are undone show darker.</li>
+	<li><em>Filter</em> shows only the lines that contain the text. Upper and lower case count.</li>
+	<li>The history starts again when a track loads or reloads.</li>
+</ul>
+
+<p>Press <code>F4</code> to switch between the Game View and the Scene View.</p>
+
+<h2 id="modes">Track-edit modes</h2>
+
+<p>The toolbar at the top holds the <em>Track Edit Mode</em> list. Each mode shows its own panel next
+to the four panels that are always visible.</p>
+
+<div class="cards">
+	<a class="card mode-scene" href="edit_track.html#scene">
+		<h3 id="scene-edit">Scene Edit</h3>
+		<p>Place, move and delete objects. Adds the Library Panel.</p>
+	</a>
+	<a class="card mode-paint" href="edit_track.html#blend">
+		<h3 id="terrain-paint">Terrain Paint</h3>
+		<p>Paint the terrain layers: grass, gravel, mud. Adds the Terrain Paint panel.</p>
+	</a>
+	<a class="card mode-decal" href="edit_track.html#decal">
+		<h3 id="terrain-decals">Terrain Decals</h3>
+		<p>Place, bend and texture terrain decals: road lines, tire marks, stains. Adds the Terrain Decals panel.</p>
+	</a>
+	<a class="card mode-foliage" href="edit_track.html#placer">
+		<h3 id="foliage-paint">Foliage Paint</h3>
+		<p>Paint and arrange instanced objects: trees, grass, rocks, clutter. Adds the Foliage Paint panel.</p>
+	</a>
+	<a class="card mode-nav" href="navigation.html">
+		<h3 id="navigation">Navigation</h3>
+		<p>The road, its sectors, the start line, checkpoints and races in the Scene View. Adds the Navigation panel.</p>
+	</a>
+</div>
+
+<p><code>Ctrl+S</code> saves the file of the current mode: the scene in Scene Edit, the terrain paint in
+Terrain Paint, the decal container in Terrain Decals, the painted objects in Foliage Paint, the track
+navigation in Navigation. An orange <code>*</code> next to the mode list shows unsaved changes. Hover
+it to see the file name. <code>Ctrl+Shift+S</code> saves every file with unsaved changes.</p>
+
+<p>Terrain Paint, Terrain Decals and Foliage Paint do not change the game objects of the scene, because clicks operate the active
+tool in those modes. In these modes the object gizmo, a click on an object in the Scene View, the keys
+<code>Delete</code>, <code>Ctrl+D</code>, <code>G</code> and <code>H</code>, model drops
+into the Scene View, and the edit items of the Scene Hierarchy's right-click menu do nothing. <code>F</code>
+frames the selected terrain decal in Terrain Decals and does nothing in Terrain Paint and Foliage Paint. A click in
+the Scene Hierarchy still selects an object. Switch to Scene Edit to change it.</p>
+
+<h2 id="sceneview">Scene View</h2>
+
+<p>The <a href="scene_view.html">Scene View</a> page explains the editor camera, the toolbar and each
+of its lists, selection, the gizmo, model and material drops, and the Ruler. Each mode turns off the
+toolbar controls that it does not use: see <a href="scene_view.html#modes">Toolbar in each mode</a>.</p>
+
+<h2 id="scene" class="mode-scene">Scene Edit <span class="pill">mode</span></h2>
+
+<p>Scene Edit is the default mode. Use it to build the track from objects.</p>
+
+<h3 id="place-and-transform-objects">Place and transform objects</h3>
+
+<ul>
+	<li>Drag a model from the Library Panel or the Asset Library into the Scene View.</li>
+	<li>Select a tool on the <a href="scene_view.html#toolbar">toolbar</a>, then drag the gizmo.</li>
+	<li>Hold <code>Ctrl</code> while you drag to keep the object on the ground.</li>
+	<li>Hold <code>Alt</code> while you drag to keep it on the ground and align it to the surface.</li>
+	<li>Hold <code>Shift</code> when you start to drag to move a copy of the selection.</li>
+	<li>Press <code>G</code> to drop the selection to the ground. Press <code>Alt+G</code> to drop it and align it to the surface.</li>
+</ul>
+
+<p>To bring in your own models, see <a href="fbx_import.html">Preparing FBX Models</a>.</p>
+
+<h3 id="select-objects">Select objects</h3>
+
+<ul>
+	<li>Click an object in the Scene View or in the Scene Hierarchy.</li>
+	<li>Drag a box in the Scene View to select all objects in it.</li>
+	<li>Ctrl-click adds an object to the selection, or removes it when it is already selected.</li>
+	<li>In the Scene Hierarchy, click the first object, then Shift-click the last. The editor selects all objects between them.</li>
+	<li>Right-click the selection in the Scene Hierarchy and select <em>Add to a new Folder</em> to group it.</li>
+	<li>Press <code>F2</code> in the Scene Hierarchy to rename the selected object.</li>
+</ul>
+
+<h3 id="scene-hierarchy-folders">Scene Hierarchy folders</h3>
+
+<table>
+	<tr><th>Folder</th><th>Contents</th></tr>
+	<tr><td class="key">EditorScene</td><td>The scenes you edit and save. One track can hold several. Right-click a scene and select <em>Make active</em>: new objects go into the active scene. <em>File &gt; Save All</em> (<code>Ctrl+Shift+S</code>) writes each edited one to the track folder as <code>&lt;name&gt;.scnh</code>.</td></tr>
+	<tr><td class="key">StaticScene</td><td>The built track geometry, for example the terrain. Do not edit it here. Change the source model and import it again.</td></tr>
+	<tr><td class="key">TrackConfig</td><td>Track data of the track.</td></tr>
+	<tr><td class="key">Cameras</td><td>The cameras of the track.</td></tr>
+</table>
+
+<h3 id="hierarchy-menu">The Scene Hierarchy menu</h3>
+
+<p>Right-click an object in the Scene Hierarchy. With several objects selected, the menu works on all of
+them. Most items are available only in Scene Edit and Navigation; in the other modes they are gray.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_ground_menu.jpg" alt="The right-click menu of an object in the Scene Hierarchy">
+	<figcaption>The menu of one object.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Item</th><th>Purpose</th></tr>
+	<tr><td class="key">Show properties</td><td>Opens the object in a second Properties panel, so you can keep it open while you select other objects.</td></tr>
+	<tr><td class="key">Cut, Copy, Paste</td><td><em>Cut</em> and <em>Paste</em> move objects to another place in the tree. <em>Copy</em> and <em>Paste</em> make copies there. <em>Paste As Child</em> puts them under the object that you right-clicked.</td></tr>
+	<tr><td class="key">Duplicate</td><td>Makes a copy of the selection in the same place. <code>Ctrl+D</code>.</td></tr>
+	<tr><td class="key">Delete, Rename</td><td>Delete the selection. Rename one object (<code>F2</code>).</td></tr>
+	<tr><td class="key">Save as Prefab&hellip;</td><td>Saves the object and its children as a prefab file (<code>.pfab</code>), and makes the object a copy of that prefab. Place the prefab again from the Library Panel.</td></tr>
+	<tr><td class="key">Freeze</td><td>Locks the selection: you cannot pick it in the Scene View, move it or delete it. You can still select it in the tree. <em>Unfreeze</em> unlocks it. The lock is not saved.</td></tr>
+	<tr><td class="key">Hide, Unhide All Children</td><td>Hide or show the selection (<code>H</code>). <em>Unhide All Children</em> shows every object under it.</td></tr>
+	<tr><td class="key">Save position</td><td>For objects that move in the game, such as barrels: keeps the place where the game moved them. Gray when nothing moved.</td></tr>
+	<tr><td class="key">Create GameObject</td><td>Adds an empty object in front of the camera. Add components to it in the Properties panel.</td></tr>
+	<tr><td class="key">Folders and groups</td><td><em>Create (Sub)Folder</em>, <em>Add to a new Folder</em>, <em>Convert to Folder</em>, <em>Add to a new Group</em>, <em>Ungroup</em>, <em>Convert to Group</em>. A <em>folder</em> only sorts the tree: it has no position of its own. A <em>group</em> moves as one: click one member in the Scene View and the whole group is selected.</td></tr>
+	<tr><td class="key">Move pivot to child center</td><td>Moves the origin of the object to the middle of its children. The children stay where they are.</td></tr>
+	<tr><td class="key">Adjust to ground</td><td>Puts the selection on the ground below it (<code>G</code>).</td></tr>
+	<tr><td class="key">Move to Screen Center</td><td>Moves the selection to the ground in the middle of the Scene View (<code>B</code>).</td></tr>
+	<tr><td class="key">Find duplicates</td><td>Finds objects that are twice in the same place. The <em>Duplicate objects</em> window shows the result: click a line to select the copies, or click a copy to select only it.</td></tr>
+</table>
+
+<p>The menu of a scene row (<code>.scnh</code>) also has <em>Reload</em>, which reads the scene from disk again
+and asks first when it has unsaved edits, and <em>Make active</em>. The top row of the track has <em>Reload</em>
+for the whole track and <em>New scene</em>.</p>
+
+<div class="note warn"><em>Convert to Folder</em> removes all components of the object, and the undo does
+not bring them back. <em>Freeze</em>, <em>Save position</em>, <em>Move pivot to child center</em>,
+<em>Rename</em> and <em>Paste</em> of a copy have no undo.</div>
+
+<h3 id="components">Components</h3>
+
+<p>Components give an object its data and behavior. Select an object to see its components in the
+Properties panel. Use <em>Add Component</em> and <em>Remove Component</em> under the list to change them.
+Right-click the name of a component to copy it, then paste it on another object.</p>
+
+<table>
+	<tr><th>Component</th><th>Purpose</th></tr>
+	<tr><td class="key">Transform</td><td>The position, rotation and scale of the object. Type exact values here.</td></tr>
+	<tr><td class="key">Animated Object</td><td>Moves the object from keyframe to keyframe. See <a href="edit_track.html#animated-object">Animated objects</a>.</td></tr>
+	<tr><td class="key">Track Obstacle</td><td>An area that the AI cars steer around. See <a href="edit_track.html#track-obstacle">Track obstacles</a>.</td></tr>
+	<tr><td class="key">Spline</td><td>Holds a curve. See <a href="splines.html">Splines</a>.</td></tr>
+	<tr><td class="key">Spline Object Placer</td><td>Places copies of objects along a curve. See <a href="spline_objects.html">Objects Along a Spline</a>.</td></tr>
+	<tr><td class="key">Object Bend</td><td>The bend settings of a model of your mod, on the object while you bend it. See <a href="object_bend.html">Bend Objects Along a Spline</a>.</td></tr>
+</table>
+
+<div class="note">A lock at the right end of a component name means that you cannot add, remove, copy or edit
+the component. Hold the mouse on the lock to see why: the component is part of the object type, or the
+Community Editor cannot edit it yet.</div>
+
+<h3 id="animated-object">Animated objects</h3>
+
+<p>The <em>Animated Object</em> component moves an object along a path of keyframes. Each keyframe holds a position, a
+rotation and a time in seconds. The component works only on an object that moves in the game (a dynamic
+object), or on an object that has one in its children. On other objects, it shows a red message.</p>
+
+<ol class="steps">
+	<li>Select the object, click <em>Add Component</em> and select <em>Animated Object</em>.</li>
+	<li>Put the object where the animation starts. Click <em>Add keyframe</em>.</li>
+	<li>Drag the frame pointer at the top of the <em>Animation</em> timeline to the time of the next keyframe (60 frames are one second). Move or rotate the object to the next place. Click <em>Add keyframe</em>.</li>
+	<li>Do step 3 again for each keyframe. Click <em>Play</em> to see the animation. A minimum of two keyframes is necessary.</li>
+</ol>
+
+<table>
+	<tr><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">Keyframes</td><td>The list of keyframes, in time order. Click a keyframe to select it. <code>Ctrl</code>-click adds a keyframe to the selection, or removes it.</td></tr>
+	<tr><td class="key">Position, Rotation, Time</td><td>The values of the first selected keyframe, with <em>Time</em> in seconds. They are gray when no keyframe is selected.</td></tr>
+	<tr><td class="key">Remove selected frames</td><td>Removes the selected keyframes.</td></tr>
+	<tr><td class="key">Animation mode</td><td><em>Normal</em> plays once. <em>Reverse</em> plays once from the last keyframe to the first. <em>Loop</em> plays again and again. <em>PingPong</em> plays forward, then back, again and again. You cannot change the mode while the animation plays.</td></tr>
+	<tr><td class="key">Play, Pause, Stop</td><td>Play the animation in the editor. <em>Stop</em> moves the object back to where it was when you clicked <em>Play</em>.</td></tr>
+	<tr><td class="key">Play on start</td><td>The animation starts when the track loads.</td></tr>
+</table>
+
+<h3 id="track-obstacle">Track obstacles</h3>
+
+<p>The <em>Track Obstacle</em> component marks an area that the AI cars steer around, for example a wall or a
+pile of tires on the road. The area is invisible in the game. In the editor, it shows as a shape on the
+object. Put the component on an empty object (<em>Create GameObject</em>) or on the object that blocks the road.</p>
+
+<table>
+	<tr><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">Type</td><td>The shape of the area: <em>Circle</em>, <em>Rectangle</em> or <em>Polygon</em>.</td></tr>
+	<tr><td class="key">Radius, Size</td><td>The radius of a circle, or the width and length of a rectangle, in meters.</td></tr>
+	<tr><td class="key">Shape</td><td>Polygon only. A new polygon starts as a triangle round the object, with <em>Edit shape</em> on. Then edit the corners in the Scene View. Hold the mouse on <em>Edit shape</em> to see the mouse and key controls. <em>Reset to triangle</em> starts again. A polygon has 3 to 64 corners.</td></tr>
+	<tr><td class="key">Height</td><td>The height of the shape in the editor. It does not change what the AI does.</td></tr>
+	<tr><td class="key">Create track obstacle, Update track data</td><td>Send the area to the AI now, so that you can test it without loading the track again. The obstacle is saved with the scene, and the game reads it each time it loads the track.</td></tr>
+</table>
+
+<div class="note warn">The racing AI does not see polygon obstacles. On a racing track, the component shows a
+warning when its type is <em>Polygon</em>. A circle or a rectangle works on racing tracks and in derby arenas.</div>
+
+<p>In Scene Edit, move the object with the gizmo to move the obstacle. When you release the mouse button, the AI
+gets the new place. The <a href="navigation.html#obstacles">Obstacles</a> row of the Navigation checklist lists the
+track obstacles, on racing tracks and in derby arenas. It can also add circles and rectangles, and remove obstacles.
+In the AI Navigation mode you can select, move and size an obstacle directly in the Scene View: see
+<a href="navigation.html#obstacles-move">Select, move and size an obstacle</a>.</p>
+
+<h3 id="library-menu">The Library Panel menu</h3>
+
+<p>Right-click a file or a folder in the Library Panel.</p>
+
+<table>
+	<tr><th>Item</th><th>Purpose</th></tr>
+	<tr><td class="key">Start track / Load model into scene</td><td>On a track scene: loads that track. On a model: places it in the active scene.</td></tr>
+	<tr><td class="key">Copy, Paste</td><td>Copy files and paste them into another folder.</td></tr>
+	<tr><td class="key">Copy Path</td><td>Copies the data path of the file, for example <code>data/art/objects/rock/rock.scne</code>.</td></tr>
+	<tr><td class="key">Rename</td><td>Renames the file.</td></tr>
+	<tr><td class="key">Find references</td><td>Lists the files that use this file.</td></tr>
+	<tr><td class="key">Select objects using this material</td><td>Materials only: selects the objects in the track that use it.</td></tr>
+	<tr><td class="key">File Duplicate&hellip;</td><td>Saves a copy of the file under a new name.</td></tr>
+	<tr><td class="key">File Delete</td><td>Deletes the file after a question. There is no undo.</td></tr>
+	<tr><td class="key">Show in Explorer</td><td>Opens the folder of the file in Windows Explorer.</td></tr>
+	<tr><td class="key">Clear Read Only, Set Read Only</td><td>Makes the file writable, or protects it.</td></tr>
+	<tr><td class="key">Generate Thumbnail</td><td>Makes the picture of the file again.</td></tr>
+	<tr><td class="key">Folder: File New&hellip;</td><td>Makes an empty data file of the type that you select.</td></tr>
+	<tr><td class="key">Folder: New Material&hellip;</td><td>Makes a new <code>.mtrl</code> file.</td></tr>
+	<tr><td class="key">Folder: New Surface&hellip;</td><td>Mod projects only: makes a new surface as a copy of a base surface. See <a href="surfaces.html#new">Add a surface to your mod</a>.</td></tr>
+	<tr><td class="key">Folder: Refresh folders</td><td>Reads the folders from disk again (<code>F5</code>).</td></tr>
+	<tr><td class="key">Folder: Duplicate Track&hellip;</td><td>Only on a track folder. See <a href="edit_track.html#duplicate">Duplicate a track</a>.</td></tr>
+</table>
+
+<h3 id="duplicate">Duplicate a track</h3>
+
+<p>Use a copy of a track to try a big change, or to make a second track from the first one.</p>
+
+<ol class="steps">
+	<li>In the Library Panel, go to <code>data/art/levels/&lt;mod&gt;/</code> and right-click the folder of the track.</li>
+	<li>Select <em>Duplicate Track&hellip;</em>.</li>
+	<li>For each scene and for the terrain, select <em>copy</em> (the new track gets its own) or <em>share</em> (both tracks use the same file, so an edit changes both).</li>
+	<li>Type the <em>New Name</em>. It starts as the old name with <code>_copy</code>.</li>
+	<li>Click <em>Duplicate</em>. A window shows the steps. At the end the editor loads the new track and lists anything that you should know.</li>
+</ol>
+
+<p>The editor does not duplicate when a track with the new name already exists. There is no undo: to remove
+the copy, delete its folder.</p>
+
+<h2 id="blend" class="mode-paint">Terrain Paint <span class="pill">mode</span></h2>
+
+<p>Terrain Paint paints the terrain layers of the track onto the terrain. It needs a track with
+terrain paint. If the track has none, the panel shows <em>.terp file not found</em>. The mode uses its
+own camera.</p>
+
+<p>New to Terrain Paint? The tutorial <a href="tutorial_terrain_paint.html">Paint the Track</a> paints a road
+and sand and grass areas step by step. <a href="tutorial_terrain_layers.html">Your Own Ground</a> adds a
+new layer, such as mud.</p>
+
+<ol class="steps">
+	<li>Select <em>Terrain Paint</em> in the Track Edit Mode list.</li>
+	<li>In <em>Layers</em>, click the layer to paint.</li>
+	<li>Set the brush in <em>Brush settings</em>.</li>
+	<li>Hold the left mouse button over the terrain in the Scene View to paint. The brush paints only where the mouse points at terrain collision.</li>
+	<li>Select <em>Save</em> in the <em>Saving</em> section, or press <code>Ctrl+S</code>. The button shows <em>Save *</em> while there are unsaved changes.</li>
+</ol>
+
+<h3 id="brush-settings">Brush settings</h3>
+
+<p>Hold the mouse still over a setting or a layer control to see a short help message.</p>
+
+<table>
+	<tr><th>Setting</th><th>Purpose</th><th>Shortcut</th></tr>
+	<tr><td class="key">Brush type</td><td><em>Circle</em>, <em>Bitmap</em> (a stamp image) or <em>Smooth</em> (blurs the paint).</td><td></td></tr>
+	<tr><td class="key">Straight line</td><td><code>Ctrl</code>+click on the terrain paints a straight line with the brush, from the end of the last stroke to the click. The line is one stroke: one <code>Ctrl+Z</code> undoes it. Without an earlier stroke, the click paints one dab and becomes the start of the next line.</td><td>Ctrl + click</td></tr>
+	<tr><td class="key">Size</td><td>Brush radius, 0.1 to 500 m.</td><td>Shift + Wheel</td></tr>
+	<tr><td class="key">Opacity</td><td>Strength of each stroke.</td><td>Ctrl + Wheel</td></tr>
+	<tr><td class="key">Falloff</td><td>Softness of the brush edge.</td><td>Alt + Wheel</td></tr>
+	<tr><td class="key">Spacing</td><td>Distance between brush stamps along a stroke.</td><td>Ctrl + Alt + Wheel</td></tr>
+	<tr><td class="key">Show AI route</td><td>Draws the AI race line of the active track in the Scene View, so you can paint the road along it. View only: edit the line in Navigation.</td><td></td></tr>
+	<tr><td class="key">Smooth size</td><td>Blur radius of the Smooth brush.</td><td></td></tr>
+	<tr><td class="key">Bitmap settings</td><td>Bitmap brush only: <em>Bitmap rotation</em>, <em>Random rotation</em>, and the stamp image. Click the image to choose another.</td><td></td></tr>
+</table>
+
+<h3 id="layers">Layers</h3>
+
+<p>Each layer is one kind of ground: its textures, its <em>Tiling</em> and its physics <em>surface</em>. The
+tutorial <a href="tutorial_terrain_layers.html">Your Own Ground</a> adds a mud layer step by step.</p>
+
+<ul>
+	<li>Each row shows the layer number, the color texture and the name. Hover the texture for a preview: color top left, normal bottom right. Hold <code>Shift</code> for the color only, or <code>Ctrl</code> for the normal only.</li>
+	<li>Click a row to paint that layer. A right-click selects the row and opens the layer menu.</li>
+	<li>The selected row shows an eye button. It turns the highlight color of the layer on and off, so you can see where the layer is painted.</li>
+	<li><em>Tiling</em> sets how often the layer texture repeats.</li>
+</ul>
+
+<table>
+	<tr><th>Layer menu</th><th>Purpose</th></tr>
+	<tr><td class="key">Albedo / Normal / Displacement</td><td>The textures of the layer (<code>_c</code>, <code>_nr</code> and <code>_dp</code> files). The submenu says what the texture does, and shows the full path and <em>Reset to default</em>.</td></tr>
+	<tr><td class="key">Surface</td><td>The physics surface: grip, sound and dust, for example <em>mud</em>, <em>gravel</em> or <em>asphalt</em>. A new layer starts on <em>default</em>. Two groups: <em>Ground</em> for normal ground, and <em>Special</em> for gameplay surfaces: <em>resetplayer</em>, <em>resetplayer_delay</em>, <em>nofriction</em> and <em>speedup</em>. Hover one to see its effect. The groups also list the surfaces of your mod. See <a href="surfaces.html">Surfaces</a>.</td></tr>
+	<tr><td class="key">Highlight Color</td><td>The color of the highlight. Editor only, and not saved: each row gets its default color when the track opens.</td></tr>
+	<tr><td class="key">Move up / Move down</td><td>Moves the layer one row. The paint stays with the layer, so the terrain does not change.</td></tr>
+	<tr><td class="key">Insert after</td><td>Adds a layer with the default textures after this one. It starts with the <em>Tiling</em> of this layer.</td></tr>
+	<tr><td class="key">Swap with</td><td>Swaps the layer with another one.</td></tr>
+	<tr><td class="key">Remove layer</td><td>Removes the layer. Its paint goes to layer 0, the base layer; the other layers do not change. A track keeps at least one layer. <code>Ctrl+Z</code> brings the layer back with its paint.</td></tr>
+	<tr><td class="key">Fill terrain with this layer</td><td>Paints the layer over the whole terrain. All other paint goes. Like a stroke, it is saved only when you save, and <code>Ctrl+Z</code> undoes it.</td></tr>
+</table>
+
+<p>Drag textures (<code>.bmap</code>) from the Asset Library (<em>Window</em> &gt; <em>Asset Library</em>,
+<code>Ctrl+F</code>, <em>Textures</em> tab) onto the panel. The ending of the file name selects what happens:</p>
+
+<table>
+	<tr><th>Drop</th><th>On the Layers header</th><th>On a layer row</th></tr>
+	<tr><td class="key"><code>X_c</code></td><td>Adds a new last layer with <code>X_c</code>, and <code>X_nr</code> and <code>X_dp</code> when they exist.</td><td>Sets the color, and <code>X_nr</code> and <code>X_dp</code> when they exist.</td></tr>
+	<tr><td class="key"><code>X_nr</code></td><td>Nothing (a message).</td><td>Sets the normal.</td></tr>
+	<tr><td class="key"><code>X_dp</code></td><td>Nothing (a message).</td><td>Sets the displacement.</td></tr>
+</table>
+
+<div class="note warn">Layer changes write the terrain files at once, with the unsaved paint too. A window
+shows the progress of the save. <em>Move up</em>, <em>Move down</em>, <em>Insert after</em>, <em>Swap with</em>
+and <em>Remove layer</em> can be undone with <code>Ctrl+Z</code>, and the paint strokes made before them can
+still be undone. A change of texture, tiling or surface has no undo. If the editor cannot keep a copy of the
+paint for the undo (for example on a full disk), it does not change the layers and says why.</div>
+
+<h3 id="messages">Messages</h3>
+
+<table>
+	<tr><th>Message</th><th>Meaning</th></tr>
+	<tr><td class="key">Missing masks!</td><td>The paint masks did not load. Select <em>Refresh</em>.</td></tr>
+	<tr><td class="key">Terrain belongs to &hellip;</td><td>This track uses the terrain of another track. Paint here changes that track too.</td></tr>
+	<tr><td class="key">Terrain data changed</td><td>The terrain paint changed in the Properties panel. Reload the track to update Terrain Paint.</td></tr>
+</table>
+
+<h2 id="decal" class="mode-decal">Terrain Decals <span class="pill">mode</span></h2>
+
+<p>Terrain Decals adds road lines, tire marks, stains and other details to the ground of the track.
+Terrain decals show on the terrain only, not on placed objects such as ramps or walls. The terrain decals
+are saved in the track's decal container file (<code>.genc</code>).</p>
+
+<h3 id="add-a-decal">Add a terrain decal</h3>
+
+<ol class="steps">
+	<li>If the panel says <em>The track &lt;name&gt; has no decal container file.</em>, select <em>Create decal container</em>. A track made from a template already has one.</li>
+	<li>Select <em>New decal</em> at the top of the panel, then type a name for the new terrain decal and press <code>Enter</code>.</li>
+	<li>Select the Move tool (<code>W</code>) and drag the gizmo to move it into place.</li>
+	<li>To set the material, open the Asset Library (<code>Ctrl+F</code>, or <em>Window</em> &gt; <em>Asset Library</em>) and drag a material from its <em>Decals</em> tab onto the terrain decal row or onto the <em>Material</em> section. Or select the folder button in the <em>Material</em> section.</li>
+</ol>
+
+<h3 id="edit-decals">Edit terrain decals</h3>
+
+<p>To select a terrain decal, click its icon in the Scene View or in the terrain decal list. Use the Move
+(<code>W</code>) and Rotate (<code>E</code>) tools to place it, and drag the handles of a single selected
+terrain decal to bend it.</p>
+
+<h3 id="the-decal-list">The terrain decal list</h3>
+
+<ul>
+	<li>Each row shows a thumbnail of the terrain decal's material. Turn on <em>Show names</em> in the <em>Decal container</em> section to see names instead. <code>Ctrl</code> + wheel changes the thumbnail size.</li>
+	<li>Drag a row to change the order.</li>
+	<li>Select <em>New group</em> at the top of the panel to add a group, then drag terrain decals onto it.</li>
+	<li>Right-click a terrain decal or a group for more actions, such as rename, duplicate and delete.</li>
+	<li><em>Priority</em> in the right-click menu sets which terrain decal shows on top where they overlap.</li>
+</ul>
+
+<h2 id="placer" class="mode-foliage">Foliage Paint <span class="pill">mode</span></h2>
+
+<p>Foliage Paint paints instanced objects onto the track: trees, bushes, grass, rocks and clutter. The
+game draws large numbers of them at low cost. They are not in the Scene Hierarchy. The data is in
+<code>object_painter.obpa</code> in the track folder. When you open the mode, the editor makes this file
+if the track has none. The mode adds the <em>Foliage Paint</em> panel: the object list on the left,
+the brush and object settings on the right. For a walk-through, see the tutorial
+<a href="tutorial_foliage_paint.html">Plant the Forest</a>.</p>
+
+<h3 id="paint-objects">Paint objects</h3>
+
+<ol class="steps">
+	<li>Select <em>Add object</em>. A window shows the object types of the game and of your mod, with a picture of each. Type in the search field, click a type, and <code>Ctrl</code>+click more types. Select <em>Add</em>, or double-click a type.</li>
+	<li>In the object list, tick the types to paint. All brushes act only on the ticked types.</li>
+	<li>Click a row to show its <em>Properties</em>. Set the <em>Density</em> before you paint (see below).</li>
+	<li>In <em>Brush settings</em>, select <em>Paint</em>.</li>
+	<li>Set <em>Brush size</em> with <code>Shift</code> + wheel and <em>Density scale</em> with <code>Ctrl</code> + wheel.</li>
+	<li>Hold the left mouse button in the Scene View to paint.</li>
+	<li>Save with <code>Ctrl+S</code> or the <em>Save</em> button.</li>
+</ol>
+
+<div class="note warn"><strong>Density is per square meter.</strong> A new type starts at
+<em>Density</em> <code>1</code>: one object for each square meter under the brush. That suits grass,
+but for trees it gives a wall of thousands of trunks in one stroke. For a dense forest use about
+<code>0.015</code>, with <em>Mesh Radius</em> <code>2.5</code> and <em>Overlap test</em> <em>All</em>,
+so that the trees keep apart. A type with <em>Mesh Radius</em> <code>0</code> has no space of its
+own at all.</div>
+
+<p>Your own models can be object types too. Bring them in with
+<a href="fbx_import.html#import">Import Model</a> as a <em>Foliage Paint Object</em>: the editor then makes
+their object type (<code>.opmi</code>), and they show in the <em>Add object</em> window.</p>
+
+<h3 id="brush-modes">Brush modes</h3>
+
+<table>
+	<tr><th>Mode</th><th>Action</th></tr>
+	<tr><td class="key">Disabled</td><td>No brush. Use the toolbar tools.</td></tr>
+	<tr><td class="key">Paint</td><td>Scatter the ticked types under the brush. <em>Density scale</em> sets how many. <em>Overlap test</em> sets which objects a new object must not overlap: <em>None</em>, <em>Selected</em>, <em>Identical</em> or <em>All</em>.</td></tr>
+	<tr><td class="key">Erase</td><td>Remove the ticked types under the brush. <em>Erase percentage</em> sets how many go with each stroke.</td></tr>
+	<tr><td class="key">Update</td><td>Give new random values to the ticked types under the brush. In this mode each property in <em>Properties</em> has a box. Only the ticked properties change.</td></tr>
+	<tr><td class="key">Single</td><td>Each click places one object of a random ticked type.</td></tr>
+	<tr><td class="key">Drop</td><td>Put the objects under the brush onto the ground.</td></tr>
+	<tr><td class="key">Select (Brush)</td><td>Paint to select objects. Hold <code>Ctrl</code> to clear them from the selection. <em>All</em> and <em>None</em> select all or no objects. <code>Esc</code> clears the selection.</td></tr>
+</table>
+
+<h3 id="move-single-objects">Move single objects</h3>
+
+<p>The Select, Move, Rotate and Scale tools of the <a href="scene_view.html#toolbar">toolbar</a> act on placed
+objects. A toolbar tool turns the brush off, and a brush mode turns the tool off. The gizmo works like
+the gizmo of <a href="scene_view.html#move">Scene Edit</a>, with its snapping.</p>
+
+<ul>
+	<li>Click an object to select it, with any of the four tools. Ctrl-click adds or removes it. Drag a box to select all objects in it; hold <code>Ctrl</code> to add them. Click empty space to clear the selection. When types are ticked, only those types are selected.</li>
+	<li><code>Ctrl+A</code> selects all objects. <code>Ctrl+D</code> clears the selection. Both keys work only with the <em>Select</em> tool or the <em>Select (Brush)</em> mode. In <em>Select (Brush)</em> mode, <code>Esc</code> also clears the selection.</li>
+	<li>Move moves the selection on all three axes, so you can also raise or lower it.</li>
+	<li>Rotate has three rings. In <em>World</em> space the selection turns as one body around its center. In <em>Local</em> space each object turns in place, around its own axes.</li>
+	<li>Scale scales each object evenly, inside the <em>Scale range</em> of its type.</li>
+	<li><code>Delete</code> removes the selected objects, in any brush mode. The editor asks first, and <code>Ctrl+Z</code> brings them back.</li>
+</ul>
+
+<div class="note warn"><strong>Undo.</strong> <code>Ctrl+Z</code> and <code>Ctrl+Y</code> undo and redo
+the brush strokes, one step for each stroke, the gizmo moves, rotations and scales, one step for each drag, and deletions
+made with the <code>Delete</code> key. <em>Clear all</em>, <em>Drop meshes</em> and the deletion of a type in the list cannot be undone.
+Save often. <em>Load</em> goes back to the last saved state.</div>
+
+<h3 id="see-what-you-paint">See what you paint</h3>
+
+<ul>
+	<li>Use <em>Perspective</em> in the <em>Projection</em> list of the Scene View. With <em>Orthographic</em>, the placed objects do not show.</li>
+	<li>Small plants such as grass show only near the camera. From high above, a grass stroke seems to do nothing: fly down to see it.</li>
+	<li>Trees far from the camera show as simple shapes, and close up with all their detail.</li>
+</ul>
+
+<h3 id="object-list">Object list</h3>
+
+<ul>
+	<li>Each row shows the index, name and number of placed objects. Click a row to show its <em>Properties</em>.</li>
+	<li><em>Filter</em> takes several words, with commas between them. <em>Sort by</em> orders the list by <em>Index</em>, <em>Name</em> or <em>Count</em>.</li>
+	<li><em>Select all</em> and <em>Select none</em> above the list tick all or no types.</li>
+	<li><code>Ctrl</code> + right-click in the Scene View marks the types under the brush green in the list.</li>
+	<li>A red row has the maximum number of objects for one type.</li>
+	<li>An orange row with a warning triangle is a game object type that no template track uses: <a href="test_publish.html#track-checks">Share Mod</a> leaves it and its objects out of the published track. Replace it or delete it.</li>
+	<li>Right-click a row and select <em>Replace with&hellip;</em> to swap all objects of the type for another object type. They keep their place and rotation. This cannot be undone.</li>
+	<li>Right-click a row and select <em>Delete?</em>, then the confirmation line, to remove the type and all its objects from the track.</li>
+	<li>The <em>Colliders</em> line counts the collision slots in use against the limit of the track: the static objects of the track, one base slot for each object type with collision, and each placed object with collision, such as a tree. At the limit, no more objects with collision are placed. Objects without collision, such as grass and ferns, still paint. <em>Erase</em> and <em>Clear all (Selected)</em> keep the base slot of a type; deleting the type, <em>Clear all</em> with no type ticked, and <em>Load</em> free it.</li>
+</ul>
+
+<h3 id="file-and-properties">File and Properties</h3>
+
+<table>
+	<tr><th>Control</th><th>Purpose</th></tr>
+	<tr><td class="key">Drop meshes</td><td>Put all objects onto the ground. This can take a long time. The Drop brush is faster.</td></tr>
+	<tr><td class="key">Clear all</td><td>Remove all objects, after a <em>Clear all painted meshes?</em> question. With types ticked, it shows <em>Clear all (Selected)</em> and removes only those types. It has no undo.</td></tr>
+	<tr><td class="key">Save / Load</td><td>Write the file, or read it again and lose the unsaved changes.</td></tr>
+	<tr><td class="key">Properties</td><td>The values that the brushes use for the type: <em>Density</em> (objects for each square meter), <em>Mesh Radius</em> (the space that one object keeps free, for the overlap test), <em>Scale range</em>, <em>Height offset</em>, <em>Random Yaw</em>, <em>Random Pitch</em>, <em>Align to ground</em>. The refresh button loads the defaults of the type again.</td></tr>
+	<tr><td class="key">Foliage interaction</td><td>How the objects of the type react when a car drives over them. <em>Enabled</em> turns it on. <em>Mode</em>: <em>Per object</em> tilts the whole object from its base (right for a tree); <em>Per vertex</em> bends it (right for a grass clump). <em>Max angle</em>, <em>Recovers</em>, <em>Bend time</em> and the <em>Spring</em> values set how far it bends and how it stands up again. These values are in the object type (<code>.opmi</code>), so they apply on every track that uses it. <em>Save</em> and <code>Ctrl+S</code> save them. You can save them only for an object type of your mod: a mod cannot change the object types of the game.</td></tr>
+</table>
+
+<div class="note">An object type that you also placed as a single object in Scene Edit can show its
+painted objects at the center of the track, with a warning on the status line. Close and open the
+track again to fix it.</div>
+
+<h2 id="ai" class="mode-nav">Navigation <span class="pill">mode</span></h2>
+
+<p>Navigation edits the track data that the AI drivers and the race rules use: the road and its
+sectors, the start line, checkpoints, the starting grid, loops and alternative routes. You can race
+on the track while you edit it. The mode has its own page: <a href="navigation.html">Navigation</a>.</p>
+
+<h2 id="hotkeys">Hotkeys</h2>
+
+<p>These keys do nothing while you type in a text field or hold the right mouse button. In Terrain Paint,
+Terrain Decals and Foliage Paint, <code>F</code>, <code>G</code>, <code>H</code>, <code>Ctrl+D</code> and
+<code>Delete</code> do not act on game objects.</p>
+
+<table>
+	<tr><th>Key</th><th>Action</th></tr>
+	<tr><td class="key">Q / W / E / R</td><td>Select, Move, Rotate or Scale tool.</td></tr>
+	<tr><td class="key">F</td><td>Frame selection.</td></tr>
+	<tr><td class="key">G</td><td>Drop the selection to the ground.</td></tr>
+	<tr><td class="key">Alt+G</td><td>Drop the selection and align it to the surface.</td></tr>
+	<tr><td class="key">H</td><td>Hide or show the selection.</td></tr>
+	<tr><td class="key">X</td><td>Switch the gizmo between World and Local space.</td></tr>
+	<tr><td class="key">K</td><td>Turn snapping on or off.</td></tr>
+	<tr><td class="key">F2</td><td>Rename the selected object (Scene Hierarchy).</td></tr>
+	<tr><td class="key">F4</td><td>Switch between the Game View and the Scene View.</td></tr>
+	<tr><td class="key">Ctrl+F</td><td>Open the Asset Library.</td></tr>
+	<tr><td class="key">Ctrl+D</td><td>Duplicate the selection.</td></tr>
+	<tr><td class="key">Delete</td><td>Delete the selection.</td></tr>
+	<tr><td class="key">Ctrl+Z / Ctrl+Y</td><td>Undo / redo.</td></tr>
+	<tr><td class="key">Ctrl+S</td><td>Save the file of the current mode.</td></tr>
+	<tr><td class="key">Ctrl+Shift+S</td><td>Save every file with unsaved changes.</td></tr>
+	<tr><td class="key">Ctrl / Alt + drag</td><td>Keep the object on the ground / on the ground and aligned.</td></tr>
+	<tr><td class="key">Shift + drag</td><td>Move a copy of the selection.</td></tr>
+</table>
+
+<h3 id="mode-keys">Mode keys</h3>
+
+<p>These keys replace the keys above in their mode.</p>
+
+<table>
+	<tr><th>Mode</th><th>Key</th><th>Action</th></tr>
+	<tr><td class="key">Terrain Paint</td><td>Shift / Ctrl / Alt / Ctrl + Alt + wheel</td><td>Brush size / opacity / falloff / spacing. The wheel alone moves the camera, but not during a stroke.</td></tr>
+	<tr><td class="key">Terrain Decals</td><td>G</td><td>Show or hide the terrain decal icons.</td></tr>
+	<tr><td class="key">Terrain Decals</td><td>F</td><td>Frame the selected terrain decal.</td></tr>
+	<tr><td class="key">Terrain Decals</td><td>Ctrl+D</td><td>Copy the selected terrain decals in place.</td></tr>
+	<tr><td class="key">Terrain Decals</td><td>Delete</td><td>Delete the selected terrain decals. Asks first; no undo.</td></tr>
+	<tr><td class="key">Terrain Decals</td><td>Shift + drag</td><td>Drag a copy of the selection; the originals stay.</td></tr>
+	<tr><td class="key">Terrain Decals</td><td>Ctrl + wheel / Ctrl+0</td><td>Change / reset the thumbnail size in the terrain decal list.</td></tr>
+	<tr><td class="key">Foliage Paint</td><td>Shift / Ctrl + wheel</td><td>Brush size / density scale (erase percentage for Erase). The wheel alone moves the camera, but not during a stroke.</td></tr>
+	<tr><td class="key">Foliage Paint</td><td>Ctrl+A / Ctrl+D</td><td>Select all objects / clear the selection. Only with the Select tool or the Select (Brush) mode.</td></tr>
+	<tr><td class="key">Foliage Paint</td><td>Esc</td><td>Clear the selection (Select (Brush) mode).</td></tr>
+	<tr><td class="key">Foliage Paint</td><td>Ctrl + right-click</td><td>Mark the types under the brush in the object list.</td></tr>
+</table>
+
+<p>These are the default keys. A changed binding overrides them.</p>
+
+<p class="top"><a href="edit_track.html#">Back to top</a> &middot; <a href="test_publish.html">Next: Test and Publish &rarr;</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

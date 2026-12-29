@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start a Project | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Start a Project</h1>
+		<p class="lede">The start screen, the two project types, and how to add tracks and change
+		project details later.</p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="start_project.html#screen">Start screen</a>
+	<a href="start_project.html#create">Create a project</a>
+	<a href="start_project.html#names">Name rules</a>
+	<a href="start_project.html#files">What is created</a>
+	<a href="start_project.html#projects">My Projects</a>
+	<a href="start_project.html#levels">Add a track</a>
+	<a href="start_project.html#modsettings">Mod Settings</a>
+	<a href="start_project.html#levelsettings">Track Settings</a>
+</nav>
+
+<h2 id="screen">The start screen</h2>
+
+<p>The editor launches to the start screen. Open or create a project to access the editing tools. Each project represents a single mod — a folder under <code>Mods/</code> containing one or more tracks.</p>
+
+<table>
+	<tr><th>Left rail</th><th>Purpose</th></tr>
+	<tr><td class="key">Home</td><td>The two project types and your recent projects.</td></tr>
+	<tr><td class="key">New Project</td><td>Create a project. A new mod folder is created under <code>Mods/</code> and opened in the editor.</td></tr>
+	<tr><td class="key">My Projects</td><td>All your projects. Open, edit or remove them here.</td></tr>
+	<tr><td class="key">Documentation</td><td>Opens this guide or the third-party licenses in your web browser.</td></tr>
+	<tr><td class="key">Quit</td><td>Closes the editor.</td></tr>
+</table>
+
+<p>Each project card shows the preview image, then <em>author &middot; version &middot; date</em>.
+Hover a card to read the project description.</p>
+
+<h2 id="create">Create a project</h2>
+
+<div class="cards">
+	<div class="card">
+		<h3 id="blank-track">Blank Track</h3>
+		<p>An empty track project. You build the track from scratch: terrain, objects and AI
+		routes.</p>
+	</div>
+	<div class="card">
+		<h3 id="from-template">From Template</h3>
+		<p>Start from one of the game's tracks. The editor copies the track into your project,
+		and all of it stays editable.</p>
+	</div>
+</div>
+
+<ol class="steps">
+	<li>Select <em>New Project</em> (or a card on <em>Home</em>). Select <em>Blank Track</em> or <em>From Template</em>.</li>
+	<li>Fill in <em>Project Settings</em>: <em>Project Name</em>, <em>Description</em>, <em>Author</em> and <em>Version</em>. Only the name is permanent. You can change the other fields later.</li>
+	<li>Fill in the <em>Track</em> section. This is the first track of the project.
+		<ul>
+			<li><em>Track Name</em>: the name of the track. The line under it shows the track id, <code>&lt;project&gt;__&lt;track&gt;</code>.</li>
+			<li><em>Track Folder</em>: shows where the track goes.</li>
+			<li><em>AI Layout</em> (Blank Track only): <em>Race</em> or <em>Derby</em>.</li>
+			<li><em>Weather</em>: a weather of your choice (the default is <em>Bright Day</em>), or <em>Same as template</em>.</li>
+		</ul>
+	</li>
+	<li>From Template only: click <em>Template Track</em>. Select an environment, then a route. Then choose what to copy:
+		<ul>
+			<li><em>Placed Objects</em>: the objects placed in the template track.</li>
+			<li><em>Foliage Paint Objects (instanced)</em>: the painted objects (trees, grass, clutter).</li>
+		</ul>
+	</li>
+	<li>Select <em>Create Project</em>. Creates a project and loads it into the editor.</li>
+</ol>
+
+<div class="note">The first project load in a session also loads the game data. This takes some time.
+Later loads in the same session are faster.</div>
+
+<p>New to the editor? The tutorial <a href="tutorial_first_track.html">Your First Track</a> takes you
+through your first project step by step.</p>
+
+<p>The template list includes game tracks marked as templates, complete with terrain paint. Template projects use the original track’s loading image as their preview, while Blank Track projects use a placeholder. The preview image can be changed in <em>Edit Settings</em>. You can create your own in the editor (Edit → Mod Settings).</p>
+
+<h2 id="names">Name rules</h2>
+
+<table>
+	<tr><th>Name</th><th>Rules</th></tr>
+	<tr><td class="key">Project Name</td><td>3 to 64 characters. Letters, digits, spaces, <code>_</code> and <code>-</code> only, and at least one letter or digit. No other project can have the same folder name.</td></tr>
+	<tr><td class="key">Track Name</td><td>The same characters. It must not start with <code>_</code>, contain <code>__</code>, or end with <code>_</code> or <code>-</code>. The full track id is at most 63 characters.</td></tr>
+</table>
+
+<p>The editor generates the folder name from the project name using lowercase letters and underscores <code>(e.g. My Cool Track → my_cool_track)</code>. The display name remains unchanged.</p>
+
+<div class="note warn"><strong>The folder name is permanent.</strong> Mod paths rely on it. Changing the project name in Edit Settings does not rename the folder. Never rename it manually.</div>
+
+<h2 id="files">What is created</h2>
+
+<pre class="tree"><span class="k">Mods/my_cool_track/</span>
+  modinfo.modi                      <span class="c">name, description, author, version, preview</span>
+  preview.png                       <span class="c">project preview image</span>
+  data/
+    gui/image/track/
+      env_my_cool_track.png, env_my_cool_track_thumb.png   <span class="c">mod tile in track select</span>
+      event_my_cool_track__track_1.png   <span class="c">track tile in route select (template track, or after you pick one)</span>
+      loading_my_cool_track__track_1.png <span class="c">loading screen (after you pick one)</span>
+    art/levels/my_cool_track/track_1/
+      track_1.scne, track_1.scnh    <span class="c">the track and its edit scene</span>
+      terrain.terp, terrain.tert    <span class="c">terrain paint</span>
+      navigation.tnav, *.tcat       <span class="c">AI navigation</span>
+    property/event/my_cool_track/
+      my_cool_track__track_1.evse   <span class="c">event: title, game mode, weather</span></pre>
+
+<p>The editor builds the navigation heightmap after loading the track. If this fails, save the track in Navigation mode <code>(Ctrl+S)</code> to rebuild it.</p>
+
+<h2 id="projects">My Projects</h2>
+
+<p>Double-click a project to open it, or select it and use the buttons. Use Ctrl-click or Shift-click to select multiple projects for deletion. Only one project can be opened at a time.</p>
+
+<table>
+	<tr><th>Button</th><th>What it does</th></tr>
+	<tr><td class="key">Open Project</td><td>Opens the selected project.</td></tr>
+	<tr><td class="key">Edit Settings</td><td>Changes the project name, description, author, version and thumbnail. Select a thumbnail tile to replace the preview image, or keep the current one.</td></tr>
+	<tr><td class="key">Remove</td><td>Deletes the selected projects and all their files.</td></tr>
+</table>
+
+<h3 id="remove">Remove a project</h3>
+
+<ol class="steps">
+	<li>Select <em>My Projects</em> in the left sidebar.</li>
+	<li>Select a project card. An orange border indicates the selection. <code>Ctrl</code>+click or <code>Shift</code>+click to select multiple projects.</li>
+	<li>Click <em>Remove</em>.</li>
+	<li>Review the <em>Remove Project</em> dialog, which lists the projects and folders to be deleted.</li>
+	<li>Click <em>Move to Recycle Bin</em> to confirm, or <em>Cancel</em> to keep the projects.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/start_project_remove_buttons.jpg" alt="The Open Project, Edit Settings and Remove buttons under the project list">
+	<figcaption>The buttons under the project list.</figcaption>
+</figure>
+
+<figure class="shot">
+	<img src="images/start_project_remove_confirm.jpg" alt="The Remove Project window: Delete the project My First Mod and everything inside it? This cannot be undone.">
+	<figcaption>The window names the folder under <code>mods/</code> that is deleted.</figcaption>
+</figure>
+
+<p>The project is removed from the list and <em>RECENT</em> and moved to the Recycle Bin.</p>
+
+<h2 id="levels">Add a track</h2>
+
+<p>A project can contain multiple tracks. Save your work before switching tracks, as unsaved changes will be lost.</p>
+
+<ol class="steps">
+	<li>Select <em>File &gt; New Track&hellip;</em>, or <em>New Track</em> in <em>Mod Settings</em>.</li>
+	<li>Enter a <em>Track Name</em>. Spaces are not allowed.</li>
+	<li>Under <em>Start From</em>, select <em>Blank</em> or <em>Template track</em>.
+		<ul>
+			<li>Blank: select the <em>Race Type</em> — <em>Race</em> or <em>Derby</em>.</li>
+			<li>Template track: Select a template and choose whether to include <em>Placed objects</em> and <em>Foliage Paint objects (instanced)</em>.</li>
+		</ul>
+	</li>
+	<li>Select the <em>Weather</em> and click <em>Create</em>. The new track loads automatically.</li>
+</ol>
+
+<h2 id="modsettings">Mod Settings</h2>
+
+<p><em>Edit &gt; Mod Settings&hellip;</em> contains the mod details visible to other players.</p>
+
+<table>
+	<tr><th>Field</th><th>Purpose</th></tr>
+	<tr><td class="key">Mod Name</td><td>The name displayed in the game's mod list.</td></tr>
+	<tr><td class="key">Description</td><td>A description of the mod, visible to players before installation.</td></tr>
+	<tr><td class="key">Author</td><td>The author's name. Defaults to your Steam name.</td></tr>
+	<tr><td class="key">Version</td><td>Free text, for example <code>1.0.0</code>. Update it for each release. Included in the shared archive's filename.</td></tr>
+	<tr><td class="key">Thumbnail</td><td>Select a built-in track image or use <em>Capture From Scene View</em> to capture the current viewport (see <a href="start_project.html#picturesizes">Picture sizes</a>). The image is also the mod's tile in the game's track select.</td></tr>
+	<tr><td class="key">Folder</td><td>The permanent mod folder. Cannot be changed.</td></tr>
+</table>
+
+<p>The <em>Tracks</em> list displays all tracks in the mod. <code>(open)</code> indicates the currently loaded track, while
+<code>[no scene]</code> and <code>[no .evse]</code> indicate missing files. Available buttons: 
+<em>Edit Track Settings</em>, <em>New Track</em>, <em>Remove Track</em>, <em>Save</em> and
+<em>Cancel</em>.</p>
+
+<p><em>Remove Track</em> deletes the track folder and its event file. To remove the currently open track, load another track first.</p>
+
+<h2 id="levelsettings">Track Settings</h2>
+
+<p><em>Edit &gt; Track Settings&hellip;</em> edits the loaded track.</p>
+
+<table>
+	<tr><th>Group</th><th>Fields</th></tr>
+	<tr><td class="key">Identity</td><td><em>Title</em> and <em>Description</em> as players see them, <em>Game Mode</em> (<em>Racing</em> or <em>Derby</em>) and <em>Weather</em>.</td></tr>
+	<tr><td class="key">Track Assets</td><td><em>Scene Hierarchies</em>: The track's editable scenes. <em>Scan track folder</em> adds every <code>.scnh</code> file of the track folder. <em>Scan all mod folders</em> adds every <code>.scnh</code> file of the mod that the track does not list yet. <em>Create</em> and <em>Remove</em> add and remove scenes.</td></tr>
+	<tr><td class="key">Containers</td><td>The track's decal container, Foliage Paint data and ambient lighting. The decal container and Foliage Paint lists also include files from other tracks within the mod.</td></tr>
+	<tr><td class="key">Menu Pictures</td><td><em>Track Icon</em> (displayed on the game's route selection screen) and <em>Loading Screen</em>. <em>Draw From Navigation Spline</em> generates the Track Icon from the main route, using a white line with a yellow arrow at the start/finish line. <em>Capture From Scene View</em> captures the current viewport as the Loading Screen. Position the camera before opening Track Settings, as it cannot be moved while the dialog is open. <em>From Game Track…</em> copies the corresponding image from an existing game track. <em>Reset</em> restores the default image. Select <em>Save</em> to apply the changes.</td></tr>
+	<tr><td class="key">Scene Check</td><td><em>Overlapping Copies</em>: Identical objects placed at the same location, unnecessarily increasing memory usage and rendering cost. <em>Check</em> rescans the scene. <em>Auto Fix</em> removes duplicates, retaining one instance at each location and preserving copies with user-added child objects. Use<code>Ctrl+Z</code> to undo removal, <em>Cancel</em> does not restore deleted objects. <em>Show</em> closes Track Settings without saving and lists the duplicates in the <em>Duplicate objects</em> window.</td></tr>
+</table>
+
+<figure class="shot">
+	<img src="images/start_project_menu_pictures.jpg" alt="The Menu Pictures group: a Track Icon drawn from the route with Draw From Navigation Spline, and a Loading Screen with Capture From Scene View">
+	<figcaption>The Track Icon drawn from the route, and a Loading Screen captured from the Scene View.</figcaption>
+</figure>
+
+<h3 id="picturesizes">Picture sizes</h3>
+
+<p>The editor uses the following image sizes:</p>
+
+<table>
+	<tr><th>Picture</th><th>Size (pixels)</th><th>Where the game shows it</th></tr>
+	<tr><td class="key">Mod thumbnail: preview</td><td>640 &times; 360</td><td>Mods screen (<code>preview.png</code>)</td></tr>
+	<tr><td class="key">Mod thumbnail: tile</td><td>1920 &times; 1080, and a 512 &times; 288 copy</td><td>Track select</td></tr>
+	<tr><td class="key">Track Icon</td><td>910 &times; 512</td><td>Route select</td></tr>
+	<tr><td class="key">Loading Screen</td><td>3440 &times; 1440</td><td>While the track loads</td></tr>
+</table>
+
+<div class="note">The game scales and crops images to fill their slots. Keep important content, such as text, away from the edges.</div>
+
+<p class="top"><a href="start_project.html#">Back to top</a> &middot; <a href="edit_track.html">Next: Edit a Track &rarr;</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

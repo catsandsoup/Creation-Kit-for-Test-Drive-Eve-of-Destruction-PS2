@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/eod-formats",
+    "crates/eod-core",
+    "crates/eod-cooker",
+    "crates/eod-viewport",
+    "crates/eod-bridge",
+    "crates/eod-plugin-api",
+    "crates/eod-ffi",
+    "crates/eod-telemetry",
+    "crates/eod-updater",
+    "apps/eod-cli",
+    "apps/eod-kit-mcp",
+    "apps/eod-crash-reporter",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+eod-formats = { path = "crates/eod-formats" }
+eod-core = { path = "crates/eod-core" }
+eod-cooker = { path = "crates/eod-cooker" }
+eod-viewport = { path = "crates/eod-viewport" }
+eod-bridge = { path = "crates/eod-bridge" }
+eod-plugin-api = { path = "crates/eod-plugin-api" }
+eod-telemetry = { path = "crates/eod-telemetry" }
+eod-updater = { path = "crates/eod-updater" }

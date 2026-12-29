@@ -1,0 +1,30 @@
+mod harness_check;
+mod harness_dag;
+mod harness_ledger;
+mod sync_wf2;
+mod wf2_media;
+
+use anyhow::{bail, Result};
+use std::path::PathBuf;
+
+fn repo_root() -> Result<PathBuf> {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    manifest_dir
+        .parent()
+        .map(PathBuf::from)
+        .ok_or_else(|| anyhow::anyhow!("xtask manifest has no parent directory"))
+}
+
+fn main() -> Result<()> {
+    let mut args = std::env::args().skip(1);
+    let Some(cmd) = args.next() else {
+        bail!("Usage: cargo xtask <harness-check | sync-wf2-docs>");
+    };
+
+    let root = repo_root()?;
+    match cmd.as_str() {
+        "harness-check" => harness_check::run(&root),
+        "sync-wf2-docs" => sync_wf2::run(&root),
+        other => bail!("Unknown xtask subcommand `{other}`. Expected `harness-check` or `sync-wf2-docs`."),
+    }
+}

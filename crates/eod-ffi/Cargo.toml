@@ -1,0 +1,19 @@
+[package]
+name = "eod-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+eod-core = { workspace = true }
+eod-cooker = { workspace = true }
+eod-viewport = { workspace = true }
+eod-bridge = { workspace = true }
+eod-plugin-api = { workspace = true }
+eod-telemetry = { workspace = true }
+eod-updater = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

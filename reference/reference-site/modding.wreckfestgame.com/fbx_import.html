@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparing FBX Models | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Preparing FBX Models</h1>
+		<p class="lede">How to build and export an FBX file so that File &gt; Import Model turns it
+		into a working static object, dynamic object or terrain.</p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="fbx_import.html#kinds">Object categories</a>
+	<a href="fbx_import.html#basics">Export basics</a>
+	<a href="fbx_import.html#properties">Node properties</a>
+	<a href="fbx_import.html#names">Node names</a>
+	<a href="fbx_import.html#static">Static</a>
+	<a href="fbx_import.html#dynamic">Dynamic</a>
+	<a href="fbx_import.html#terrain">Terrain</a>
+	<a href="fbx_import.html#materials">Materials &amp; textures</a>
+	<a href="fbx_import.html#import">Import Model</a>
+	<a href="fbx_import.html#checklist">Checklist</a>
+	<a href="fbx_import.html#problems">Problems</a>
+</nav>
+
+<h2 id="kinds">Static, dynamic and terrain objects</h2>
+
+<p>Each mesh you import becomes a static object, a dynamic object or terrain. A mesh with a
+<code>dyn</code> node property becomes a dynamic object. To import
+a model as terrain, set <em>Object Type</em> to <em>Terrain</em> in the import dialog. You cannot
+change the category of an object after you have placed it in the track. To change it you need to reimport it.</p>
+
+<div class="cards">
+	<a class="card obj-static" href="fbx_import.html#static">
+		<h3 id="static-object-static">Static object <span class="pill">static</span></h3>
+		<p>Buildings, walls, rocks, barriers that never move.</p>
+		<ul>
+			<li>Default for every mesh</li>
+			<li><code>col = true</code> gives it collision</li>
+			<li>Collision is an exact triangle mesh</li>
+		</ul>
+	</a>
+	<a class="card obj-dynamic" href="fbx_import.html#dynamic">
+		<h3 id="dynamic-object-dynamic">Dynamic object <span class="pill">dynamic</span></h3>
+		<p>Barrels, tires, cones, crates that cars push around.</p>
+		<ul>
+			<li><code>dyn = data/property/object/&lt;type&gt;</code></li>
+			<li>The type sets mass, friction and damage</li>
+			<li>Collision from simple <code>#col</code> boxes</li>
+		</ul>
+	</a>
+	<a class="card obj-terrain" href="fbx_import.html#terrain">
+		<h3 id="terrain-terrain">Terrain <span class="pill">terrain</span></h3>
+		<p>The ground of the track, painted with the track's terrain layers.</p>
+		<ul>
+			<li>One material named <code>terrain</code></li>
+			<li>Two UV channels: normal layout and whole-terrain</li>
+			<li><em>Object Type</em> <em>Terrain</em>, then <em>Set as Terrain</em></li>
+		</ul>
+	</a>
+</div>
+
+<h2 id="basics">Export basics</h2>
+
+<p>These rules apply to every model.</p>
+
+<table>
+	<tr><th>Topic</th><th>Rule</th></tr>
+	<tr><td class="key">Units</td><td>1 unit = 1 meter. For a model built in centimeters, set Import Scale to 0.01 in the import dialog.</td></tr>
+	<tr><td class="key">Axes</td><td>Export with the default axis settings of your exporter. The importer converts the FBX axis system to the game's Y-up axes.</td></tr>
+	<tr><td class="key">Transforms</td><td>Apply scale (scale 1, 1, 1) before you export. The pivot of each node becomes the origin of that object.</td></tr>
+	<tr><td class="key">Polygons</td><td>Quads and n-gons are triangulated automatically. Missing normals and tangents are generated.</td></tr>
+	<tr><td class="key">UV channels</td><td>The importer reads the first two UV channels only. UV channel 1 maps the material's textures onto the mesh. Only terrain uses UV channel 2, and terrain needs both channels (see <a href="fbx_import.html#terrain">Terrain</a>).</td></tr>
+	<tr><td class="key">Vertex colors</td><td>Only terrain and objects painted with Foliage Paint use vertex colors. The importer reads the first color layer (RGBA). Other models ignore vertex colors.</td></tr>
+	<tr><td class="key">Materials</td><td>Every mesh needs a material. An FBX file with no materials does not import.</td></tr>
+	<tr><td class="key">Names</td><td>Node names become lowercase. Use letters, digits and <code>_</code>. The characters <code>#</code> and <code>$</code> have a special meaning (see <a href="fbx_import.html#names">Node names</a>).</td></tr>
+</table>
+
+<h2 id="properties">Custom properties</h2>
+
+<p>Custom properties are extra information that you add to an object in your 3D tool, for example
+<code>col = true</code>. They tell the importer what to do with the mesh, such as whether cars
+collide with it. Property names are not case-sensitive. Blender and 3ds Max store custom properties
+in different places.</p>
+
+<div class="two-col">
+	<div>
+		<h3 id="blender">Blender</h3>
+		<ol>
+			<li>Select the object. Open <em>Object Properties &gt; Custom Properties</em>.</li>
+			<li>Add a property and give it the property name, for example <code>col</code>.</li>
+			<li>Use a Boolean or an Integer (1 / 0) for on/off properties. Use a String for <code>dyn</code>.</li>
+			<li>In the FBX export dialog, turn on <em>Include &gt; Custom Properties</em>.</li>
+		</ol>
+	</div>
+	<div>
+		<h3 id="3ds-max">3ds Max</h3>
+		<ol>
+			<li>Right-click the object. Select <em>Object Properties &gt; User Defined</em>.</li>
+			<li>Write one property on each line, as <code>name = value</code>.</li>
+		</ol>
+<pre>col = true
+dyn = "data/property/object/barrel"</pre>
+	</div>
+</div>
+
+<p>String values must not contain quote characters or line breaks in Blender.</p>
+
+<table>
+	<tr><th>Property</th><th>Value</th><th>Effect</th></tr>
+	<tr><td class="key">col</td><td>true / false</td><td>Gives a static mesh a collision shape. <strong>Collision is off by default.</strong> A mesh without <code>col = true</code> is visual only: cars drive through it.</td></tr>
+	<tr><td class="key">vis</td><td>true / false</td><td>On by default. <code>vis = false</code> hides the mesh but keeps its collision. Use it for invisible walls.</td></tr>
+	<tr><td class="key">dyn</td><td>data path, no extension</td><td>Makes the mesh a dynamic object of that type, for example <code>data/property/object/barrel</code>. See <a href="fbx_import.html#dynamic">Dynamic objects</a>.</td></tr>
+</table>
+
+<h2 id="names">Object names</h2>
+
+<p>To give a mesh a lower-detail version, a collision shape or a breakable version, add another mesh
+with the same name followed by a tag, such as <code>#lod1</code> or <code>$damaged1</code>. The mesh
+with the plain name is the base mesh. For example, <code>barrel_01#lod1</code> is the first
+lower-detail version of the base mesh <code>barrel_01</code>.</p>
+
+<table>
+	<tr><th>Name</th><th>Meaning</th></tr>
+	<tr><td class="key">&lt;base&gt;#lod1 &hellip; #lod7</td><td>Lower-detail versions of the base mesh, shown at a distance. <code>#lod1</code> is the first step down. There is no <code>#lod0</code>: the base mesh is LOD 0. LOD meshes have no collision.</td></tr>
+	<tr><td class="key">&lt;base&gt;#col1 &hellip; #col7</td><td>Collision meshes for the base mesh. They are never rendered. A mesh can have up to 7.</td></tr>
+	<tr><td class="key">&lt;base&gt;$&lt;piece&gt;</td><td>Damaged version or broken piece of a dynamic object. When the base breaks, the game replaces it with its <code>$</code> meshes. Example: <code>barrel_01$damaged1</code>.</td></tr>
+</table>
+
+<div class="note"><strong>The name link is exact.</strong> <code>barrel_01#lod1</code> belongs to
+<code>barrel_01</code>. <code>barrel01#lod1</code> or <code>barrel_01_LOD1</code> with a different base name
+does not.</div>
+
+<h2 id="static" class="obj-static">Static objects <span class="pill">static</span></h2>
+
+<p>Every mesh is static unless it has a <code>dyn</code> property. A static object never moves,
+even when a car hits it.</p>
+
+<ol class="steps">
+	<li>Model the visible mesh. Give it a material.</li>
+	<li>Add <code>col = true</code> to the mesh if cars must hit it.</li>
+	<li>Optional: add a simpler <code>&lt;base&gt;#col</code> mesh. The game then uses it for collision in place of the visible mesh. Use this for detailed models: a lower triangle count gives smoother and faster collision.</li>
+	<li>Optional: add <code>#lod1</code>&hellip; meshes for large or detailed objects.</li>
+</ol>
+
+<p>Static collision is a triangle mesh, so it follows the shape exactly.</p>
+
+<p>The <em>Surface</em> of the material sets the physics of the collision surface and its sounds and particle effects.
+Select the <code>.mtrl</code> file after import to see it in the Properties panel. A change there takes effect
+at once, and you do not need to import the model again. See
+<a href="surfaces.html">Surfaces</a>.</p>
+
+<h3 id="example">Example</h3>
+<pre class="tree"><span class="k">max_torus</span>          <span class="c">col = true, material 01_default</span></pre>
+
+<h2 id="dynamic" class="obj-dynamic">Dynamic objects <span class="pill">dynamic</span></h2>
+
+<p>A dynamic object is a physics body. Cars push it, and it can break. The <code>dyn</code> property
+names a <em>dynamic type</em> (a <code>.dntp</code> file). The type holds the mass, density, friction,
+bounce, damage threshold, how it breaks (the <em>decompose</em> settings) and impact effects. You do not set these in the FBX file.</p>
+
+<ol class="steps">
+	<li>Model the object around its pivot. Put the pivot at the center of the object.</li>
+	<li>Add <code>dyn = data/property/object/&lt;type&gt;</code> to the mesh. Leave out the <code>.dntp</code> extension.</li>
+	<li>Add one or more <code>&lt;base&gt;#col</code> meshes that wrap the object in simple boxes. Model each box as a real box: 6 faces, 12 triangles. The importer fits an exact, rotated box to it. Any other shape becomes the axis-aligned bounds of that mesh.</li>
+	<li>Optional: add <code>#lod</code> meshes and <code>$</code> damaged versions and broken pieces.</li>
+</ol>
+
+<div class="note warn"><strong></strong> Dynamic objects use box collisions. Same convention as with static meshes, but the collision shape(s) needs to remain as a box. Maximum of eight collision boxes per object part. Use collision boxes sparingly. Do not use any more than what is necessary. 
+Do not bake in collision transforms - this may cause issues with the resulting collisions in-game.</div>
+
+<h3 id="common-dynamic-types">Common dynamic types</h3>
+
+<p>All types are in <code>data/property/object/</code>. Pick the type that is closest to your object.</p>
+
+<table>
+	<tr><th>Type</th><th>Use for</th></tr>
+	<tr><td class="key">barrel, barrel_plastic</td><td>Metal and plastic barrels.</td></tr>
+	<tr><td class="key">tire, tirepile</td><td>Loose tires and tire stacks.</td></tr>
+	<tr><td class="key">trafficcone</td><td>Cones and other light plastic markers.</td></tr>
+	<tr><td class="key">wood_crate, wood_pallet</td><td>Wooden boxes and pallets.</td></tr>
+	<tr><td class="key">straw_bale</td><td>Hay and straw bales.</td></tr>
+	<tr><td class="key">concrete_barrier</td><td>Heavy concrete blocks.</td></tr>
+	<tr><td class="key">fence_wood1_board</td><td>Fence boards.</td></tr>
+	<tr><td class="key">generic_&lt;material&gt;_small</td><td>Small debris: <code>wood</code>, <code>metal</code>, <code>plastic</code>, <code>concrete</code>, <code>cardboard</code>.</td></tr>
+	<tr><td class="key">infinitemass</td><td>A dynamic object that never moves.</td></tr>
+</table>
+
+<h3 id="example-a-barrel-that-breaks">Example: a barrel that breaks</h3>
+<pre class="tree"><span class="k">barrel_01</span>                  <span class="c">dyn = "data/property/object/barrel"</span>
+barrel_01#lod1 &hellip; #lod4     <span class="c">lower detail</span>
+barrel_01#col1 &hellip; #col4     <span class="c">collision boxes</span>
+<span class="k">barrel_01$damaged1</span>         <span class="c">damaged barrel after a hit (+ #lod1 &hellip; #lod4)</span>
+<span class="k">barrel_01$damaged1$p1</span>      <span class="c">piece that breaks off the damaged barrel (+ #lod1 &hellip; #lod4)</span></pre>
+
+<p>The barrel has one material, <code>barrel_01</code>, with the texture <code>barrel_01_c.tga</code>.
+Each <code>$</code> mesh is a dynamic object too, and it can have its own <code>dyn</code> property
+with a different dynamic type.</p>
+
+<h2 id="terrain" class="obj-terrain">Terrain <span class="pill">terrain</span></h2>
+
+<p>The terrain is the painted ground of the track. It uses the terrain material of the track, so
+you paint it in the editor with the track's terrain layers.</p>
+
+<ol class="steps">
+	<li>Model the ground as one mesh. Give the whole mesh one material named <code>terrain</code>.</li>
+	<li>Add <code>col = true</code> so that cars drive on it.</li>
+	<li>Give the mesh two UV channels:
+		<ul>
+			<li><strong>UV channel 1:</strong> the normal texture layout of the mesh, as on any other model.</li>
+			<li><strong>UV channel 2 (whole terrain):</strong> spread it once over the whole terrain, 0 to 1, with no overlap. The editor maps the terrain paint to the mesh through this channel, and the collision uses it to find the painted surface under the wheels.</li>
+		</ul>
+	</li>
+	<li>In the editor, open a track that has terrain paint. The <em>Terrain</em> object type is gray in other tracks.</li>
+	<li>Import the FBX file with <em>Object Type</em> set to <em>Terrain</em>. The editor replaces the <code>terrain</code> material with a copy of the track's terrain material.</li>
+	<li>After the import, the editor asks whether to make the model the terrain of the track. Select <em>Set as Terrain</em>. The track reloads with the new ground. If you select <em>Not Now</em>, you can do it later: select <em>Edit &gt; Set Terrain Scene&hellip;</em> and pick the new <code>.scne</code> file.</li>
+</ol>
+
+<div class="note"><strong>A new terrain changes the track for every event</strong> that uses it.
+You cannot set a new terrain when the track scene holds its own geometry or gameplay data.</div>
+
+<p>The editor comes with an example terrain that follows all these rules:
+<code>data\community_editor\examples\forest_valley.fbx</code> in the folder of the editor. The tutorial
+<a href="tutorial_terrain.html">Import a Terrain</a> shows each step with it.</p>
+
+<h3 id="example-2">Example</h3>
+<pre class="tree"><span class="k">terrain</span>            <span class="c">col = true, one material named terrain, UV channels 1 + 2</span></pre>
+
+<h2 id="materials">Materials &amp; textures</h2>
+
+<h3 id="material-names">Material names</h3>
+
+<p>Each FBX material becomes one <code>.mtrl</code> file in the model folder.</p>
+
+<ul>
+	<li>The file name is the material name in lowercase. Spaces become <code>_</code>. The characters <code>&lt;&gt;:"|?*</code> are removed.</li>
+	<li>Two materials with the same resulting name become one material.</li>
+	<li>A new material gets the Surface <code>default</code>. Set the <em>Surface</em> in the Properties
+	panel.</li>
+</ul>
+
+<h3 id="textures">Textures</h3>
+
+<p>Put all textures in the same folder as the FBX file. Import Model copies every <code>.tga</code> and <code>.png</code> file from that folder into the mod.</p>
+
+<p>The suffix of a texture file tells the editor what the texture holds and how to compress it.
+Channels that are not listed are not used.</p>
+
+<table>
+	<tr><th>Texture</th><th>Suffix</th><th>Channels</th><th>Compression</th></tr>
+	<tr><td class="key" rowspan="4">BaseColor</td><td><code>_c</code></td><td><code>RGB</code> color. Optional <code>A</code>: height, for the height blend of the Blend shader.</td><td>BC1, or BC3 with alpha</td></tr>
+	<tr><td><code>_c1</code></td><td><code>RGB</code> color, <code>A</code> cut-out opacity (fully on or fully off).</td><td>BC1</td></tr>
+	<tr><td><code>_c5</code></td><td><code>RGB</code> color, <code>A</code> smooth opacity.</td><td>BC3</td></tr>
+	<tr><td><code>_cf</code></td><td><code>RGB</code> color, <code>A</code> opacity. This is for foliage and uses different mipmap settings.</td><td>BC3</td></tr>
+	<tr><td class="key">N/AO/R</td><td><code>_nr</code></td><td><code>RG</code> normal, <code>B</code> ambient occlusion, <code>A</code> roughness.</td><td>BC7</td></tr>
+	<tr><td class="key">Metalness</td><td><code>_m</code></td><td><code>R</code> metalness.</td><td>BC4</td></tr>
+	<tr><td class="key">Specular</td><td><code>_s</code></td><td><code>R</code> specular.</td><td>BC4</td></tr>
+	<tr><td class="key">Translucency</td><td><code>_t</code></td><td><code>R</code> translucency.</td><td>BC4</td></tr>
+	<tr><td class="key">Displacement</td><td><code>_dp</code></td><td><code>R</code> displacement.</td><td>BC4</td></tr>
+	<tr><td class="key">Opacity</td><td><code>_o</code></td><td><code>R</code> opacity.</td><td>BC4</td></tr>
+</table>
+
+<div class="note"><strong>Some textures hold several maps, one in each channel.</strong> Most texturing
+tools save the normal, ambient occlusion and roughness maps as separate images. Combine them into one
+<code>_nr</code> texture before you import: put the red and green channels of the normal map in
+<code>R</code> and <code>G</code>, the ambient occlusion in <code>B</code> and the roughness in
+<code>A</code>. Use an image editor that can edit single channels, or set up the texture export of
+your texturing tool to write the channels this way. The same applies to the alpha channel of
+BaseColor.</div>
+
+<div class="note warn"><strong>A specular texture is not usually needed.</strong> Without a <code>_s</code>
+texture, specular defaults to 0.5, which is correct for most materials.</div>
+
+<div class="note"><strong>Opacity is in the alpha channel of BaseColor.</strong> There is no separate
+opacity texture for transparent materials: use <code>_c1</code>, <code>_c5</code> or <code>_cf</code>. The
+<code>_o</code> texture is a secondary opacity, and only shaders that support it use it, such as Terrain Decal.</div>
+
+<p>A texture with another name is compressed as a color texture.</p>
+
+<h3 id="shaders">Shaders</h3>
+
+<p>The shader of a material decides which textures it uses. Select the <code>.mtrl</code> file to see
+and change its shader in the Properties panel. See <a href="fbx_import.html#textures">Textures</a> for
+what goes in each channel of a texture.</p>
+
+<table>
+	<tr><th>Shader</th><th>Description</th><th>Texture</th><th>Suffix</th></tr>
+	<tr><td class="key">Blend</td><td>RVT terrain. The textures are set in the <code>.terp</code> file.</td><td>BaseColor<br>N/AO/R<br>Displacement</td><td><code>_c</code><br><code>_nr</code><br><code>_dp</code></td></tr>
+	<tr><td class="key">Clutter - Foliage</td><td>Small foliage, such as grass, painted with Foliage Paint.</td><td>BaseColor<br>N/AO/R<br>Translucency</td><td><code>_cf</code><br><code>_nr</code><br><code>_t</code></td></tr>
+	<tr><td class="key">Clutter - PBR</td><td>Small objects, such as pebbles, painted with Foliage Paint.</td><td>BaseColor<br>N/AO/R<br>Metalness<br>Specular</td><td><code>_cf</code><br><code>_nr</code><br><code>_m</code><br><code>_s</code></td></tr>
+	<tr><td class="key">Decal</td><td>Decals on anything but the terrain, such as dirt, cracks or markings on buildings and other objects. For decals on the terrain, use Terrain Decal.</td><td>BaseColor<br>N/AO/R</td><td><code>_c</code><br><code>_nr</code></td></tr>
+	<tr><td class="key">Foliage</td><td>Larger foliage, such as trees, painted with Foliage Paint.</td><td>BaseColor<br>N/AO/R<br>Translucency</td><td><code>_cf</code><br><code>_nr</code><br><code>_t</code></td></tr>
+	<tr><td class="key">Mesh Blend</td><td>Objects that blend with the terrain.</td><td>BaseColor<br>N/AO/R<br>Metalness<br>Specular</td><td><code>_c</code><br><code>_nr</code><br><code>_m</code><br><code>_s</code></td></tr>
+	<tr><td class="key">PBR</td><td>The most common shader. Most objects use it.</td><td>BaseColor<br>N/AO/R<br>Metalness<br>Specular</td><td><code>_c</code><br><code>_nr</code><br><code>_m</code><br><code>_s</code></td></tr>
+	<tr><td class="key">Terrain Decal</td><td>Decals placed with Terrain Decals.</td><td>BaseColor<br>N/AO/R<br>Displacement<br>Opacity</td><td><code>_c</code><br><code>_nr</code><br><code>_dp</code><br><code>_o</code></td></tr>
+</table>
+
+<h2 id="import">The Import Model dialog</h2>
+
+<p>Select <em>File &gt; Import Model&hellip;</em>. A mod must be open.</p>
+
+<table>
+	<tr><th>Field</th><th>Purpose</th></tr>
+	<tr><td class="key">Source FBX</td><td>The FBX file to import. The dialog remembers the last folder.</td></tr>
+	<tr><td class="key">Model Name</td><td>Name of the model and its folder. It starts as the FBX file name in lowercase. Spaces are not allowed.</td></tr>
+	<tr><td class="key">Target</td><td>Shows where the model goes: <code>data/art/objects/&lt;name&gt;/&lt;name&gt;.scne</code> in the mod.</td></tr>
+	<tr><td class="key">Import Scale</td><td>Scale factor for the whole model. 0.01 converts centimeters to meters.</td></tr>
+	<tr><td class="key">Object Type</td><td>What the model is for. Pick one:
+		<ul>
+			<li><em>Basic Object</em> (the default): a model to place in the track as a normal object.</li>
+			<li><em>Terrain</em>: the material named <code>terrain</code> uses the terrain paint of the track. Gray when the open track has no terrain paint. See <a href="fbx_import.html#terrain">Terrain</a>.</li>
+			<li><em>Foliage Paint Object</em>: also writes an object type (<code>&lt;name&gt;.opmi</code>) next to the model, so <em>Add object</em> in Foliage Paint lists it. An <code>.opmi</code> that is already there stays as it is. Use it for small objects that a track needs in large numbers, such as grass, foliage and small stones. Hold the mouse on <em>(?)</em> to see more.</li>
+		</ul></td></tr>
+</table>
+
+<p>Import writes the <code>.scne</code> model, a copy of the FBX file, one <code>.mtrl</code> per
+material, the compressed textures (<code>.bmap</code>), thumbnails and search tags into the model
+folder. The new model then shows in the Library Panel. Drag it into the Scene View to place it.</p>
+
+<p>To change a model, edit the FBX file and import it again with the same Model Name.</p>
+
+<h2 id="checklist">Checklist before export</h2>
+
+<ul class="check">
+	<li>Units are meters, or you know the Import Scale.</li>
+	<li>Scale is applied, and each pivot is where the object's origin must be.</li>
+	<li>Every mesh has a material.</li>
+	<li>Static meshes that cars must hit have <code>col = true</code>.</li>
+	<li>Dynamic meshes have <code>dyn</code> and box-shaped <code>#col</code> meshes.</li>
+	<li>Terrain has one <code>terrain</code> material, <code>col = true</code> and two UV channels: normal layout and whole-terrain.</li>
+	<li>LOD and collision meshes use the exact base name: <code>&lt;base&gt;#lod1</code>, <code>&lt;base&gt;#col1</code>.</li>
+	<li>Textures are next to the FBX file and linked to their materials.</li>
+	<li>Blender: <em>Custom Properties</em> is on in the FBX export dialog.</li>
+</ul>
+
+<h2 id="problems">Problems</h2>
+
+<table>
+	<tr><th>Problem</th><th>Cause and fix</th></tr>
+	<tr><td class="key">Cars drive through it</td><td>The static mesh has no <code>col = true</code>. In Blender, check that the export includes custom properties.</td></tr>
+	<tr><td class="key">Dynamic object hits like a big box</td><td>It has no <code>#col</code> meshes, or their names do not start with the exact base name.</td></tr>
+	<tr><td class="key">Object is huge or tiny</td><td>Wrong units. Change Import Scale and import again.</td></tr>
+	<tr><td class="key">"FBX has no materials"</td><td>Give every mesh a material.</td></tr>
+	<tr><td class="key">"no material named 'terrain'"</td><td><em>Object Type</em> is <em>Terrain</em>, but no material in the file is named <code>terrain</code>.</td></tr>
+	<tr><td class="key">Terrain paint is smeared or one color</td><td>UV channel 2 is missing, or it does not cover the terrain once from 0 to 1.</td></tr>
+	<tr><td class="key">The Terrain object type is grayed out</td><td>The open track has no terrain paint. Open a track that has it.</td></tr>
+	<tr><td class="key">Checker texture on the model</td><td>The material has no texture link, and no texture file name matched. Link the textures in the FBX file.</td></tr>
+	<tr><td class="key">"illegal key" in the log</td><td>A node property name is not known. Check the spelling against <a href="fbx_import.html#properties">Node properties</a>.</td></tr>
+	<tr><td class="key">Degenerate collision triangles</td><td>The collision mesh has zero-area triangles. Clean up the mesh.</td></tr>
+</table>
+
+<p class="top"><a href="fbx_import.html#">Back to top</a> &middot; <a href="index.html">Documentation home</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

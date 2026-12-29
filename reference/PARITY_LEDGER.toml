@@ -1,0 +1,370 @@
+schema = 1
+wf2_source_url = "https://modding.wreckfestgame.com/"
+
+# --- WRECKFEST 2 1:1 CORE WORKFLOWS (v1.0) ---
+
+[[item]]
+id = "WF2-START-01"
+title = "Start Screen, Blank Track (1/5/10km) & From Template (All Retail EOD Tracks)"
+wf2_ref = "reference/wf2_modding/pages/start_project.md"
+eod_ref = "reference/eod_contracts/eodproj.schema.json"
+crates = ["eod-formats", "eod-core", "eod-ffi", "macos-swiftui"]
+release = "v1.0"
+status = "done"
+slice_kind = "core"
+pass_criteria = [
+    "Golden round-trip: blank_track_v1.eodproj.json deserializes and serializes losslessly with schema_version = 1, single-bundle layout (project.json, source/, importers/, cooked/, build/), .bak forward-migration, and unbounded ground-plane preset.",
+    "Atomic Undo/Redo: StudioState tracks dirty state (*) and cleanly undoes/redoes project settings and track mutations.",
+    "Headless eod-cli parity: new, add-track, settings, status, exec-json, and Trash soft-delete execute with zero GUI/GPU.",
+]
+verify_tests = [
+    "slug_and_track_id_match_wf2_rules",
+    "golden_fixture_roundtrip_is_lossless",
+    "single_bundle_layout_and_trash_roundtrip",
+    "older_schema_creates_bak_and_migrates_forward",
+    "future_schema_is_rejected_cleanly",
+    "command_lifecycle_dirty_undo_redo_save_and_trash",
+    "eod-cli new",
+    "eod-cli add-track",
+    "eod-cli settings",
+    "eod-cli status",
+    "eod-cli remove",
+]
+negative_tests = [
+    "future_schema_is_rejected_cleanly",
+]
+human_signoff = false
+
+[[item]]
+id = "WF2-EDIT-01"
+title = "5-Region Dark IDE Shell, 5 Track-Edit Modes, Orange * Dirty State & Save/Save All"
+wf2_ref = "reference/wf2_modding/pages/edit_track.md"
+eod_ref = "reference/eod_contracts/eodproj.schema.json"
+crates = ["eod-core", "eod-ffi", "macos-swiftui"]
+release = "v1.0"
+status = "planned"
+slice_kind = "ui_swiftui"
+pass_criteria = [
+    "Apple HIG & Swift 6 compliance: WF2 Brain / Apple Pro-App Body with NavigationSplitView + .inspector(), translucent materials, Swift 6 strict concurrency (zero main-thread blocking), SF Pro + .monospacedDigit(), .snappy/.smooth spring animations, and Reduce Motion support.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "WF2-VIEW-01"
+title = "Scene View Camera, Gizmos (Q/W/E/R, X, K, G/Alt+G), Ruler & Forge Piece Snapping"
+wf2_ref = "reference/wf2_modding/pages/scene_view.md"
+eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
+crates = ["eod-core", "eod-viewport", "eod-bridge"]
+release = "v1.0"
+status = "planned"
+slice_kind = "bridge_sync"
+pass_criteria = [
+    "Latency/frame-rate budget: >=60 FPS overlay gizmo rendering with 60 Hz drag updates.",
+    "Zero PIE reload: gizmo transforms and snaps apply live without reloading the game.",
+    "Zero missing assets / state parity: viewport snapshot matches eod-core state 1:1.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "WF2-TERRAIN-01"
+title = "Terrain Paint (Circle/Bitmap/Smooth/Fill) + Sculpt (Raise/Lower/Ramp) + 1-Bit Tunnel Holes"
+wf2_ref = "reference/wf2_modding/pages/tutorial_terrain_paint.md"
+eod_ref = "reference/eod_contracts/terrain_delta_eodtdlt1.md"
+crates = ["eod-core", "eod-cooker", "eod-formats"]
+release = "v1.0"
+status = "planned"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: EODTDLT1 height delta, surface override, and 1-bit hole mask match eod-recomp contract.",
+    "Speed: incremental terrain patch cooks in <150ms.",
+    "Stability: malformed height/hole payloads return typed errors with zero panics.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "WF2-DECALS-01"
+title = "Terrain Decals Container, Priority Groups, Bend Handles & Material Drops"
+wf2_ref = "reference/wf2_modding/pages/edit_track.md#terrain-decals"
+eod_ref = "reference/eod_contracts/eodmap.schema.json"
+crates = ["eod-core", "eod-cooker"]
+release = "v1.0"
+status = "planned"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: priority-ordered decals and bend geometry match golden .eodmap fixture.",
+    "Speed: decal re-cook completes in <50ms.",
+    "Stability: degenerate or empty decal splines fail gracefully with zero panics.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "WF2-FOLIAGE-01"
+title = "Instanced Foliage Paint (Trees/Bushes/Rocks), Density/Size Wheels & Road Mask"
+wf2_ref = "reference/wf2_modding/pages/edit_track.md#foliage-paint"
+eod_ref = "reference/eod_contracts/eodmap.schema.json"
+crates = ["eod-core", "eod-cooker"]
+release = "v1.0"
+status = "planned"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: deterministic scatter respects slope limits and road-avoidance mask.",
+    "Speed: brush stroke scatter executes in <50ms via rayon.",
+    "Stability: invalid density/radius inputs return errors with zero panics.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "WF2-NAV-01"
+title = "Navigation Road Spline, Sectors (Yellow/Orange Edges), Curve/Optimize, Alt Routes, Obstacles & Track Check"
+wf2_ref = "reference/wf2_modding/pages/navigation.md"
+eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
+crates = ["eod-core", "eod-cooker", "eod-bridge"]
+release = "v1.0"
+status = "planned"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: sector widths, alt routes, and Track Check diagnostics match golden fixtures.",
+    "Speed: spline sector rebuild + Track Check completes in <150ms.",
+    "Stability: sharp/self-intersecting splines report Track Check warnings with zero panics.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "WF2-SPLINE-01"
+title = "Road Conformation (Cut-and-Fill Mountain Pass, Embankment, Bridge, Tunnel), Object Placer & Object Bend"
+wf2_ref = "reference/wf2_modding/pages/splines.md"
+eod_ref = "reference/eod_contracts/eodmap.schema.json"
+crates = ["eod-core", "eod-cooker"]
+release = "v1.0"
+status = "planned"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: road mesh, terrain cut-and-fill, and seam metrics match golden fixtures.",
+    "Speed: incremental road segment conformation cooks in <150ms.",
+    "Stability: malformed spline inputs or zero-length segments return typed errors with zero panics.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "WF2-IMPORT-01"
+title = "Import Custom Models (.obj/.gltf/.fbx), Auto-Collision, Custom Materials/Surfaces & Day/Night Track"
+wf2_ref = "reference/wf2_modding/pages/fbx_import.md"
+eod_ref = "reference/eod_contracts/eodmod_schema2.md"
+crates = ["eod-formats", "eod-cooker", "eod-core"]
+release = "v1.0"
+status = "planned"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: imported mesh + auto-BVH collision match golden .eodmap fixture.",
+    "Speed: BVH build for standard prop completes in <50ms.",
+    "Stability: truncated or oversized (>250k tri) meshes never panic and surface clean warnings.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "WF2-PUBLISH-01"
+title = "Share Mod Packager (.eodmod Schema 2 with SHA-256 retail_refs & Preview Capture)"
+wf2_ref = "reference/wf2_modding/pages/test_publish.md"
+eod_ref = "reference/eod_contracts/eodmod_schema2.md"
+crates = ["eod-formats", "eod-core"]
+release = "v1.0"
+status = "planned"
+slice_kind = "core"
+pass_criteria = [
+    "Golden round-trip: packaged .eodmod Schema 2 USTAR archive matches mod_package.cpp contract and SHA-256 manifests.",
+    "Atomic Undo/Redo: publish metadata updates are undoable in StudioState.",
+    "Headless eod-cli parity: package/verify runs cleanly via eod-cli with zero GUI.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+# --- EOD LIVE-SIMULATED VIEWPORT, MULTIPLAYER FORGE & ASSETS (v1.0) ---
+
+[[item]]
+id = "EOD-LIVE-01"
+title = "Zero-Copy Shared GPU Viewport (IOSurface Metal / DXGI) + F4 Instant Edit/Drive Toggle"
+eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
+crates = ["eod-bridge", "eod-viewport", "eod-ffi", "macos-swiftui"]
+release = "v1.0"
+status = "planned"
+slice_kind = "bridge_sync"
+pass_criteria = [
+    "Latency/frame-rate budget: >=60 FPS zero-copy IOSurface Metal viewport on Apple Silicon.",
+    "Zero PIE reload: F4 toggles edit_live / drive instantaneously without restarting eod.",
+    "Zero missing assets / state parity: camera matrix and active scene match live eod 1:1.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "EOD-LIVE-02"
+title = "Real-Time Delta Live Link: Gizmo Physics Drop, 3,000-Prop Batch Spawn, Local BVH Shed Patch, Live AI Road Drag"
+eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
+crates = ["eod-core", "eod-cooker", "eod-bridge"]
+release = "v1.0"
+status = "planned"
+slice_kind = "bridge_sync"
+pass_criteria = [
+    "Latency/frame-rate budget: <2ms local BVH patch and <150ms live road delta with zero frame stalls on 3,000-prop bursts.",
+    "Zero PIE reload: live props, sheds, and AI road drags update the running simulation with zero reload.",
+    "Zero missing assets / state parity: binary/JSON hybrid frames maintain exact Permanent vs. Chaos state parity.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "EOD-LIVE-MP-01"
+title = "v1 Live Synchronous Director-vs-Driver Lobby: Host Builds Roads/AI/Objects Live While Friends Drive in eod, AI Backfill & Clean Chaos"
+eod_ref = "reference/eod_contracts/live_link_delta.schema.json"
+crates = ["eod-core", "eod-bridge", "eod-viewport", "macos-swiftui"]
+release = "v1.0"
+status = "planned"
+slice_kind = "bridge_sync"
+pass_criteria = [
+    "Latency/frame-rate budget: host delta broadcast maintains smooth driver frame pacing.",
+    "Zero PIE reload: friends drive continuously while host edits roads, AI, and chaos props live.",
+    "Zero missing assets / state parity: CDN/local assets auto-sync to all peers with zero missing assets and Clean Chaos wipes clutter identically.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "EOD-RETAIL-01"
+title = "Auto-Detect eod-recomp Install (+ 1-Click Download) & Pure-Rust Universal Retail EOD Asset Indexer (100% Assets + Thumbnails)"
+eod_ref = "reference/eod_contracts/retail_assets.md"
+crates = ["eod-formats", "eod-bridge", "eod-core"]
+release = "v1.0"
+status = "planned"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: pure-Rust RST0/GRAF/MODL/TEX indexer matches eod-recomp archive & geometry counts and indexes 100% of retail tracks, models, skies, cars, and textures.",
+    "Speed: rayon multithreaded full-disc scan of all 72 retail archives completes in <= C++ baseline.",
+    "Stability: truncated/corrupt RST0, GRAF, MODL, and TEX blobs return typed errors with zero panics.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+# --- AGENT, MCP, PLUGIN & PLATFORM LIFECYCLE (v1.0) ---
+
+[[item]]
+id = "PLAT-AGENT-01"
+title = "Bundled eod-kit-mcp + Local Socket + 1-Click Local LLM Subscription Hooking (Claude/ChatGPT/Codex + API)"
+platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#6"
+crates = ["eod-bridge", "eod-kit-mcp", "macos-swiftui"]
+release = "v1.0"
+status = "planned"
+slice_kind = "bridge_sync"
+pass_criteria = [
+    "Latency/frame-rate budget: local Unix socket MCP round-trip completes in <20ms without blocking viewport.",
+    "Zero PIE reload: MCP StudioCommands apply live to the open session with zero reload.",
+    "Zero missing assets / state parity: headless MCP command results match eod-cli state parity 1:1.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "PLAT-PLUGIN-01"
+title = "Sandboxed WASM Plugin Host, Webhooks & Drop-In Importer Sandbox (Agent-Built Rust/C++ Extractors for Wreckfest/Trackmania -> Live Game Import)"
+platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#6"
+crates = ["eod-plugin-api", "eod-bridge"]
+release = "v1.0"
+status = "planned"
+slice_kind = "core"
+pass_criteria = [
+    "Golden round-trip: WASM plugin DTOs and importer staging manifests serialize/deserialize losslessly.",
+    "Atomic Undo/Redo: failed importer subprocess never partially mutates .eodproj; successful live imports are undoable.",
+    "Headless eod-cli parity: reference WASM plugin and webhook execute via eod-cli with zero GUI.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "PLAT-DELIV-01"
+title = "macOS .app/.dmg/.pkg Installer + Clean Uninstaller, Ed25519 Auto-Updater (10s Rollback), Out-of-Process Crash & Supabase Telemetry"
+platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#7"
+crates = ["eod-updater", "eod-telemetry", "eod-crash-reporter", "macos-swiftui"]
+release = "v1.0"
+status = "planned"
+slice_kind = "ui_swiftui"
+pass_criteria = [
+    "Apple HIG & Swift 6 compliance: native macOS .app bundle, Settings/Consent sheets, Swift 6 strict concurrency, spring animations + Reduce Motion, and verified Ed25519 signature + 10s rollback.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+# --- DEFERRED RELEASES (BLOCKED IN v1.0 BY HARNESS) ---
+
+[[item]]
+id = "EOD-MODES-01"
+title = "Modes, Career & Rules Tweaker (Wrangling Curves, NG+, Hardcore, Upgrade Trade-Offs, Advanced VALT/ILIN)"
+eod_ref = "reference/eod_contracts/mode_rules_reserved.md"
+crates = ["eod-core", "eod-formats"]
+release = "v1.1"
+status = "deferred"
+slice_kind = "core"
+pass_criteria = [
+    "Golden round-trip: VALT/ILIN/mode_rules schemas round-trip losslessly.",
+    "Atomic Undo/Redo: all mode/rule edits support atomic undo/redo.",
+    "Headless eod-cli parity: rules cloning and export run via eod-cli.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "EOD-TEAM-01"
+title = "v2 Simultaneous Multi-Builder Team Create: Concurrent Builders Switching Freely Between Driving & Dropping Rocks, Roles & Per-Object Soft Locking"
+eod_ref = "reference/eod_contracts/team_lock_reserved.md"
+crates = ["eod-core", "eod-bridge", "eod-viewport"]
+release = "v2.0"
+status = "deferred"
+slice_kind = "bridge_sync"
+pass_criteria = [
+    "Latency/frame-rate budget: soft-lock acquisition and delta fan-out stay within frame budget.",
+    "Zero PIE reload: concurrent builders switch between drive and build seamlessly.",
+    "Zero missing assets / state parity: all builders converge on identical scene state and assets.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false
+
+[[item]]
+id = "EOD-KINETIC-01"
+title = "Moving/Kinetic Track Contraptions (Car Cannons, Hammers, Launchers) & First-Class NASCAR/WF1-2 Porters"
+eod_ref = "reference/eod_contracts/contraptions_reserved.md"
+crates = ["eod-core", "eod-plugin-api", "eod-bridge"]
+release = "v2.0"
+status = "deferred"
+slice_kind = "port_cooker"
+pass_criteria = [
+    "Outcome parity: kinetic contraption timelines and porter outputs match golden fixtures.",
+    "Speed: contraption cook meets latency budget.",
+    "Stability: malformed contraption or foreign archive inputs fail cleanly with zero panics.",
+]
+verify_tests = []
+negative_tests = []
+human_signoff = false

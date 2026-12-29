@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Own Ground | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-paint">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a class="active" href="index.html#tutorials">Tutorials</a>
+			<a href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Tutorial</p>
+		<h1>Your Own Ground</h1>
+		<p class="lede">In this tutorial you learn how to add new terrain layers from the Asset Library and assign appropriate surfaces to them. Part 5 of the series.</p>
+		<p class="mode-tag"><span class="pill">Terrain Paint mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="tutorial_terrain_layers.html#start">0. Before you start</a>
+	<a href="tutorial_terrain_layers.html#library">1. Find the texture</a>
+	<a href="tutorial_terrain_layers.html#add">2. Add the layer</a>
+	<a href="tutorial_terrain_layers.html#paint">3. Paint the mud</a>
+	<a href="tutorial_terrain_layers.html#surface">4. Make it drive like mud</a>
+	<a href="tutorial_terrain_layers.html#textures">5. The textures of a layer</a>
+	<a href="tutorial_terrain_layers.html#highlight">6. Find a layer on the terrain</a>
+	<a href="tutorial_terrain_layers.html#order">7. The order of the layers</a>
+</nav>
+
+<p>This tutorial takes about 15 minutes. It uses the forest track of <a href="tutorial_terrain_paint.html">Paint
+the Track</a>, with its gravel road, start road and sand clearing. Any track with terrain paint works too. More detailed
+info can be found in the <a href="edit_track.html#layers">Edit a Track: Layers</a> section of the documentation.</p>
+
+<h2 id="start">0. Before you start</h2>
+
+<p>Each layer of the terrain has its own textures and its own <em>surface</em>. The textures set how
+the ground looks. The surface sets how it drives: grip, sound and dust. When you paint a layer, you
+set where that ground is.</p>
+
+<div class="note warn"><strong>Layer changes save at once.</strong> When you move, insert, swap or remove
+a layer, the editor writes the terrain files straight away, with all your painted layers, including changes you
+have not saved yet.</div>
+
+<ol class="steps">
+	<li>Open your track and set <em>Track Edit Mode</em> to <em>Terrain Paint</em>.</li>
+	<li>Set the camera so that you see the whole track from above.</li>
+	<li>Click <em>Save</em> in the <em>Saving</em> section.</li>
+</ol>
+
+<p>Not sure what a setting does? Hover your mouse over it and a tooltip appears.</p>
+
+<h2 id="library">1. Find the texture</h2>
+
+<p>The textures of the game are in the Asset Library.</p>
+
+<ol class="steps">
+	<li>Select <em>Window</em> &gt; <em>Asset Library</em>, or press <code>Ctrl+F</code>. It opens at the bottom, as a tab next to the <em>Library Panel</em>.</li>
+	<li>Click the <em>Textures</em> tab.</li>
+	<li>Type <code>mud_soil_03</code> in the search field.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_layers_library.jpg" alt="Terrain Paint mode with the Asset Library at the bottom, on the Textures tab, showing the three mud_soil_03 textures">
+	<figcaption>The Asset Library in Terrain Paint, with the three textures of <code>mud_soil_03</code>.</figcaption>
+</figure>
+
+<p>A terrain layer material typically consists of three textures:</p>
+
+<table>
+	<tr><th>Suffix</th><th>Texture</th></tr>
+	<tr><td class="key"><code>_c</code></td><td>Basecolor texture with a height map stored in the alpha channel.</td></tr>
+	<tr><td class="key"><code>_nr</code></td><td>Normal, roughness and ambient occlusion.</td></tr>
+	<tr><td class="key"><code>_dp</code></td><td>Displacement. The height of the bumps.</td></tr>
+</table>
+
+<div class="note">Use the textures in <code>data/art/levels/shared</code>, for example <code>mud_soil_*</code>,
+<code>terrain_*</code>, <code>road_*</code> and <code>asphalt_*</code>. They are made to repeat over a big area.</div>
+
+<h2 id="add">2. Add the layer</h2>
+
+<ol class="steps">
+	<li>Drag the basecolor texture, <code>mud_soil_03_c</code>, from the Asset Library onto the <em>Layers</em> header of the Terrain Paint panel. A yellow frame shows round the header.</li>
+	<li>Release the mouse button.</li>
+</ol>
+
+<figure class="shot">
+	<video src="videos/tutorial_terrain_layers_drag_basecolor_01.mp4" controls="" muted="" loop="" playsinline="" preload="metadata" aria-label="The mud texture dragged onto the Layers header, which shows a yellow frame"></video>
+	<figcaption>Drop the <code>_c</code> texture on the <em>Layers</em> header.</figcaption>
+</figure>
+
+<p>A new layer <em>5: mud_soil_03_c</em> shows at the end of the list. The editor also found
+<code>mud_soil_03_nr</code> and <code>mud_soil_03_dp</code> next to the basecolor texture and used them, so the
+layer has the whole set. The new layer starts with the <em>Tiling</em> of the layer before it.</p>
+
+<p>Only a basecolor (<code>_c</code>) texture adds a layer.</p>
+
+<h2 id="paint">3. Paint the mud</h2>
+
+<p>Close the Asset Library and the Library Panel (the <code>&times;</code> on their tabs) to get a bigger Scene View.</p>
+
+<ol class="steps">
+	<li>In <em>Layers</em>, click <em>mud_soil_03_c</em>.</li>
+	<li>Paint along the shortcut to turn it into a mud track.</li>
+	<li>Click <em>Save</em>.</li>
+</ol>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_layers_mud.jpg" alt="The track from above, with mud on the shortcut at the top right and a round mud pit in the infield near the bottom corner">
+	<figcaption>Muddy shortcut.</figcaption>
+</figure>
+
+<h2 id="surface">4. Make it drive like mud</h2>
+
+<p>The mud looks right, but a new layer drives like the <em>default</em> surface. Set the correct surface for the layer so it feels like you're driving on mud.</p>
+
+<ol class="steps">
+	<li>Right-click the <em>mud_soil_03_c</em> row. The layer menu opens.</li>
+	<li>Move the mouse to <em>Surface: default</em>. It has two groups: <em>Ground</em> and <em>Special</em>.</li>
+	<li>Move the mouse to <em>Ground</em> and click <em>mud</em>.</li>
+</ol>
+
+<div class="shot">
+		<figure class="shot">
+		<img src="images/tutorial_terrain_layers_surface.jpg" alt="The Surface menu with Ground and Special, and the Ground list from asphalt to water, with default ticked">
+		<figcaption>The <em>Ground</em> surfaces submenu.</figcaption>
+	</figure>
+</div>
+
+<p>The menu now shows <em>Surface: mud</em>. The editor saves the surface at once.</p>
+
+<p>The <em>Ground</em> list starts with a short help line.
+Hover the mouse over a surface on the list to see what it does. Pick the surface that matches the texture: for example
+<em>mud</em>, <em>mud_dry</em>, <em>mud_wet</em>, <em>gravel</em>, <em>offroadsand</em>, <em>asphalt</em> or
+<em>snow</em>. Drive on it in a race to feel the difference.</p>
+
+<p>You can also create your own surface types. See <a href="surfaces.html">Surfaces</a>.</p>
+
+<p>The <em>Special</em> group holds surfaces with a gameplay effect. They are
+not terrain materials, but they can be useful in a mod: for example a lake that resets the car to the track, or a
+boost strip in a stunt arena. Hover the mouse cursor on a menu item to see a tooltip explaining what the surface does.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_layers_special.jpg" alt="The Surface menu with Special open: Gameplay effects, not ground. Test them in a race. nofriction, resetplayer, resetplayer_delay and speedup">
+	<figcaption>The <em>Special</em> surfaces submenu.</figcaption>
+</figure>
+
+<table>
+	<tr><th>Surface</th><th>Effect</th></tr>
+	<tr><td class="key">resetplayer</td><td>Resets the car to the track when it drives there.</td></tr>
+	<tr><td class="key">resetplayer_delay</td><td>Resets the car to the track a moment after it drives there.</td></tr>
+	<tr><td class="key">nofriction</td><td>No grip at all: the cars slide as on ice.</td></tr>
+	<tr><td class="key">speedup</td><td>A speed-up surface, for boost strips.</td></tr>
+</table>
+
+<div class="note">Paint a special surface with its own layer, so that you can see where it is. Always
+test it in a race: for example, a reset zone too near the road resets cars that only cut a corner.</div>
+
+<h2 id="textures">5. The textures of a layer</h2>
+
+<p>To see the textures, hold the mouse still over the thumbnail of the layer in the list. A
+preview opens: the basecolor texture is on the top left (<em>BASECOLOR</em>) and the normal texture on the
+bottom right (<em>NORMAL</em>). Hold <code>Shift</code> to see only the basecolor, or <code>Ctrl</code> to see
+only the normal. Below the preview are the file names and the size of the texture.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_layers_preview.jpg" alt="The preview of the mud layer: the color texture top left, the normal texture bottom right, and the file names below">
+	<figcaption>The texture preview of the mud layer.</figcaption>
+</figure>
+
+<p>The first three lines of the layer menu show the textures of the layer: <em>Basecolor</em>,
+<em>Normal</em> and <em>Displacement</em>. Move the mouse to one of them: the submenu says what the
+texture does and shows the full path of the file. <em>Reset to default</em> puts back the default
+texture of that slot.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_layers_albedo.jpg" alt="The Albedo submenu: The color of the ground (_c file), a hint to drag a texture onto the row, the full path of mud_soil_03_c and Reset to default">
+	<figcaption>The basecolor submenu.</figcaption>
+</figure>
+
+<p>To change one texture, drag it from the Asset Library onto the row of the layer. The ending of the
+name selects the slot:</p>
+
+<ul>
+	<li><code>_c</code> sets the basecolor. It also sets the <code>_nr</code> and <code>_dp</code> of the same name, when they exist.</li>
+	<li><code>_nr</code> sets Normal, Roughness and Ambient occlusion.</li>
+	<li><code>_dp</code> sets the displacement.</li>
+</ul>
+
+<h2 id="highlight">6. Find a layer on the terrain</h2>
+
+<p>Where is a layer painted? Click the row of the layer, then click the eye icon below its number.
+The layer shows in its highlight color. Click the eye icon again to turn it off.</p>
+
+<figure class="shot">
+	<img src="images/tutorial_terrain_layers_highlight.jpg" alt="Left: the mud shortcut and the mud pit shown in the pink highlight color. Right: the Layers list with the mud row selected and its eye button marked">
+	<figcaption>The mud layer with its highlight on. The eye button is below the number of the selected row.</figcaption>
+</figure>
+
+<p>To pick another color, click the color box next to <em>Highlight Color</em> in the layer menu.
+The highlight is only a help in the editor. Its colors are not saved: when you open the track
+again, each row gets its default color.</p>
+
+<h2 id="order">7. The order of the layers</h2>
+
+<p>The layer menu has four items for the list itself:</p>
+
+<table>
+	<tr><th>Item</th><th>What it does</th></tr>
+	<tr><td class="key">Move up / Move down</td><td>Moves the layer one row up or down. It is gray on the first or last row.</td></tr>
+	<tr><td class="key">Insert after</td><td>Adds a new layer with the default textures after this one. Then set its textures as in <a href="tutorial_terrain_layers.html#textures">step 5</a>.</td></tr>
+	<tr><td class="key">Swap with</td><td>Swaps the layer with the one you pick in the list.</td></tr>
+</table>
+
+<p>The order does not change how the terrain looks: the paint stays with its layer. Use it to keep
+the list tidy, for example by keeping similar ground types next to each other.</p>
+
+<h2 id="next">Next steps</h2>
+
+<p><span class="lead-in">Next in the series:</span> <a href="tutorial_foliage_paint.html">Plant the Forest</a>. You paint thousands of trees round the track with Foliage Paint.</p>
+<ul>
+	<li>Drive through your mud: <a href="test_publish.html">Test and publish</a>.</li>
+	<li>Make the edge of the mud softer with the <em>Smooth</em> brush: see <a href="tutorial_terrain_paint.html#smooth">Soft edges</a>.</li>
+	<li>Try other ground: a gravel run-off zone with <code>road_gravel_11</code>, or wet patches with the <em>mud_wet</em> surface.</li>
+</ul>
+
+<p class="top"><a href="tutorial_terrain_layers.html#">Back to top</a> &middot; <a href="edit_track.html#layers">Reference: Layers &rarr;</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>

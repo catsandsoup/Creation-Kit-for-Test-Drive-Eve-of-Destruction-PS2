@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splines | Wreckfest 2 Community Editor</title>
+<link rel="stylesheet" href="doc.css">
+<script src="search_index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body class="mode-scene">
+
+<header class="site-header">
+	<div class="bar">
+		<a class="brand" href="index.html" aria-label="Wreckfest 2 Community Editor documentation"><img src="images/wreckfest2_logo.png" alt="Wreckfest 2"></a>
+		<nav>
+			<a href="index.html#tutorials">Tutorials</a>
+			<a class="active" href="index.html#guides">Guides</a>
+			<a href="index.html#menus">Menus</a>
+			<a href="index.html#legal">Legal</a>
+			<a href="modding_policy.html">Modding Policy</a>
+		</nav>
+	</div>
+</header>
+
+<div class="hero">
+	<img class="backdrop" src="images/titlescreen.jpg" alt="" onerror="this.remove()">
+	<div class="hero-inner">
+		<p class="crumbs"><a href="index.html">&larr; Community Editor Documentation</a></p>
+		<p class="kicker">Guide</p>
+		<h1>Splines</h1>
+		<p class="lede">Draw splines on the track and shape them. Spline component is the base for Spline Object Placer.</p>
+		<p class="mode-tag"><span class="pill">Scene Edit mode</span></p>
+	</div>
+</div>
+
+<main>
+
+<nav class="jump">
+	<a href="splines.html#overview">What a spline is</a>
+	<a href="splines.html#create">1. Create</a>
+	<a href="splines.html#draw">2. Draw</a>
+	<a href="splines.html#edit">3. Select and move</a>
+	<a href="splines.html#tangents">4. Tangent types</a>
+	<a href="splines.html#tools">5. Additional features</a>
+</nav>
+
+<h2 id="overview">What a spline is</h2>
+
+<p><em>Spline Component</em> is used together with <em>Spline Object Placer</em> and <em>Object Bend Components.</em></p>
+
+<div class="note">Every control has a tooltip, and the component starts with a <strong>?</strong> icon: hover it
+for a short summary of the mouse and keyboard controls.</div>
+<br>
+<h2 id="create">1. Create</h2>
+
+<div class="two-col">
+	<div>
+		<ol class="steps">
+			<li>Set <em>Track Edit Mode</em> to <em>Scene Edit</em>.</li>
+			<li>In the Scene Hierarchy, right-click your scene (or a folder in it) and select <em>Create Spline</em>.</li>
+		</ol>
+		<p>A new object <code>Spline</code> appears with a <em>Spline</em> component on it. The Properties
+		panel opens with <em>Draw</em> mode active. Click on the viewport to start placing spline points.</p>
+	</div>
+	<figure class="shot">
+		<img src="images/splines_create_menu.jpg" alt="The right-click menu of a scene in the Scene Hierarchy, with Create Spline highlighted">
+		<figcaption><em>Create Spline</em> in the right-click menu of the Scene Hierarchy.</figcaption>
+	</figure>
+</div>
+<br>
+<h2 id="draw">2. Draw</h2>
+
+<p>When you create a new Spline it automatically enters <em>Draw Mode</em> where you can click on the viewport to create Spline Points. <code>Right click</code> or <code>Esc</code> or <code>Enter</code>exits <em>Draw Mode</em>.</p></p>
+
+<figure class="shot">
+	<video src="videos/sc_drawspline_01.mp4" controls muted loop playsinline preload="metadata" aria-label=></video>
+	<figcaption>Spline creation.</figcaption>
+</figure>
+
+<p>Sometimes you may want to close the spline so it forms a loop.</p>
+
+<figure class="shot">
+	<video src="videos/sc_closespline_01.mp4" controls muted loop playsinline preload="metadata" aria-label=></video>
+	<figcaption>Closing the spline. Alternatively, you can click the 'Closed' checkbox under the Spline Component.</figcaption>
+</figure>
+<br>
+<h2 id="edit">3. Select and move</h2>
+
+<table>
+	<tr><th>To</th><th>Do this</th></tr>
+	<tr><td class="key">Move a point</td><td>To move a point drag it with <code>left mouse button</code>.<code>Alt+Drag</code> snaps the point to ground.</td></tr>
+	<tr><td class="key">Insert a point</td><td><code>Right Click</code> spline where you want to add a point and select <em>Add Point</em> or <code>Alt+Click</code>anywhere on the Spline.</td></tr>
+	<tr><td class="key">Line up points</td><td>Move a point with the gizmo and hold <code>Shift</code> (see below).</td></tr>
+	<tr><td class="key">Delete Point</td><td>To delete selected points press <code>Backspace</code>.</td></tr>
+	<tr><td class="key">Point menu</td><td>Right-click a point.</td></tr>
+</table>
+
+<figure class="shot">
+	<video src="videos/sc_addpoint_01.mp4" controls muted loop playsinline preload="metadata" aria-label=></video>
+	<figcaption>Add a point on spline. Alternatively you can select adjacent points and use the <code>right click</code> on spline to select "subdivide".</figcaption>
+</figure>
+
+<figure class="shot">
+	<video src="videos/sc_align_01.mp4" controls muted loop playsinline preload="metadata" aria-label=></video>
+	<figcaption>Aligning a point.</figcaption>
+</figure>
+<br>
+<h2 id="tangents">4. Tangent types</h2>
+
+<p>Adjust point type by <code>Right clicking</code> a point and selecting the <em>Tangent-menu</em>.
+
+<table>
+			<tr><th>Tangent</th><th>Result</th></tr>
+			<tr><td class="key">Smooth</td><td>The default tangent type. Best for most use cases. Creates smooth shapes.</td></tr>
+			<tr><td class="key">Linear</td><td>Useful for sharp corners.</td></tr>
+			<tr><td class="key">Mirrored</td><td>Smooth with mirrored handles.</td></tr>
+			<tr><td class="key">Continuous</td><td>Smooth with both incoming and outgoing handle length adjustable separately.</td></tr>
+			<tr><td class="key">Broken</td><td>Both incoming and outgoing tangent adjustable separately.</td></tr>
+</table>
+
+<figure class="shot">
+	<video src="videos/sc_tangettypes_01.mp4" controls muted loop playsinline preload="metadata" aria-label=></video>
+	<figcaption>Tangent types.</figcaption>
+</figure>
+<br>
+<h2 id="tools">5. Additional features</h2>
+
+<table>
+	<tr><th>Tool</th><th>What it does</th></tr>
+	<tr><td class="key">Snap to Ground</td><td>Snaps all new points on the spline with ground surface.</td></tr>
+	<tr><td class="key">Drop to Ground</td><td>Drop selected point(s) to ground (see below).</td></tr>
+	<tr><td class="key">Subdivide</td><td>Add points between two or more currently selected points.</tr>
+</table>
+
+<figure class="shot">
+	<video src="videos/sc_droptoground_01.mp4" controls muted loop playsinline preload="metadata" aria-label=></video>
+	<figcaption>Drop to ground.</figcaption>
+</figure>
+<br>
+<h2 id="next">Next steps</h2>
+
+<ul>
+	<li>Fill the curve with objects: <a href="spline_objects.html">Objects Along a Spline</a>.</li>
+	<li>Bend a model along the curve: <a href="object_bend.html">Bend Objects Along a Spline</a>.</li>
+	<li>Build a tire wall step by step: <a href="tutorial_fences.html">Place the Tire Piles</a>.</li>
+	<li>Camera, selection and the gizmo: <a href="scene_view.html">Scene View</a>.</li>
+</ul>
+
+<p class="top"><a href="splines.html#">Back to top</a></p>
+
+</main>
+
+<footer>
+	<div class="footer-inner">
+		<p>&copy; 2026 Bugbear Entertainment Ltd. All rights reserved.</p>
+		<nav><a href="index.html">Documentation</a><a href="index.html#tutorials">Tutorials</a><a href="index.html#guides">Guides</a><a href="third_party_licenses.html">Licenses</a></nav>
+	</div>
+</footer>
+
+</body>
+</html>
