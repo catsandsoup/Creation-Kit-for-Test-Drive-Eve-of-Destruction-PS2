@@ -306,6 +306,7 @@ name = "eod-crash-reporter"
 version = "0.1.0"
 dependencies = [
  "eod-telemetry",
+ "serde_json",
 ]
 
 [[package]]
@@ -360,10 +361,23 @@ dependencies = [
 [[package]]
 name = "eod-telemetry"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "eod-updater"
 version = "0.1.0"
+dependencies = [
+ "ring",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "eod-viewport"

@@ -134,5 +134,9 @@ struct EODCreationKitApp: App {
                 .disabled(!(model.liveStatus?.processRunning ?? false))
             }
         }
+
+        Settings {
+            SettingsConsentView()
+        }
     }
 }

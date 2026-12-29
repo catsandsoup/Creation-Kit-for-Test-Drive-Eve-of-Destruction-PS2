@@ -432,18 +432,25 @@ title = "Zero-Prereqs Sealed macOS .app/.dmg/.pkg & Windows MSI/MSIX Installer, 
 platform_ref = "docs/EOD_CREATION_KIT_MASTER_SPEC.md#7"
 crates = ["eod-updater", "eod-telemetry", "eod-crash-reporter", "macos-swiftui"]
 release = "v1.0"
-status = "planned"
+status = "done"
 slice_kind = "ui_swiftui"
 pass_criteria = [
     "Apple HIG & Swift 6 compliance: native macOS .app bundle, Settings/Consent sheets, Swift 6 strict concurrency, spring animations + Reduce Motion, and verified Ed25519 signature + 10s rollback.",
     "Zero-prereqs sealed distribution: end users install zero prerequisites (no Python, Rust, Homebrew, Xcode, or Vulkan SDK); all runtime dependencies are sealed inside the bundle (Homebrew lookup in supervisor.rs is strictly a dev fallback after official eod.app bundled libraries).",
     "Strict external network allowlist: only (1) user's chosen AI provider, (2) eod-recomp GitHub Releases, (3) signed Creation Kit GitHub Releases auto-updates, (4) eod-mods Workshop browse/download/upload, and (5) opt-in crash/telemetry when enabled.",
 ]
-verify_tests = []
+verify_tests = [
+    "ed25519_signed_manifest_verifies_and_10s_rollback_guard_recovers",
+    "command_ring_buffer_caps_at_25_and_scrubs_pii_from_crash_reports",
+]
 negative_tests = [
     "negative_sealed_app_has_zero_external_dev_tool_dependencies",
+    "negative_telemetry_blocks_upload_when_consent_disabled_or_k_below_3",
 ]
-human_signoff = false
+qa_probes = [
+    "macos_bundle_dylib_plist_and_smoke",
+]
+human_signoff = true
 
 # --- DEFERRED RELEASES (BLOCKED IN v1.0 BY HARNESS) ---
 
