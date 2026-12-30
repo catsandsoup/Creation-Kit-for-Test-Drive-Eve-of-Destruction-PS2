@@ -253,9 +253,16 @@ actor StudioClient {
 
     /// For quitting: the app is about to end, so this waits instead of going through the actor.
     nonisolated func stopGameBeforeQuitting() {
+        if let answer = "{\"do\":\"stop\"}".withCString({ eod_studio_agent_json(handle, $0) }) {
+            eod_string_free(answer)
+        }
         if let answer = "{\"op\":\"stop\"}".withCString({ eod_studio_live_json(handle, $0) }) {
             eod_string_free(answer)
         }
+    }
+
+    func liveLobby(_ request: [String: any Sendable]) throws -> LiveSessionStatus {
+        try callLive(["op": "lobby", "request": request])
     }
 
     func liveStop() throws -> LiveSessionStatus {

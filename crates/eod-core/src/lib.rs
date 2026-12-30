@@ -15,6 +15,7 @@ mod project_ops;
 pub mod query;
 mod road_ops;
 mod scene_ops;
+mod stand;
 pub mod state;
 pub mod terrain_delta;
 pub mod terrain_ops;
@@ -24,6 +25,7 @@ mod undo;
 mod viewport_ops;
 pub mod viewport_state;
 
+pub mod tools;
 pub use commands::{StudioCommand, TrackEditMode};
 pub use foliage_ops::{foliage_spots, FoliageSpot};
 pub use groups::{GroupItem, Ribbon};
@@ -36,6 +38,7 @@ pub use query::{
     StudioQuery, StudioQueryResponse,
 };
 pub use road_ops::{road_corners, spline_spots, RoadCorner};
+pub use stand::{base_of, stand};
 pub use state::{CommandOutcome, StudioError, StudioState};
 pub use terrain_delta::{CellRect, TerrainPatch};
 pub use terrain_ops::{CoreTerrainBrush, CoreTerrainSculpt, TerrainSummary};
@@ -66,3 +69,4 @@ impl StudioState {
         }
     }
 }
+pub use tools::{command_from_tool, command_tools, ToolInfo};

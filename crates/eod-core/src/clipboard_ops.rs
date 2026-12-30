@@ -51,7 +51,10 @@ impl StudioState {
         }
         let mut copy = clip.entity.clone();
         match position {
-            Some(p) => copy.transform[12..15].copy_from_slice(&p),
+            Some(p) => {
+                copy.transform[12..15].copy_from_slice(&p);
+                copy.transform = crate::stand::stand(copy.transform, copy.asset_key.as_deref());
+            }
             None => {
                 copy.transform[12] += BESIDE_M * clip.taken as f32;
                 clip.taken += 1;

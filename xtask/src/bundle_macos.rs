@@ -6,9 +6,9 @@ use std::process::Command;
 /// Builds `eod-ffi` (release) + Swift 6 `EODCreationKit` (release) and packages
 /// `target/macos/EOD Creation Kit.app` in pure Rust.
 pub fn run(root: &Path) -> Result<()> {
-    println!("Building eod-ffi (release)...");
+    println!("Building the editor core and the assistants' helper (release)...");
     let rust_status = Command::new("cargo")
-        .args(["build", "--release", "-p", "eod-ffi"])
+        .args(["build", "--release", "-p", "eod-ffi", "-p", "eod-kit-mcp"])
         .current_dir(root)
         .status()
         .context("running cargo build --release -p eod-ffi")?;
@@ -39,11 +39,12 @@ pub fn run(root: &Path) -> Result<()> {
     fs::create_dir_all(&macos_dir)?;
     fs::create_dir_all(&resources_dir)?;
 
-    let bin_dst = macos_dir.join("EODCreationKit");
-    // Remove before copy so APFS allocates a fresh inode/vnode (avoids stale kernel cs_blob SIGKILL).
-    let _ = fs::remove_file(&bin_dst);
-    fs::copy(&bin_src, &bin_dst)
-        .with_context(|| format!("copying {} -> {}", bin_src.display(), bin_dst.display()))?;
+    for (from, name) in [(bin_src, "EODCreationKit"), (root.join("target/release/eod-kit-mcp"), "eod-kit-mcp")] {
+        let to = macos_dir.join(name);
+        // Remove before copy so APFS allocates a fresh inode/vnode (avoids stale kernel cs_blob SIGKILL).
+        let _ = fs::remove_file(&to);
+        fs::copy(&from, &to).with_context(|| format!("copying {} -> {}", from.display(), to.display()))?;
+    }
 
     let plist = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

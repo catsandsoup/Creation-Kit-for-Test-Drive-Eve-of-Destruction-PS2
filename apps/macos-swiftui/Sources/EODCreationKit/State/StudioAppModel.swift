@@ -55,6 +55,7 @@ final class StudioAppModel {
     var activeScene: ActiveSceneSnapshot?
     var selectedEntityId: UInt64?
     var placementLayer: EntityLayer = .permanent
+    var lobbyBusy = false
     var showAssetDrawer: Bool = true
     var liveStatus: LiveSessionStatus?
     var lastDeltaSync: DeltaSyncReport?
@@ -66,6 +67,7 @@ final class StudioAppModel {
     var hoveredName: String?
     var hotHandle: Int?
     let tools = EditTools()
+    @ObservationIgnored private(set) lazy var assistant = AssistantModel(client: client)
     /// The asset being dragged over the viewport.
     var draggedAsset: AssetSearchItem?
     @ObservationIgnored var libraryDragCancelled = false
@@ -250,6 +252,7 @@ final class StudioAppModel {
 
     func returnToStartScreen() {
         livePollTask?.cancel()
+        assistant.leave()
         activeScene = nil
         tools.forgetLine()
         selectedEntityId = nil

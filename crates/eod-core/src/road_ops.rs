@@ -2,6 +2,7 @@
 
 use crate::commands::TrackEditMode;
 use crate::live_delta::LiveDeltaOp;
+use crate::stand::stand;
 use crate::state::{CommandOutcome, StudioError, StudioState};
 use crate::terrain_delta::CellRect;
 use eod_formats::{
@@ -144,7 +145,7 @@ impl StudioState {
                 kind: EntityKind::AssetProp,
                 layer,
                 asset_key: Some(asset_key.clone()),
-                transform: compose_affine_mat4(pos, [0.0, yaw_deg, 0.0], [1.0; 3], [0.0; 3]),
+                transform: stand(compose_affine_mat4(pos, [0.0, yaw_deg, 0.0], [1.0; 3], [0.0; 3]), Some(&asset_key)),
                 visible: true,
                 frozen: false,
                 retail_object: None,

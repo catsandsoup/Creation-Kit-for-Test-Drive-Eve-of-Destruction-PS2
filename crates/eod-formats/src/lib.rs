@@ -74,7 +74,7 @@ pub use retail_query::{
     query_catalog, AssetQuery, AssetSearchItem, AssetSearchResult, AssetTab,
 };
 pub use retail_template_scene::populate_scene_from_retail_template;
-pub use retail_tex::{decode_texture, downsample_rgba_box, write_png_thumbnail, DecodedTexture};
+pub use retail_tex::{decode_texture, downsample_rgba_box, png_bytes, write_png_thumbnail, DecodedTexture};
 pub use rst0::{archive_crc32, Rst0Archive, Rst0Entry, Rst0Error};
 pub use scene::{
     compose_affine_mat4, is_valid_affine_mat4, load_track_scene, save_track_scene, EntityKind,

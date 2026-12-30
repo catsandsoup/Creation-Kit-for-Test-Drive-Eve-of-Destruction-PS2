@@ -13,13 +13,24 @@ extension StudioAppModel {
         }
     }
 
+    /// Assistants edit through the core, so the lists and the Inspector follow them here.
+    func startAssistant() {
+        assistant.trackChanged = { [weak self] in
+            guard self?.activeScene != nil else { return }
+            await self?.refreshActiveScene()
+        }
+        assistant.start()
+    }
+
     func pollLiveStatus() async {
         guard let status = try? await client.livePollStatus() else { return }
         liveStatus = status
+        // Every online race starts with the track as the game knows it.
+        if status.lobby != nil, !status.connected { gameHasScene = false }
         guard status.connected, !gameHasScene, activeScene != nil else { return }
         gameHasScene = true
         await resyncSceneToLiveEod()
-        guard gameHasScene else { return }
+        guard gameHasScene, status.lobby?.hosting != false else { return }
         if let camera = try? await pointer.link.run("camera").camera {
             freecamPose.pos = camera.pos
             freecamPose.yaw = camera.yaw
@@ -94,6 +105,19 @@ extension StudioAppModel {
             if resyncFailures == Self.resyncTries {
                 errorBanner = "The running game does not have your edits yet: \(error.localizedDescription)"
             }
+        }
+    }
+
+    /// Hosts, joins, starts, ends or leaves an online race. ledger: EOD-LIVE-MP-01
+    func runLobby(_ request: [String: any Sendable]) async {
+        guard !lobbyBusy else { return }
+        lobbyBusy = true
+        defer { lobbyBusy = false }
+        do {
+            liveStatus = try await client.liveLobby(request)
+            if liveStatus?.connected != true { gameHasScene = false }
+        } catch {
+            errorBanner = error.localizedDescription
         }
     }
 

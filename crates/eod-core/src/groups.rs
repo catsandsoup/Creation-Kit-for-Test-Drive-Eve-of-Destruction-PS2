@@ -3,6 +3,7 @@
 //! only the groups that changed are sent.
 
 use crate::live_delta::LiveDeltaOp;
+use crate::stand::stand;
 use crate::state::StudioState;
 use crate::terrain_delta::CellRect;
 use eod_formats::{
@@ -99,7 +100,7 @@ fn changed_groups(old: Option<&LooseParts>, new: &LooseParts) -> Vec<LiveDeltaOp
         for (tile, list) in now.iter().filter(|(t, list)| was.get(t) != Some(list)) {
             let item = |i: &&FoliageInstance| GroupItem {
                 asset_key: i.asset_key.clone(),
-                transform: compose_affine_mat4(i.pos, [0.0, i.yaw_deg, 0.0], [i.scale; 3], [0.0; 3]),
+                transform: stand(compose_affine_mat4(i.pos, [0.0, i.yaw_deg, 0.0], [i.scale; 3], [0.0; 3]), Some(&i.asset_key)),
             };
             out.push(LiveDeltaOp::GroupSet { group: name(tile), solid: true, items: list.iter().map(item).collect() });
         }

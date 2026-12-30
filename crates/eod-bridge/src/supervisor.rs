@@ -3,9 +3,10 @@
 
 use crate::frame_stream::{parse_eodf_header, ViewportSurfaceDescriptor, EODF_MAX_HEIGHT, EODF_HEADER_SIZE, EODF_MAX_WIDTH};
 use crate::input_socket::EditorInputSender;
+use crate::lobby::{Lobby, LobbyStage, LobbyStatus};
 use crate::launch_env::{
     direct_start, inject_macos_vulkan_env, remove_old_pictures, resolve_executable_in_bundle,
-    resolve_working_dir,
+    resolve_working_dir, session_name,
 };
 use crate::live_link::{
     FreecamStreamer, LiveLinkClient, SimMode, DEFAULT_LIVE_PORT,
@@ -47,12 +48,15 @@ pub struct LiveSessionStatus {
     pub stderr_tail: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,
+    /// The online lobby this game is in, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lobby: Option<LobbyStatus>,
 }
 
 /// Manages an optional supervised `eod` child process alongside Live Link TCP control.
 pub struct EodSupervisor {
     port: u16,
-    sim_mode: SimMode,
+    pub(crate) sim_mode: SimMode,
     child: Option<Child>,
     eod_binary: Option<PathBuf>,
     disc_dir: Option<PathBuf>,
@@ -70,6 +74,7 @@ pub struct EodSupervisor {
     last_error: Option<String>,
     /// When the status last looked at the picture stream, and the picture number it saw.
     last_picture: Option<(Instant, u64)>,
+    pub(crate) lobby: Option<Lobby>,
 }
 
 impl Default for EodSupervisor {
@@ -81,11 +86,12 @@ impl Default for EodSupervisor {
 impl EodSupervisor {
     pub fn new(port: u16) -> Self {
         let install = detect_retail_install(None);
+        let name = session_name();
         let shm_path = default_kit_cache_dir()
             .parent()
             .unwrap_or(&install.cache_dir)
-            .join(format!("live_frame_{}.shm", std::process::id()));
-        let input_path = PathBuf::from(format!("/tmp/eod_ck_in_{}.sock", std::process::id()));
+            .join(format!("live_frame_{name}.shm"));
+        let input_path = PathBuf::from(format!("/tmp/eod_ck_in_{name}.sock"));
         let input_sender = EditorInputSender::new(input_path).ok();
         let live_client = Arc::new(Mutex::new(LiveLinkClient::new(port)));
         let freecam_streamer = FreecamStreamer::start(Arc::clone(&live_client));
@@ -107,6 +113,7 @@ impl EodSupervisor {
             stderr_ring: Arc::new(Mutex::new(VecDeque::with_capacity(MAX_STDERR_LINES))),
             last_error: None,
             last_picture: None,
+            lobby: None,
         }
     }
 
@@ -177,7 +184,6 @@ impl EodSupervisor {
         cmd.current_dir(&work_dir)
             .env("EOD_LIVE_PORT", self.port.to_string())
             .env("EOD_EDITOR_FRAME_STREAM", &self.frame_stream_path)
-            .env("EOD_DIRECT_START", direct_start(environment))
             // The game quits by itself when this process is gone.
             .env("EOD_EDITOR_PID", std::process::id().to_string())
             .env("EOD_CRASH_SERVER", "off")
@@ -185,6 +191,10 @@ impl EodSupervisor {
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
 
+        // A lobby is opened from the game's menu; it starts the race itself.
+        if self.lobby.is_none() {
+            cmd.env("EOD_DIRECT_START", direct_start(environment));
+        }
         if let Some(disc) = &self.disc_dir {
             cmd.env("EOD_DISC_DIR", disc);
         }
@@ -228,6 +238,7 @@ impl EodSupervisor {
 
     /// Switches between `edit_live`, `edit_paused`, and `drive` (`F4` toggle).
     pub fn set_sim_mode(&mut self, mode: SimMode) -> Result<LiveSessionStatus, String> {
+        let mode = self.allowed_mode(mode);
         self.sim_mode = mode;
         if mode != SimMode::Drive {
             let _ = self.send_drive_keys(false, &[]);
@@ -318,6 +329,15 @@ impl EodSupervisor {
             .map_err(|e| e.to_string())
     }
 
+    /// An online race never stops for one player, and a guest is there to drive.
+    pub(crate) fn allowed_mode(&self, mode: SimMode) -> SimMode {
+        match &self.lobby {
+            Some(lobby) if !lobby.is_host() => SimMode::Drive,
+            Some(_) if mode == SimMode::EditPaused => SimMode::EditLive,
+            _ => mode,
+        }
+    }
+
     /// Polls supervised process health and Live Link telemetry without blocking UI threads.
     pub fn poll_status(&mut self) -> LiveSessionStatus {
         let mut process_running = false;
@@ -345,6 +365,16 @@ impl EodSupervisor {
             }
         }
 
+        if process_running {
+            if let (Some(lobby), Ok(mut client)) = (self.lobby.as_mut(), self.live_client.lock()) {
+                lobby.poll(&mut client);
+            }
+        }
+        let lobby = self.lobby.as_ref().map(|l| l.status().clone());
+        // Between races there is no track to edit, and the next one starts with the game's own camera.
+        let racing = lobby.as_ref().is_none_or(|l| l.stage == LobbyStage::Racing);
+        self.freecam_auto_enabled &= racing;
+
         let fps = self.pictures_per_second();
         let frame_time_ms = if fps > 0.0 { 1000.0 / fps } else { 0.0 };
         let (connected, renderer_backend, map_name, camera_pos) = {
@@ -358,7 +388,7 @@ impl EodSupervisor {
                     self.crashed = false;
                     // Take over the camera once the track is on screen; pausing earlier would stop
                     // the game from loading it.
-                    let ready = game_view(&self.live_client).is_ok();
+                    let ready = racing && game_view(&self.live_client).is_ok();
                     if ready && self.sim_mode != SimMode::Drive && !self.freecam_auto_enabled {
                         if let Ok(mut cli) = self.live_client.lock() {
                             self.freecam_auto_enabled =
@@ -407,6 +437,7 @@ impl EodSupervisor {
             camera_pos,
             stderr_tail,
             last_error: self.last_error.clone(),
+            lobby,
         }
     }
 

@@ -4,7 +4,7 @@ use crate::retail_index::{CatalogTextureEntry, UniversalCatalog};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AssetTab {
     Objects,
@@ -14,7 +14,7 @@ pub enum AssetTab {
     All,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AssetQuery {
     pub tab: Option<AssetTab>,
     pub search: Option<String>,

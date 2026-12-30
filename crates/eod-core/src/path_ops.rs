@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 const NEW_ROAD_HALF_WIDTHS: (f32, f32) = (6.0, 9.0);
 const MAX_WIDTH_M: f32 = 500.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PathRef {
     Decal { id: u64 },
@@ -20,7 +20,7 @@ pub enum PathRef {
     AltRoute { index: usize },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NewPath {
     Decal {
@@ -40,7 +40,7 @@ pub enum NewPath {
     AltRoute,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "edit", rename_all = "snake_case")]
 pub enum PathEdit {
     /// Adds a point behind point `after`, or at the end.

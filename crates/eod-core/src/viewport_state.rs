@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Active Scene View tool (`Q`/`W`/`E`/`R`, Skew, Ruler).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ViewportTool {
     Select,
@@ -21,7 +21,7 @@ impl Default for ViewportTool {
 }
 
 /// Transform gizmo coordinate frame (`X` toggles World/Local).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GizmoSpace {
     World,
@@ -35,7 +35,7 @@ impl Default for GizmoSpace {
 }
 
 /// WF2 Selection display mode (`Full` shows helpers/gizmos; `None` shows clean in-game view).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SelectionDisplayMode {
     Full,
@@ -49,7 +49,7 @@ impl Default for SelectionDisplayMode {
 }
 
 /// WF2 Scene View projection mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ViewportProjection {
     Perspective,

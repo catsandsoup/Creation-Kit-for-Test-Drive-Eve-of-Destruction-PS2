@@ -151,7 +151,7 @@ final class ViewportPointer {
         case .lookAhead:
             model.lookedAt = try await link.run("place_at", ["u": 0.5, "v": 0.5]).pos
         case let .place(item, u, v, align):
-            let reply = try await link.run("place_at", ["u": u, "v": v])
+            let reply = try await link.run("place_at", ["u": u, "v": v, "asset_key": item.key])
             await model.spawnRetailAsset(item, at: reply.pos)
             if align, let id = model.selectedEntityId {
                 send(.dropToGround(id, align: true))

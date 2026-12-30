@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub const EODPROJ_SCHEMA_VERSION: u32 = 1;
 
 /// Authoring layer for every entity in a track.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityLayer {
     /// Saved home transforms persisted into `.eodproj`.
@@ -20,7 +20,7 @@ pub enum EntityLayer {
 }
 
 /// WF2-parity track AI / event layout mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GameMode {
     Racing,
@@ -28,7 +28,7 @@ pub enum GameMode {
 }
 
 /// Weather preset for a track (matches WF2 Start Project form).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WeatherPreset {
     BrightDay,
@@ -42,7 +42,7 @@ pub enum WeatherPreset {
 ///
 /// Permanent Invariant #3: This ONLY controls the size of the initial flat grid mesh
 /// created on Day 1. Placement, splines, terrain, and expansion are always unbounded.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "preset", rename_all = "snake_case")]
 pub enum InitialGroundPlanePreset {
     Km1,
@@ -64,7 +64,7 @@ impl InitialGroundPlanePreset {
 }
 
 /// How a track inside the project was initialized.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TrackOrigin {
     Blank {

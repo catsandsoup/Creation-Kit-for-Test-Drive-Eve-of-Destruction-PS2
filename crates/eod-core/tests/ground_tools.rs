@@ -1,7 +1,7 @@
 //! Brushes, lines, plants and roads: what they change, what the game is sent, and one Undo step each.
 
 use eod_core::{
-    foliage_spots, road_corners, spline_spots, CoreTerrainBrush, CoreTerrainSculpt, LiveDeltaOp, NewPath, PathEdit, PathRef,
+    base_of, foliage_spots, road_corners, spline_spots, CoreTerrainBrush, CoreTerrainSculpt, LiveDeltaOp, NewPath, PathEdit, PathRef,
     StudioCommand, StudioState, TrackEditMode,
 };
 use eod_formats::{EntityLayer, GameMode, InitialGroundPlanePreset, RoadConformationMode, TerrainDeltaFile, TerrainSurface, TrackOrigin, WeatherPreset};
@@ -203,7 +203,7 @@ fn roads_cut_and_fill_and_objects_line_up_beside_them() {
     s.dispatch(StudioCommand::PlaceObjectsAlongSpline {
         spline_id: 1, asset_key: "univ/RES/RACE/cone.mod".into(), spacing_m: 10.0, lateral_offset_m: 6.0, layer: EntityLayer::Permanent, ground,
     }).unwrap();
-    assert!(s.scene().unwrap().entities.iter().all(|e| e.transform[13] == 1.5));
+    assert!(s.scene().unwrap().entities.iter().all(|e| (base_of(&e.transform, e.asset_key.as_deref())[1] - 1.5).abs() < 1e-4));
 }
 
 #[test]

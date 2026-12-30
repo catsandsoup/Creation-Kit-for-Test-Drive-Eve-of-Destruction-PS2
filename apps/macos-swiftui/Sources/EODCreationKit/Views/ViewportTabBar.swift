@@ -71,7 +71,7 @@ struct ViewportTabBar: View {
                     .foregroundStyle(.secondary)
             }
         } else {
-            Text(live?.processRunning == true ? "Starting game…" : "Game not running")
+            Text(live?.processRunning != true ? "Game not running" : live?.lobby?.stage == .waiting ? "In the lobby" : "Starting game…")
                 .foregroundStyle(.secondary)
         }
     }

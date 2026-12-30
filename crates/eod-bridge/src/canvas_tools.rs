@@ -2,11 +2,12 @@
 //! parts of a race (`WF2-TERRAIN-01`, `WF2-FOLIAGE-01`, `WF2-DECALS-01`, `WF2-SPLINE-01`,
 //! `WF2-NAV-01`). A whole stroke or drag is one Undo step.
 
+use crate::live_ground::{corner_heights, steepness};
 use crate::canvas::{lock, send_edits, CanvasOp, CanvasReply, Inner};
 use crate::tool_marks::ToolView;
 use crate::world_query::{game_view, ground_heights, pick_ground, GameLink, GameView};
 use eod_core::{
-    foliage_spots, CellRect, CoreTerrainBrush, CoreTerrainSculpt, NewPath, PathEdit, PathRef, StudioCommand, StudioState,
+    foliage_spots, CoreTerrainBrush, CoreTerrainSculpt, NewPath, PathEdit, PathRef, StudioCommand, StudioState,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -258,14 +259,12 @@ impl Inner {
                     // Enough tries to fill the circle while the brush rests, but only a few at a time.
                     let few = (density * share * 6.0).max(density * 0.02);
                     let spots: Vec<[f32; 2]> = foliage_spots(x, z, radius_m, few, seed).iter().map(|s| [s.x, s.z]).collect();
-                    let found = ground_heights(link, &spots, y + radius_m + 10.0)?;
-                    let ground = found.heights.iter().zip(&found.normals);
-                    let ground = ground.map(|(h, n)| h.zip(*n).map(|(h, n)| [h, n[1].clamp(-1.0, 1.0).acos().to_degrees()]));
+                    let ground = steepness(link, &spots, y + radius_m + 10.0)?;
                     let key = asset_keys.get(seed as usize % asset_keys.len().max(1)).cloned();
                     let asset_key = key.ok_or("Choose what to plant in the Asset Library first")?;
                     let spacing = Some(density);
                     StudioCommand::PaintFoliageStroke {
-                        asset_key, x, z, radius_m, density: few, seed, max_slope_deg, min_scale, max_scale, ground: ground.collect(), spacing,
+                        asset_key, x, z, radius_m, density: few, seed, max_slope_deg, min_scale, max_scale, ground, spacing,
                     }
                 }
                 CanvasTool::Unplant { radius_m } => StudioCommand::EraseFoliageStroke { x, z, radius_m },
@@ -407,18 +406,4 @@ fn along(points: &[[f32; 3]], closed: bool) -> (Vec<[f32; 3]>, Vec<usize>) {
         }
     }
     (spots, owner)
-}
-
-/// The ground at every corner a sculpting brush can reach.
-fn corner_heights(studio: &Studio, link: &GameLink, at: [f32; 3], radius_m: f32, end: Option<[f32; 3]>) -> Result<Vec<Option<f32>>, String> {
-    let spots: Vec<[f32; 2]> = {
-        let guard = lock(studio)?;
-        let t = guard.terrain().ok_or("no project is open")?;
-        let Some(area) = CellRect::brush(t, at[0], at[2], radius_m, end) else { return Ok(Vec::new()) };
-        let place = |c: usize| c as f32 * t.cell_m() - t.extent_m;
-        let wide = t.grid_n as usize + 1;
-        area.corners(t.grid_n).map(|c| [place(c % wide), place(c / wide)]).collect()
-    };
-    let top = at[1].max(end.map_or(f32::MIN, |e| e[1]));
-    ground_heights(link, &spots, top + 1.5 * radius_m + 10.0).map(|g| g.heights)
 }

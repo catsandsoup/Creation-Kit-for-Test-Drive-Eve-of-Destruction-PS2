@@ -126,7 +126,7 @@ impl StudioState {
             None => None,
         };
 
-        let (orig_transform, is_perm) = {
+        let (orig_transform, is_perm, asset_key) = {
             let scene = self.scene.as_ref().ok_or(StudioError::NoProjectOpen)?;
             let ent = scene
                 .entities
@@ -136,7 +136,7 @@ impl StudioState {
             if ent.frozen {
                 return Err(StudioError::EntityFrozen(entity_id));
             }
-            (ent.transform, ent.layer == EntityLayer::Permanent)
+            (ent.transform, ent.layer == EntityLayer::Permanent, ent.asset_key.clone())
         };
 
         let mut next = orig_transform;
@@ -144,6 +144,7 @@ impl StudioState {
         if let Some(up) = normal {
             next = align_mat4_up(&next, up);
         }
+        next = crate::stand::stand(next, asset_key.as_deref());
         if !is_valid_affine_mat4(&next) {
             return Err(StudioError::InvalidTransform);
         }

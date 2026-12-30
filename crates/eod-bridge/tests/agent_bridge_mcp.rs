@@ -1,132 +1,197 @@
-//! Real Unix socket, stripped-API-key subprocess, and `.bak`-safe MCP registration tests
-//! for `PLAT-AGENT-01`.
+//! The assistant's door, chat and undo without a game or a real assistant (`PLAT-AGENT-01`).
+//! `eod-cli agent-check` does the same against a running game.
 
-use std::fs;
-use std::path::Path;
+use eod_bridge::{mcp_reply, AgentChat, AgentDesk, AgentOp, AgentProvider, AgentStatus, EodSupervisor, Who};
+use eod_core::{StudioCommand, StudioState};
+use eod_formats::{GameMode, InitialGroundPlanePreset, TrackOrigin, WeatherPreset};
+use serde_json::{json, Value};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use eod_bridge::{
-    register_mcp_server_config, run_stripped_api_key_subprocess, send_studio_agent_request,
-    AgentHookError, StudioAgentSocketServer,
-};
-use eod_core::{StudioCommand, StudioState};
-use eod_formats::{GameMode, InitialGroundPlanePreset, TrackOrigin, WeatherPreset};
-use serde_json::json;
+struct Editor {
+    dir: tempfile::TempDir,
+    studio: Arc<Mutex<StudioState>>,
+    chat: AgentChat,
+}
 
-#[test]
-fn unix_socket_agent_bridge_executes_studio_commands_and_registers_mcp_with_bak() {
-    let tmp = tempfile::tempdir().unwrap();
+fn editor() -> Editor {
+    // Any program will do: these stand-ins never start their helper.
+    std::env::set_var("EOD_KIT_MCP", "/usr/bin/true");
+    let dir = tempfile::tempdir().unwrap();
     let mut studio = StudioState::new();
-    studio
-        .dispatch(StudioCommand::CreateProject {
-            parent_dir: tmp.path().to_path_buf(),
-            project_name: "AgentTrack".into(),
-            description: String::new(),
-            author: "Tester".into(),
-            version: "1.0.0".into(),
-            first_track_name: "Track1".into(),
-            game_mode: GameMode::Racing,
-            weather: WeatherPreset::BrightDay,
-            origin: TrackOrigin::Blank {
-                initial_ground_plane: InitialGroundPlanePreset::Km5,
-            },
-        })
-        .unwrap();
+    let blank = StudioCommand::CreateProject {
+        parent_dir: dir.path().to_path_buf(),
+        project_name: "Agent".into(),
+        description: String::new(),
+        author: "QA".into(),
+        version: "1.0.0".into(),
+        first_track_name: "Track1".into(),
+        game_mode: GameMode::Racing,
+        weather: WeatherPreset::BrightDay,
+        origin: TrackOrigin::Blank { initial_ground_plane: InitialGroundPlanePreset::Km5 },
+    };
+    studio.dispatch(blank).unwrap();
+    let studio = Arc::new(Mutex::new(studio));
+    // A port nobody listens on.
+    let game = Arc::new(Mutex::new(EodSupervisor::new(1)));
+    let desk = AgentDesk::new(Arc::clone(&studio), game);
+    let chat = AgentChat::at(desk, dir.path().join("home"), dir.path().join("work"), dir.path().join("s.sock"));
+    chat.run(AgentOp::Listen).unwrap();
+    Editor { dir, studio, chat }
+}
 
-    let shared = Arc::new(Mutex::new(studio));
-    let sock_path = tmp.path().join("studio.sock");
-    let _server = StudioAgentSocketServer::start(sock_path.clone(), Arc::clone(&shared)).unwrap();
+impl Editor {
+    fn call(&self, name: &str, arguments: Value) -> (bool, String) {
+        let line = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}});
+        let reply = mcp_reply(&line.to_string(), &self.dir.path().join("s.sock")).unwrap();
+        let result = &reply["result"];
+        (result["isError"] == false, result["content"][0]["text"].as_str().unwrap().to_string())
+    }
 
-    // Local round-trip executes a schema-validated StudioCommand live (<20ms target)
-    let t0 = Instant::now();
-    let spawn_resp = send_studio_agent_request(
-        &sock_path,
-        &json!({
-            "op": "studio/exec",
-            "command": {
-                "cmd": "spawn_entity",
-                "name": "AgentRamp",
-                "kind": "asset_prop",
-                "layer": "chaos",
-                "asset_key": "obj::ramp"
+    fn entities(&self) -> usize {
+        self.studio.lock().unwrap().scene().unwrap().entities.len()
+    }
+
+    /// A shell script that stands in for `claude`.
+    fn program(&self, script: &str) -> PathBuf {
+        let path = self.dir.path().join("claude");
+        std::fs::write(&path, format!("#!/bin/sh\ncat > prompt.txt\n{script}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    fn send(&self, script: &str, files: Vec<PathBuf>) {
+        self.chat.send(AgentProvider::ClaudeCode, self.program(script), "Add a ramp", files, Some(7)).unwrap();
+    }
+
+    fn wait(&self) -> AgentStatus {
+        let start = Instant::now();
+        loop {
+            let now = self.chat.run(AgentOp::Status { seen: None }).unwrap();
+            if !now.busy {
+                return now;
             }
-        }),
-    )
-    .unwrap();
-    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    assert_eq!(spawn_resp["ok"], true);
-    assert!(elapsed_ms < 250.0, "local Unix socket round-trip too slow: {elapsed_ms}ms");
+            assert!(start.elapsed() < Duration::from_secs(10), "{now:?}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
 
-    // Verify 1 atomic Undo step reverses the agent command cleanly
-    let undo_resp = send_studio_agent_request(
-        &sock_path,
-        &json!({"op": "studio/exec", "command": {"cmd": "undo"}}),
-    )
-    .unwrap();
-    assert_eq!(undo_resp["ok"], true);
-    let status_resp = send_studio_agent_request(&sock_path, &json!({"op": "studio/status"})).unwrap();
-    assert_eq!(status_resp["ok"], true);
-    let snap = &status_resp["result"]["snapshot"];
-    assert_eq!(snap["chaos_count"].as_u64(), Some(0));
-    assert_eq!(snap["permanent_count"].as_u64(), Some(0));
-
-    // 1-click .bak-safe MCP config registration preserves existing servers
-    let cfg_path = tmp.path().join("mcp_config.json");
-    fs::write(
-        &cfg_path,
-        r#"{"mcpServers":{"existing":{"command":"/bin/true"}}}"#,
-    )
-    .unwrap();
-    let reg = register_mcp_server_config(&cfg_path, Path::new("/usr/local/bin/eod-kit-mcp"), &sock_path)
-        .unwrap();
-    assert!(reg.backup_path.as_ref().is_some_and(|p| p.exists()));
-    let updated: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(&cfg_path).unwrap()).unwrap();
-    assert!(updated["mcpServers"]["existing"].is_object());
-    assert_eq!(
-        updated["mcpServers"]["eod-creation-kit"]["command"],
-        "/usr/local/bin/eod-kit-mcp"
-    );
-
-    // Stripped-API-key subprocess runner strips OPENAI/ANTHROPIC/GEMINI keys
-    let out = run_stripped_api_key_subprocess(
-        Path::new("/usr/bin/env"),
-        &[],
-        Duration::from_secs(2),
-    )
-    .unwrap();
-    assert!(!out.contains("OPENAI_API_KEY="));
-    assert!(!out.contains("ANTHROPIC_API_KEY="));
-    assert!(!out.contains("GEMINI_API_KEY="));
+fn spawn(name: &str) -> Value {
+    json!({"name": name, "kind": "asset_prop", "layer": "chaos", "asset_key": "univ/TRK/AFTON/graf_0x10", "transform": {"position": [1, 0, 2]}})
 }
 
 #[test]
-fn negative_agent_bridge_rejects_corrupt_mcp_config_and_invalid_studio_command() {
-    let tmp = tempfile::tempdir().unwrap();
-    let shared = Arc::new(Mutex::new(StudioState::new()));
-    let sock_path = tmp.path().join("studio_neg.sock");
-    let _server = StudioAgentSocketServer::start(sock_path.clone(), Arc::clone(&shared)).unwrap();
+fn the_tools_edit_the_open_track_and_groups_are_one_step() {
+    let e = editor();
+    let mode = std::fs::metadata(e.dir.path().join("s.sock")).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600, "others on this computer could edit the track");
+    let (ok, text) = e.call("spawn_entity", spawn("Ramp"));
+    assert!(ok && text.contains("new_objects") && text.contains("not showing it yet"), "{text}");
+    let edits: Vec<Value> = (0..5).map(|n| json!({"tool": "spawn_entity", "arguments": spawn(&format!("Bale {n}"))})).collect();
+    let (ok, text) = e.call("edit_many", json!({"edits": edits}));
+    assert!(ok, "{text}");
+    assert_eq!((e.entities(), e.studio.lock().unwrap().undo_mark()), (6, 2));
+    assert!(e.call("undo", json!({})).0);
+    assert_eq!(e.entities(), 1);
+}
 
-    // 1. Invalid StudioCommand payload rejected cleanly without panicking
-    let bad_cmd = send_studio_agent_request(
-        &sock_path,
-        &json!({"op": "studio/exec", "command": {"cmd": "nonexistent_op_xyz"}}),
-    )
-    .unwrap();
-    assert_eq!(bad_cmd["ok"], false);
-    assert!(bad_cmd["error"]
-        .as_str()
-        .unwrap_or("")
-        .contains("invalid_studio_command"));
+#[test]
+fn negative_bad_calls_change_nothing_and_say_why() {
+    let e = editor();
+    let mixed = json!({"edits": [{"tool": "spawn_entity", "arguments": spawn("Ramp")}, {"tool": "delete_entity", "arguments": {"entity_id": 99}}]});
+    let (ok, text) = e.call("edit_many", mixed);
+    assert!(!ok && text.contains("Nothing was changed"), "{text}");
+    for (tool, arguments) in [("undo_everything", json!({})), ("spawn_entity", json!({"name": 3})), ("edit_many", json!({"edits": []}))] {
+        assert!(!e.call(tool, arguments).0, "{tool}");
+    }
+    let undo_inside = json!({"edits": [{"tool": "undo", "arguments": {}}]});
+    assert!(!e.call("edit_many", undo_inside).0);
+    assert_eq!((e.entities(), e.studio.lock().unwrap().undo_mark()), (0, 0));
+    assert!(mcp_reply(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, Path::new("/")).is_none());
+    assert_eq!(mcp_reply("{oops", Path::new("/")).unwrap()["error"]["code"], -32700);
+    let closed = mcp_reply(r#"{"id":1,"method":"tools/call","params":{"name":"undo"}}"#, Path::new("/nowhere/s.sock")).unwrap();
+    assert!(closed["result"]["content"][0]["text"].as_str().unwrap().contains("not open"));
+}
 
-    // 2. Corrupt MCP config JSON fails cleanly without clobbering file
-    let bad_cfg = tmp.path().join("corrupt_mcp.json");
-    let original = "{not valid json!!!";
-    fs::write(&bad_cfg, original).unwrap();
-    let err = register_mcp_server_config(&bad_cfg, Path::new("/bin/eod-kit-mcp"), &sock_path)
-        .err()
-        .expect("corrupt JSON must return typed error");
-    assert!(matches!(err, AgentHookError::InvalidConfigJson { .. }));
-    assert_eq!(fs::read_to_string(&bad_cfg).unwrap(), original);
+#[test]
+fn the_chat_streams_words_and_undoes_one_request() {
+    let e = editor();
+    let given = e.dir.path().join("map.obj");
+    std::fs::write(&given, "v 0 0 0").unwrap();
+    e.send(
+        r#"echo '{"type":"system","subtype":"init","session_id":"abc"}'
+echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"On "}}}'
+echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"it."}}}'
+until [ -e go ]; do sleep 0.02; done
+echo '{"type":"result","is_error":false,"result":"On it."}'"#,
+        vec![given],
+    );
+    assert!(e.chat.send(AgentProvider::ClaudeCode, "/usr/bin/true".into(), "again", Vec::new(), None).is_err(), "two at once");
+    assert!(e.call("spawn_entity", spawn("Ramp")).0);
+    assert!(e.call("spawn_entity", spawn("Bale")).0);
+    std::fs::write(e.dir.path().join("work/go"), "").unwrap();
+    let done = e.wait();
+    let items = done.items.unwrap();
+    assert!(items[0].who == Who::Person && items[0].text.contains("map.obj"), "{items:?}");
+    assert!(items.iter().any(|i| i.who == Who::Assistant && i.text.starts_with("On it.")), "{items:?}");
+    assert_eq!((items.iter().filter(|i| i.who == Who::Action).count(), done.undoable), (2, 2));
+    let prompt = std::fs::read_to_string(e.dir.path().join("work/prompt.txt")).unwrap();
+    assert!(prompt.contains("Add a ramp") && prompt.contains("object 7") && prompt.contains("map.obj"), "{prompt}");
+    assert!(e.dir.path().join("work/given/map.obj").is_file());
+    e.chat.run(AgentOp::UndoChanges).unwrap();
+    assert_eq!(e.entities(), 0);
+    e.chat.run(AgentOp::Clear).unwrap();
+    assert!(!e.dir.path().join("work").exists());
+}
+
+#[test]
+fn negative_undo_never_takes_back_the_persons_own_edit() {
+    let e = editor();
+    e.send("until [ -e go ]; do sleep 0.02; done", Vec::new());
+    assert!(e.call("spawn_entity", spawn("Ramp")).0);
+    while !e.dir.path().join("work/prompt.txt").exists() {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    std::fs::write(e.dir.path().join("work/go"), "").unwrap();
+    assert_eq!(e.wait().undoable, 1);
+    let mine: StudioCommand = eod_core::command_from_tool("spawn_entity", &spawn("Mine")).unwrap();
+    e.studio.lock().unwrap().dispatch(mine).unwrap();
+    assert_eq!(e.wait().undoable, 0);
+    assert!(e.chat.run(AgentOp::UndoChanges).is_err());
+    assert_eq!(e.entities(), 2);
+}
+
+#[test]
+fn stopping_ends_everything_the_assistant_started() {
+    let e = editor();
+    e.send("sleep 300 & echo $! > child.txt; wait", Vec::new());
+    let note = e.dir.path().join("work/child.txt");
+    let start = Instant::now();
+    let child = loop {
+        let text = std::fs::read_to_string(&note).unwrap_or_default();
+        if text.ends_with('\n') {
+            break text.trim().to_string();
+        }
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    e.chat.run(AgentOp::Stop).unwrap();
+    let alive = std::process::Command::new("/bin/kill").args(["-0", &child]).stderr(std::process::Stdio::null()).status().unwrap();
+    assert!(!alive.success(), "process {child} is still running");
+    let done = e.wait();
+    assert_eq!(done.items.unwrap().last().unwrap().text, "Stopped");
+}
+
+#[test]
+fn negative_a_failing_assistant_shows_its_real_reason() {
+    let e = editor();
+    e.send(r#"echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1"#, Vec::new());
+    let last = e.wait().items.unwrap().pop().unwrap();
+    assert!(last.who == Who::Problem && last.text.contains("not signed in"), "{last:?}");
+    e.send("echo 'warming up' >&2; echo 'disk is full' >&2; exit 3", Vec::new());
+    let last = e.wait().items.unwrap().pop().unwrap();
+    assert_eq!(last.text, "Claude stopped: disk is full");
 }

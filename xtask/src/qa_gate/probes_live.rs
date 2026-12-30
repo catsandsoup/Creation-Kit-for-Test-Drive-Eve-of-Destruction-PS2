@@ -272,81 +272,29 @@ pub fn run_crash_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
     }
 }
 
-pub fn run_live_mp_lobby_probe(cli: &Path) -> ProbeResult {
-    let start = Instant::now();
-    let res: Result<String> = (|| {
-        let out = Command::new(cli).args(["lobby-smoke"]).output()?;
-        ensure!(
-            out.status.success(),
-            "eod-cli lobby-smoke failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        let val: Value = serde_json::from_slice(&out.stdout)?;
-        ensure!(val["ok"].as_bool() == Some(true), "lobby-smoke reported ok=false");
-        let drivers = val["connected_drivers"].as_u64().unwrap_or(0);
-        let ai = val["ai_backfill_count"].as_u64().unwrap_or(0);
-        let synced = val["late_joiner_synced_deltas"].as_u64().unwrap_or(0);
-        ensure!(drivers == 2 && ai == 6 && synced >= 1, "unexpected lobby snapshot: {val}");
-        Ok(format!(
-            "Director lobby synced 2 drivers (AI backfill={ai}, late-joiner={synced}, Clean Chaos verified)"
-        ))
-    })();
-    let elapsed = start.elapsed().as_millis() as u64;
-    match res {
-        Ok(msg) => ProbeResult::pass(
-            "eod_live_mp_director_lobby_sync",
-            "live_viewport",
-            "EOD-LIVE-MP-01",
-            elapsed,
-            msg,
-        ),
-        Err(e) => ProbeResult::fail(
-            "eod_live_mp_director_lobby_sync",
-            "live_viewport",
-            "EOD-LIVE-MP-01",
-            elapsed,
-            e.to_string(),
-        ),
-    }
-}
 
-pub fn run_agent_socket_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
+/// A real assistant helper edits a real running game (`PLAT-AGENT-01`).
+pub fn run_agent_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
+    const ID: &str = "plat_agent_edits_the_real_game_through_its_helper";
     let start = Instant::now();
+    let ms = || start.elapsed().as_millis() as u64;
+    if !has_game(cli, sandbox) {
+        return ProbeResult::precondition_missing(ID, "live_viewport", "PLAT-AGENT-01", ms(), NO_GAME);
+    }
     let res: Result<String> = (|| {
-        let dir = sandbox.projects_dir.join("agent_probe");
-        std::fs::create_dir_all(&dir)?;
-        let out = Command::new(cli)
-            .args(["agent-smoke", "--dir", &dir.to_string_lossy()])
-            .output()?;
-        ensure!(
-            out.status.success(),
-            "eod-cli agent-smoke failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        let val: Value = serde_json::from_slice(&out.stdout)?;
-        ensure!(val["ok"].as_bool() == Some(true), "agent-smoke ok=false");
-        ensure!(val["backup_created"].as_bool() == Some(true), ".bak not created");
-        let rtt = val["rtt_ms"].as_f64().unwrap_or(999.0);
-        Ok(format!(
-            "Unix socket studio.sock exec in {rtt:.1}ms + .bak-safe MCP registration verified"
-        ))
+        // Short, since the path of a socket may have 104 letters at most.
+        let dir = tempfile::Builder::new().prefix("eodqa").tempdir_in("/tmp")?;
+        let mut cmd = game_command(cli, sandbox);
+        cmd.args(["agent-check", "--port", &QaSandbox::pick_ephemeral_port()?.to_string(), "--dir", &dir.path().to_string_lossy()]);
+        let out = ProcessGroupGuard::spawn(cmd)?.wait_with_timeout(Duration::from_secs(120))?;
+        ensure!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr).trim());
+        let val: Value = serde_json::from_slice(&out.stdout).context("reading agent-check")?;
+        ensure!(val["ok"] == true, "agent-check: {val}");
+        Ok(format!("{} tools; three objects placed on the ground as one step in {} ms, photographed and undone", val["tools"], val["edit_ms"]))
     })();
-    let elapsed = start.elapsed().as_millis() as u64;
     match res {
-        Ok(msg) => ProbeResult::pass(
-            "plat_agent_socket_mcp_and_bak_registration",
-            "live_viewport",
-            "PLAT-AGENT-01",
-            elapsed,
-            msg,
-        ),
-        Err(e) => ProbeResult::fail(
-            "plat_agent_socket_mcp_and_bak_registration",
-            "live_viewport",
-            "PLAT-AGENT-01",
-            elapsed,
-            e.to_string(),
-        ),
+        Ok(msg) => ProbeResult::pass(ID, "live_viewport", "PLAT-AGENT-01", ms(), msg),
+        Err(e) => ProbeResult::fail(ID, "live_viewport", "PLAT-AGENT-01", ms(), format!("{e:#}")),
     }
 }
 

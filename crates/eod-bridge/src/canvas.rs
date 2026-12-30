@@ -12,9 +12,10 @@ use crate::tool_marks::tool_lines;
 use crate::world_query::{
     entity_bounds, game_view, ground_heights, hold_car, pick_world, preview_asset, show_marks, CarHold, GameLink, GameView,
 };
-use eod_core::{road_corners, spline_spots, PathRef, SelectionDisplayMode, StudioCommand, StudioState, TrackEditMode, ViewportTool};
+use crate::live_ground::with_ground;
+use eod_core::{stand, PathRef, SelectionDisplayMode, StudioCommand, StudioState, TrackEditMode, ViewportTool};
 use eod_cooker::run_track_check;
-use eod_formats::{EntityLayer, GenericSpline, Mat4, SceneEntity, TrackCheckIssue};
+use eod_formats::{EntityLayer, Mat4, SceneEntity, TrackCheckIssue};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::Path;
@@ -78,7 +79,13 @@ pub enum CanvasOp {
     /// Shows a see-through copy where a drop would land.
     Preview { asset_key: String, u: f32, v: f32 },
     /// Where a drop lands, and takes the see-through copy away.
-    PlaceAt { u: f32, v: f32 },
+    PlaceAt {
+        u: f32,
+        v: f32,
+        /// Raises the place so that this object stands there.
+        #[serde(default)]
+        asset_key: Option<String>,
+    },
     ClearPreview,
     /// Shapes the ground to a road.
     FitGround { spline_id: u64 },
@@ -256,33 +263,25 @@ impl Canvas {
             }
             CanvasOp::Preview { asset_key, u, v } => {
                 let pos = landing(link, u, v)?;
-                preview_asset(link, Some((&asset_key, at(pos))))?;
+                preview_asset(link, Some((&asset_key, stand(at(pos), Some(&asset_key)))))?;
                 reply.pos = Some(pos);
             }
-            CanvasOp::PlaceAt { u, v } => {
+            CanvasOp::PlaceAt { u, v, asset_key } => {
                 preview_asset(link, None)?;
-                reply.pos = Some(landing(link, u, v)?);
+                let m = stand(at(landing(link, u, v)?), asset_key.as_deref());
+                reply.pos = Some([m[12], m[13], m[14]]);
             }
             CanvasOp::ClearPreview => preview_asset(link, None)?,
             CanvasOp::Use { .. } | CanvasOp::ToolDrag { .. } | CanvasOp::DeletePoint => {}
             CanvasOp::FitGround { spline_id } => {
-                let road = spline(studio, spline_id)?;
-                let spots: Vec<[f32; 2]> = {
-                    let guard = lock(studio)?;
-                    let t = guard.terrain().ok_or("no project is open")?;
-                    let (wide, place) = (t.grid_n + 1, |c: u32| c as f32 * t.cell_m() - t.extent_m);
-                    road_corners(t, &road).iter().map(|c| [place(c.corner % wide), place(c.corner / wide)]).collect()
-                };
-                let ground = ground_heights(link, &spots, highest(&road))?.heights;
-                reply.message = Some(run(studio, StudioCommand::FitGroundToSpline { spline_id, ground })?);
+                let command = StudioCommand::FitGroundToSpline { spline_id, ground: Vec::new() };
+                reply.message = Some(run(studio, with_ground(command, studio, link)?)?);
                 reply.sync = Some(send_edits(studio, link)?);
             }
             CanvasOp::PlaceAlong { spline_id, asset_key, spacing_m, lateral_offset_m, layer } => {
-                let guide = spline(studio, spline_id)?;
-                let spots: Vec<[f32; 2]> = spline_spots(&guide, spacing_m.max(0.1), lateral_offset_m).iter().map(|(p, _)| [p[0], p[2]]).collect();
-                let ground = ground_heights(link, &spots, highest(&guide))?.heights;
+                let ground = Vec::new();
                 let command = StudioCommand::PlaceObjectsAlongSpline { spline_id, asset_key, spacing_m, lateral_offset_m, layer, ground };
-                reply.message = Some(run(studio, command)?);
+                reply.message = Some(run(studio, with_ground(command, studio, link)?)?);
                 reply.sync = Some(send_edits(studio, link)?);
             }
             CanvasOp::CheckTrack => reply.issues = run_track_check(lock(studio)?.navigation()),
@@ -398,16 +397,6 @@ pub(crate) fn lock(studio: &Mutex<StudioState>) -> Result<MutexGuard<'_, StudioS
 
 fn run(studio: &Mutex<StudioState>, command: StudioCommand) -> Result<String, String> {
     lock(studio)?.dispatch(command).map(|done| done.message).map_err(|e| e.to_string())
-}
-
-fn spline(studio: &Mutex<StudioState>, id: u64) -> Result<GenericSpline, String> {
-    let found = lock(studio)?.splines().splines.iter().find(|s| s.id == id && s.points.len() > 1).cloned();
-    found.ok_or_else(|| "Draw at least two points first".to_string())
-}
-
-/// Ground above this belongs to something over the line, such as a bridge.
-fn highest(line: &GenericSpline) -> f32 {
-    line.points.iter().map(|p| p[1]).fold(f32::MIN, f32::max) + 30.0
 }
 
 pub(crate) fn find(studio: &Mutex<StudioState>, id: u64) -> Result<SceneEntity, String> {

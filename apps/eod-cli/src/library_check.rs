@@ -3,7 +3,7 @@
 
 use crate::live_edit_smoke::Session;
 use anyhow::{ensure, Context, Result};
-use eod_bridge::{parse_eodf_header, pick_world, set_freecam, GameView, EODF_HEADER_SIZE};
+use eod_bridge::{next_photo, pick_world, set_freecam, GameView};
 use eod_core::{BatchSpawnItem, StudioCommand};
 use eod_formats::{
     compose_affine_mat4, default_kit_cache_dir, detect_retail_install, load_catalog_cache, scan_universal_library, write_png_thumbnail, CatalogObjectEntry,
@@ -189,35 +189,6 @@ impl Session {
 
     /// The next picture the game finishes.
     pub fn photo(&self) -> Result<DecodedTexture> {
-        let path = self.game.frame_stream_path();
-        let read = || -> Result<(u64, Vec<u8>, u32, u32, usize)> {
-            let bytes = std::fs::read(path)?;
-            let h = parse_eodf_header(&bytes)?;
-            Ok((h.sequence, bytes, h.width, h.height, h.stride as usize))
-        };
-        let first = read()?.0;
-        for _ in 0..200 {
-            std::thread::sleep(Duration::from_millis(10));
-            let (sequence, bytes, width, height, stride) = read()?;
-            if sequence < first + 4 {
-                continue;
-            }
-            let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-            for y in 0..height as usize {
-                let row = &bytes[EODF_HEADER_SIZE + y * stride..][..width as usize * 4];
-                rgba.extend(row.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2], 255]));
-            }
-            return Ok(DecodedTexture {
-                width,
-                height,
-                levels: 1,
-                format: 0,
-                bits_per_pixel: 32,
-                alpha_kind: "opaque".into(),
-                average_rgb: [0; 3],
-                rgba,
-            });
-        }
-        anyhow::bail!("the game stopped sending pictures")
+        next_photo(self.game.frame_stream_path()).map_err(anyhow::Error::msg)
     }
 }

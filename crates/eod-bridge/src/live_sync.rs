@@ -187,9 +187,17 @@ fn resync_request(environment: &str, entities: &[SceneEntity], removed_retail: &
 }
 
 impl EodSupervisor {
+    /// In somebody else's lobby, whose track is theirs to edit.
+    pub fn is_guest(&self) -> bool {
+        self.lobby.as_ref().is_some_and(|l| !l.is_host())
+    }
+
     /// Sends the whole scene after connecting, then adds the track's own objects to it so each of
     /// them can be edited.
     pub fn sync_whole_scene(&self, studio: &Mutex<StudioState>) -> Result<DeltaSyncReport, String> {
+        if self.is_guest() {
+            return Ok(DeltaSyncReport::default());
+        }
         let lock = || studio.lock().map_err(|_| "studio lock poisoned".to_string());
         let (bundle, whole) = {
             let mut st = lock()?;
@@ -216,7 +224,8 @@ impl EodSupervisor {
 
     /// Sends pending edits of the project at `bundle` to the running game (zero track reload).
     pub fn flush_deltas(&self, bundle: Option<&Path>, deltas: &[LiveDeltaOp]) -> Result<DeltaSyncReport, String> {
-        if deltas.is_empty() {
+        // A guest's track is the host's; only the host edits it.
+        if deltas.is_empty() || self.is_guest() {
             return Ok(DeltaSyncReport::default());
         }
         let link = self.game_link();

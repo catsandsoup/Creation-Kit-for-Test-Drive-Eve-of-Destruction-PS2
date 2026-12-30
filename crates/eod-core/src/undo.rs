@@ -30,6 +30,8 @@ pub(crate) struct UndoHistory {
     redo: Vec<Snapshot>,
     /// A drag or brush stroke in progress: its first change already took the snapshot.
     gesture_open: bool,
+    /// Steps made minus steps taken back; unlike `undo.len()` it does not stop at the limit.
+    mark: u64,
 }
 
 impl StudioState {
@@ -41,7 +43,13 @@ impl StudioState {
         !self.history.redo.is_empty()
     }
 
-    pub(crate) fn gesture_is_open(&self) -> bool {
+    /// Goes up with every step and down with every Undo, so a later state can be compared to now.
+    pub fn undo_mark(&self) -> u64 {
+        self.history.mark
+    }
+
+    /// A drag or brush stroke has begun and not ended.
+    pub fn gesture_is_open(&self) -> bool {
         self.history.gesture_open
     }
 
@@ -96,6 +104,7 @@ impl StudioState {
             self.history.undo.remove(0);
         }
         self.history.undo.push(snap);
+        self.history.mark += 1;
         self.history.redo.clear();
         Ok(())
     }
@@ -115,6 +124,7 @@ impl StudioState {
         }
         if cancel {
             if let Some(prev) = self.history.undo.pop() {
+                self.history.mark -= 1;
                 self.restore(prev);
             }
             return Ok(self.outcome("Cancelled".to_string()));
@@ -130,6 +140,7 @@ impl StudioState {
         self.history.gesture_open = false;
         let prev = self.history.undo.pop().ok_or(StudioError::NothingToUndo)?;
         let current = self.snapshot()?;
+        self.history.mark -= 1;
         self.history.redo.push(current);
         self.restore(prev);
         Ok(self.outcome("Undid last change".to_string()))
@@ -140,6 +151,7 @@ impl StudioState {
         let next = self.history.redo.pop().ok_or(StudioError::NothingToRedo)?;
         let current = self.snapshot()?;
         self.history.undo.push(current);
+        self.history.mark += 1;
         self.restore(next);
         Ok(self.outcome("Redid change".to_string()))
     }

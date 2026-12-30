@@ -17,7 +17,7 @@ pub enum NavigationError {
     Json(#[from] serde_json::Error),
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct NavSplinePoint {
     pub pos: [f32; 3],
     /// Yellow race-area half-width in meters.

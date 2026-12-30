@@ -201,7 +201,7 @@ fn check(s: &mut Session, port: u16) -> Result<serde_json::Value> {
     let under = s.canvas(CanvasOp::Hover { u: 0.5, v: 0.5 })?.target.context("nothing under the cursor")?;
     ensure!(under.is_ground && under.name.is_some(), "the cursor does not name the ground piece: {under:?}");
 
-    let place = s.canvas(CanvasOp::PlaceAt { u: 0.5, v: 0.5 })?.pos.context("no landing spot")?;
+    let place = s.canvas(CanvasOp::PlaceAt { u: 0.5, v: 0.5, asset_key: None })?.pos.context("no landing spot")?;
     let placed = s.edit(spawn(PROP, place))?;
     ensure!((placed.applied_count, placed.failed_count) == (1, 0), "placing failed: {:?}", placed.problems);
     let id = s.studio.lock().expect("studio lock").scene().and_then(|sc| sc.entities.last().map(|e| e.id)).context("no entity")?;

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_BATCH_SPAWN_COUNT: usize = 10_000;
 
 /// Single item in `StudioCommand::BatchSpawnEntities`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BatchSpawnItem {
     pub name: String,
     pub kind: EntityKind,

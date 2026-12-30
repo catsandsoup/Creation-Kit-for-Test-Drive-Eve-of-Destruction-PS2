@@ -1,8 +1,6 @@
 //! Pure-Rust `.tex` decoder (4/8-bit swizzled/linear indexed, RGB555, RGBA32) and PNG writer.
 
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::BufWriter;
 use std::path::Path;
 use thiserror::Error;
 
@@ -182,6 +180,11 @@ pub fn write_png_thumbnail(
     max_dim: u32,
     out_path: &Path,
 ) -> Result<(), TexError> {
+    std::fs::write(out_path, png_bytes(tex, max_dim)?).map_err(|e| TexError::Png(e.to_string()))
+}
+
+/// The picture as a PNG no wider or higher than `max_dim`.
+pub fn png_bytes(tex: &DecodedTexture, max_dim: u32) -> Result<Vec<u8>, TexError> {
     let (dst_w, dst_h, pixels) = if tex.width <= max_dim && tex.height <= max_dim {
         (tex.width, tex.height, tex.rgba.clone())
     } else {
@@ -191,8 +194,8 @@ pub fn write_png_thumbnail(
         (dw, dh, downsample_rgba_box(&tex.rgba, tex.width, tex.height, dw, dh))
     };
 
-    let file = File::create(out_path).map_err(|e| TexError::Png(e.to_string()))?;
-    let mut encoder = png::Encoder::new(BufWriter::new(file), dst_w, dst_h);
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, dst_w, dst_h);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder
@@ -200,7 +203,9 @@ pub fn write_png_thumbnail(
         .map_err(|e| TexError::Png(e.to_string()))?;
     writer
         .write_image_data(&pixels)
-        .map_err(|e| TexError::Png(e.to_string()))
+        .map_err(|e| TexError::Png(e.to_string()))?;
+    drop(writer);
+    Ok(out)
 }
 
 pub fn downsample_rgba_box(

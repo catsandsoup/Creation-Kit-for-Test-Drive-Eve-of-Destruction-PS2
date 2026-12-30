@@ -82,9 +82,11 @@ struct LiveSessionStatus: Decodable, Sendable, Equatable {
     let cameraPos: [Float]?
     let stderrTail: [String]
     let lastError: String?
+    /// The online lobby the game is in, if any.
+    let lobby: LobbyStatus?
 
     enum CodingKeys: String, CodingKey {
-        case connected, crashed, port, surface, fps
+        case connected, crashed, port, surface, fps, lobby
         case processRunning = "process_running"
         case exitCode = "exit_code"
         case simMode = "sim_mode"

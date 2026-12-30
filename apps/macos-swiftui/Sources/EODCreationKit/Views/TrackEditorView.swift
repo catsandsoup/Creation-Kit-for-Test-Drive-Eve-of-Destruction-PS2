@@ -7,8 +7,6 @@ struct TrackEditorView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showLobbyPopover: Bool = false
     @State private var showAIPopover: Bool = false
-    @State private var showAISidePane: Bool = false
-    @State private var aiProvider: AIAgentProviderChoice = .antigravity
 
     var body: some View {
         NavigationSplitView {
@@ -32,12 +30,12 @@ struct TrackEditorView: View {
                     }
                 }
 
-                if showAISidePane {
+                if model.assistant.paneShown {
                     Divider()
                     AIAssistantSidePane(
-                        model: model,
-                        provider: $aiProvider,
-                        isPresented: $showAISidePane
+                        assistant: model.assistant,
+                        selected: model.selectedEntityId,
+                        selectedName: model.selectedEntity?.name
                     )
                 }
             }
@@ -52,6 +50,7 @@ struct TrackEditorView: View {
         .onAppear {
             model.startEditorKeys()
             model.startLivePolling()
+            model.startAssistant()
             Task { await model.connectOrLaunchLiveEod() }
         }
         .onDisappear { model.stopEditorKeys() }
@@ -139,7 +138,7 @@ struct TrackEditorView: View {
                 .popover(isPresented: $showLobbyPopover, arrowEdge: .bottom) {
                     LobbyPopoverView(model: model, chaosCount: scene.chaosCount)
                 }
-                .help("Host live Director-vs-Driver Lobby")
+                .help("Edit the track while friends race on it")
 
                 Button {
                     showAIPopover.toggle()
@@ -148,12 +147,12 @@ struct TrackEditorView: View {
                 }
                 .popover(isPresented: $showAIPopover, arrowEdge: .bottom) {
                     AIQuickPromptPopover(
-                        model: model,
-                        provider: $aiProvider,
-                        showSidePane: $showAISidePane
+                        assistant: model.assistant,
+                        selected: model.selectedEntityId,
+                        isPresented: $showAIPopover
                     )
                 }
-                .help("AI Track Assistant (Antigravity / Claude / Codex)")
+                .help("Ask an assistant to change the track")
 
                 Button {
                     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {

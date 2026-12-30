@@ -1,11 +1,13 @@
 //! Headless CLI proving 100% of `StudioCommand`s execute with zero GUI/GPU dependencies.
 
+mod agent_check;
 mod library_check;
 mod live_delta_cli;
 mod live_edit_smoke;
 mod live_car_check;
 mod live_ground_check;
 mod live_track_check;
+mod lobby_check;
 
 use anyhow::{bail, Context, Result};
 use eod_bridge::{
@@ -40,8 +42,8 @@ fn main() -> Result<()> {
         "search-assets" => cmd_search_assets(&args[1..]),
         "spawn" => cmd_spawn(&args[1..]),
         "batch-spawn" => live_delta_cli::cmd_batch_spawn(&args[1..]),
-        "lobby-smoke" => live_delta_cli::cmd_lobby_smoke(&args[1..]),
-        "agent-smoke" => live_delta_cli::cmd_agent_smoke(&args[1..]),
+        "lobby-check" => lobby_check::cmd_lobby_check(&args[1..]),
+        "agent-check" => agent_check::cmd_agent_check(&args[1..]),
         "plugin-smoke" => live_delta_cli::cmd_plugin_smoke(&args[1..]),
         "scene-status" => cmd_scene_status(&args[1..]),
         "live-ping" => cmd_live_ping(&args[1..]),
@@ -78,6 +80,7 @@ fn print_usage() {
          \x20 live-edit-smoke --dir <empty dir> --port <n>   (EOD_BIN=<game>) edits a running game and checks the result\n\
          \x20 live-track-check --dir <empty dir> --port <n> [--kinds <list>]   the same for the track's own objects\n\
          \x20 live-ground-check --dir <empty dir> --port <n> [--photos <dir>]   the same for terrain, plants, lines and roads\n\
+         \x20 lobby-check    --dir <empty dir> --port <n>   hosts and joins an online race with two games on this computer\n\
          \x20 library-check  --dir <empty dir> --port <n> [--every <n>] [--find <text>] [--photos <dir>]"
     );
 }

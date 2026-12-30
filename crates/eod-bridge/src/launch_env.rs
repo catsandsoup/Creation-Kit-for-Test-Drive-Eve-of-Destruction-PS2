@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub(crate) fn inject_macos_vulkan_env(cmd: &mut Command, bin_path: &Path) {
@@ -54,13 +55,19 @@ pub(crate) fn inject_macos_vulkan_env(cmd: &mut Command, bin_path: &Path) {
     let _ = (cmd, bin_path);
 }
 
+/// Names the files of one game: a program may run several.
+pub(crate) fn session_name() -> String {
+    static GAMES: AtomicU32 = AtomicU32::new(0);
+    format!("{}_{}", std::process::id(), GAMES.fetch_add(1, Ordering::Relaxed))
+}
+
 /// Pictures of sessions that ended without cleaning up. A running game writes its file all the time.
 pub(crate) fn remove_old_pictures(dir: &Path, now: SystemTime) {
     const UNUSED: Duration = Duration::from_secs(24 * 3600);
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let ours = name.strip_prefix("live_frame_").and_then(|n| n.strip_suffix(".shm"));
-        if !ours.is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())) {
+        if !ours.is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit() || b == b'_')) {
             continue;
         }
         let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| now.duration_since(t).ok());
@@ -104,8 +111,12 @@ pub(crate) fn resolve_working_dir(bin_path: &Path, exe_path: &Path) -> PathBuf {
 pub(crate) fn direct_start(environment: &str) -> String {
     let env = environment.trim().to_ascii_uppercase();
     let track = if env.is_empty() { "EMPTYT_1" } else { env.as_str() };
-    let event = if track == "HOMEBASE" { "Demolition Derby" } else { "No-Rules Race" };
-    format!("mode=action;track={track};event={event};car=1;paint=0;ai=8;humans=1")
+    format!("mode=action;track={track};event={};car=1;paint=0;ai=8;humans=1", event_for(track))
+}
+
+/// The kind of race a track is opened with.
+pub(crate) fn event_for(track: &str) -> &'static str {
+    if track == "HOMEBASE" { "Demolition Derby" } else { "No-Rules Race" }
 }
 
 #[cfg(test)]
@@ -116,7 +127,7 @@ mod tests {
     fn only_old_pictures_of_the_kit_are_removed() {
         let dir = std::env::temp_dir().join(format!("eod_old_pictures_{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        let names = ["live_frame_12.shm", "live_frame_notes.shm", "game_path.txt"];
+        let names = ["live_frame_12_0.shm", "live_frame_notes.shm", "game_path.txt"];
         for n in names {
             fs::write(dir.join(n), b"x").unwrap();
         }

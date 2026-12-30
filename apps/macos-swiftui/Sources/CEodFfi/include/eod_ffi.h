@@ -14,6 +14,7 @@ char *eod_studio_query_json(StudioHandle *handle, const char *query_json);
 char *eod_studio_live_json(StudioHandle *handle, const char *req_json);
 char *eod_studio_overlay_json(StudioHandle *handle, const char *req_json);
 char *eod_studio_canvas_json(StudioHandle *handle, const char *op_json);
+char *eod_studio_agent_json(StudioHandle *handle, const char *op_json);
 void eod_string_free(char *ptr);
 
 #ifdef __cplusplus

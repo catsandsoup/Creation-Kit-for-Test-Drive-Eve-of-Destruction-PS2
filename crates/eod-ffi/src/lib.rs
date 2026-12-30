@@ -2,18 +2,20 @@
 //!
 //! Zero business logic lives in this crate — every call delegates directly to `eod-core`.
 
-use eod_bridge::{Canvas, CanvasOp, EodSupervisor, FreecamHandle, GameLink, SimMode};
+use eod_bridge::{AgentChat, AgentDesk, AgentOp, Canvas, CanvasOp, EodSupervisor, FreecamHandle, GameLink, LobbyOp, SimMode};
 use eod_core::{execute_query, picture_query, StudioCommand, StudioQuery, StudioQueryResponse, StudioState};
 use eod_viewport::{build_overlay_frame, FreecamPose};
 use serde::{Deserialize, Serialize};
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// Opaque thread-safe handle owned by the native UI shell.
 pub struct StudioHandle {
-    state: Mutex<StudioState>,
-    supervisor: Mutex<EodSupervisor>,
+    /// First, so that a working assistant is stopped before anything it uses goes away.
+    agent: AgentChat,
+    state: Arc<Mutex<StudioState>>,
+    supervisor: Arc<Mutex<EodSupervisor>>,
     freecam: FreecamHandle,
     game: GameLink,
     canvas: Canvas,
@@ -41,6 +43,7 @@ enum LiveBridgeOp {
     InspectClick { x: i32, y: i32 },
     PollStatus,
     Stop,
+    Lobby { request: LobbyOp },
 }
 
 fn default_true() -> bool {
@@ -71,9 +74,12 @@ pub extern "C" fn eod_studio_new() -> *mut StudioHandle {
     let sup = EodSupervisor::default();
     let freecam = sup.freecam_handle();
     let game = sup.game_link();
+    let state = Arc::new(Mutex::new(StudioState::new()));
+    let supervisor = Arc::new(Mutex::new(sup));
     Box::into_raw(Box::new(StudioHandle {
-        state: Mutex::new(StudioState::new()),
-        supervisor: Mutex::new(sup),
+        agent: AgentChat::new(AgentDesk::new(Arc::clone(&state), Arc::clone(&supervisor))),
+        state,
+        supervisor,
         freecam,
         game,
         canvas: Canvas::default(),
@@ -233,6 +239,7 @@ pub unsafe extern "C" fn eod_studio_live_json(
             Ok(val) => return to_c_json(FfiEnvelope { ok: true, data: Some(val), error: None }),
             Err(e) => return to_c_json(err_envelope(&e)),
         },
+        LiveBridgeOp::Lobby { request } => sup.run_lobby(request, &environment),
         LiveBridgeOp::PollStatus => Ok(sup.poll_status()),
         LiveBridgeOp::Stop => {
             sup.stop();
@@ -299,6 +306,26 @@ pub unsafe extern "C" fn eod_studio_canvas_json(
         .and_then(|raw| serde_json::from_str::<CanvasOp>(raw).map_err(|e| format!("invalid CanvasOp JSON: {e}")));
     match op.and_then(|op| h.canvas.run(op, &h.state, &h.game)) {
         Ok(reply) => to_c_json(FfiEnvelope { ok: true, data: Some(reply), error: None }),
+        Err(e) => to_c_json(err_envelope(&e)),
+    }
+}
+
+/// Runs one action of the assistant chat.
+///
+/// # Safety
+/// `handle` must be valid and `op_json` must be a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn eod_studio_agent_json(
+    handle: *mut StudioHandle,
+    op_json: *const c_char,
+) -> *mut c_char {
+    let Some(h) = handle.as_ref() else {
+        return to_c_json(err_envelope("null StudioHandle"));
+    };
+    let op = cstr_to_str(op_json)
+        .and_then(|raw| serde_json::from_str::<AgentOp>(raw).map_err(|e| format!("invalid AgentOp JSON: {e}")));
+    match op.and_then(|op| h.agent.run(op)) {
+        Ok(status) => to_c_json(FfiEnvelope { ok: true, data: Some(status), error: None }),
         Err(e) => to_c_json(err_envelope(&e)),
     }
 }

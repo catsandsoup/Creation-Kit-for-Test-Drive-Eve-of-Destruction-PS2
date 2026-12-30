@@ -2,14 +2,13 @@
 
 use anyhow::{bail, Result};
 use eod_bridge::{
-    flush_deltas_over_client, register_mcp_server_config, send_studio_agent_request,
-    DirectorLobbyHost, DriverLobbyClient, LiveLinkClient, LobbyConfig, StudioAgentSocketServer,
-    DEFAULT_LIVE_PORT,
+    flush_deltas_over_client,
+    LiveLinkClient, DEFAULT_LIVE_PORT,
 };
-use eod_core::{BatchSpawnItem, LiveDeltaOp, StudioCommand, StudioState};
-use eod_formats::{compose_affine_mat4, EntityKind, EntityLayer, SceneEntity};
+use eod_core::{BatchSpawnItem, StudioCommand, StudioState};
+use eod_formats::{compose_affine_mat4, EntityKind, EntityLayer};
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub fn cmd_batch_spawn(args: &[String]) -> Result<()> {
     let bundle = PathBuf::from(require_flag(args, "--bundle")?);
@@ -64,106 +63,6 @@ fn opt_flag(args: &[String], flag: &str) -> Option<String> {
 
 fn require_flag(args: &[String], flag: &str) -> Result<String> {
     opt_flag(args, flag).ok_or_else(|| anyhow::anyhow!("missing required flag `{flag}`"))
-}
-
-/// Real loopback smoke test for `EOD-LIVE-MP-01` Director-vs-Driver lobby.
-pub fn cmd_lobby_smoke(_args: &[String]) -> Result<()> {
-    let t0 = Instant::now();
-    let host = DirectorLobbyHost::start(
-        "127.0.0.1:0",
-        LobbyConfig {
-            host_name: "Director".into(),
-            track_name: "Afton Live".into(),
-            join_code: "EOD-QA".into(),
-            max_drivers: 4,
-            target_grid_size: 8,
-        },
-    )?;
-    host.register_asset_hash("sha256:qa_ramp_01");
-    let mut d1 = DriverLobbyClient::join(host.addr(), "EOD-QA", "DriverA", 0)?;
-    host.broadcast_delta(LiveDeltaOp::EntitySpawn {
-        entity: SceneEntity {
-            id: 1,
-            name: "LiveRamp".into(),
-            kind: EntityKind::AssetProp,
-            layer: EntityLayer::Chaos,
-            visible: true,
-            frozen: false,
-            retail_object: None,
-            asset_key: Some("obj::ramp".into()),
-            transform: compose_affine_mat4([5.0, 0.0, 5.0], [0.0; 3], [1.0; 3], [0.0; 3]),
-        },
-    })?;
-    let (_seq, _ev) = d1.recv_delta(Duration::from_secs(2))?;
-    let mut d2 = DriverLobbyClient::join(host.addr(), "EOD-QA", "LateDriverB", 0)?;
-    host.broadcast_clean_chaos()?;
-    let (_, c1) = d1.recv_delta(Duration::from_secs(2))?;
-    let (_, c2) = d2.recv_delta(Duration::from_secs(2))?;
-    let snap = host.snapshot();
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&serde_json::json!({
-            "ok": c1 == LiveDeltaOp::ChaosClean && c2 == LiveDeltaOp::ChaosClean,
-            "connected_drivers": snap.connected_drivers,
-            "ai_backfill_count": snap.ai_backfill_count,
-            "late_joiner_synced_deltas": d2.initial_deltas.len(),
-            "active_chaos_count": snap.active_chaos_count,
-            "elapsed_ms": t0.elapsed().as_secs_f64() * 1000.0
-        }))?
-    );
-    Ok(())
-}
-
-/// Real Unix socket & `.bak`-safe MCP registration smoke test for `PLAT-AGENT-01`.
-pub fn cmd_agent_smoke(args: &[String]) -> Result<()> {
-    let dir = PathBuf::from(require_flag(args, "--dir")?);
-    let sock = dir.join("studio.sock");
-    let mcp_cfg = dir.join("mcp_config.json");
-    std::fs::write(&mcp_cfg, r#"{"mcpServers":{}}"#)?;
-
-    let mut studio = StudioState::new();
-    studio.dispatch(StudioCommand::CreateProject {
-        parent_dir: dir.clone(),
-        project_name: "AgentSmoke".into(),
-        description: String::new(),
-        author: "QA".into(),
-        version: "1.0.0".into(),
-        first_track_name: "Track1".into(),
-        game_mode: eod_formats::GameMode::Racing,
-        weather: eod_formats::WeatherPreset::BrightDay,
-        origin: eod_formats::TrackOrigin::Blank {
-            initial_ground_plane: eod_formats::InitialGroundPlanePreset::Km5,
-        },
-    })?;
-    let shared = std::sync::Arc::new(std::sync::Mutex::new(studio));
-    let _srv = StudioAgentSocketServer::start(sock.clone(), std::sync::Arc::clone(&shared))?;
-
-    let t0 = Instant::now();
-    let exec_resp = send_studio_agent_request(
-        &sock,
-        &serde_json::json!({
-            "op": "studio/exec",
-            "command": {
-                "cmd": "spawn_entity",
-                "name": "AgentCone",
-                "kind": "asset_prop",
-                "layer": "chaos",
-                "asset_key": "obj::cone"
-            }
-        }),
-    )?;
-    let rtt_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let reg = register_mcp_server_config(&mcp_cfg, &PathBuf::from("/usr/local/bin/eod-kit-mcp"), &sock)?;
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&serde_json::json!({
-            "ok": exec_resp["ok"].as_bool() == Some(true),
-            "rtt_ms": rtt_ms,
-            "backup_created": reg.backup_path.as_ref().is_some_and(|p| p.exists()),
-            "server_name": reg.server_name,
-        }))?
-    );
-    Ok(())
 }
 
 /// Headless smoke test for `PLAT-PLUGIN-01` (PluginHost + drop-in importer sandbox).

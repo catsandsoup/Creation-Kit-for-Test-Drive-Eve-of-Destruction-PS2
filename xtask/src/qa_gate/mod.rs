@@ -32,7 +32,7 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "eod_live_ground_tools_and_handles_in_the_real_game",
     "eod_live_every_kind_of_track_object_moves_and_goes",
     "eod_live_mp_director_lobby_sync",
-    "plat_agent_socket_mcp_and_bak_registration",
+    "plat_agent_edits_the_real_game_through_its_helper",
     "plat_plugin_host_and_importer_sandbox",
     "macos_bundle_dylib_plist_and_smoke",
     "wf2_view_real_trackpad_mouse_and_key_events",
@@ -171,8 +171,8 @@ pub fn run(root: &Path, args: &[String]) -> Result<()> {
             results.extend(probes_tools::run_live_tool_probes(&cli, &sandbox));
             results.push(probes_live::run_crash_probe(&cli, &sandbox));
             results.push(probes_live::run_library_probe(&cli, &sandbox, release_mode));
-            results.push(probes_live::run_live_mp_lobby_probe(&cli));
-            results.push(probes_live::run_agent_socket_probe(&cli, &sandbox));
+            results.push(probes_tools::run_live_mp_lobby_probe(&cli, &sandbox));
+            results.push(probes_live::run_agent_probe(&cli, &sandbox));
         }
         Err(e) => {
             results.push(ProbeResult::fail(

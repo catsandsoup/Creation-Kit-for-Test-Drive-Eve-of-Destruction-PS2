@@ -70,3 +70,18 @@ fn track_objects(cli: &Path, sandbox: &QaSandbox) -> Result<String> {
     }
     Ok("Real game: scenery, signs, breakable and fixed objects select, move, delete and come back".into())
 }
+
+/// Hosts an online race and joins it from a second game, over a private meeting point on this computer.
+pub fn run_live_mp_lobby_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
+    const ID: &str = "eod_live_mp_director_lobby_sync";
+    if !has_game(cli, sandbox) {
+        return ProbeResult::precondition_missing(ID, "live_viewport", "EOD-LIVE-MP-01", 0, NO_GAME);
+    }
+    timed(ID, "EOD-LIVE-MP-01", || {
+        let val = real_game(cli, sandbox, &["lobby-check"], "live_lobby_probe")?;
+        let ms = |key: &str| val[key].as_u64().with_context(|| format!("no {key} in the result"));
+        let (late, live) = (ms("late_joiner_ms")?, ms("live_edit_ms")?);
+        ensure!(live < 3000, "an edit took {live} ms to reach the friend (limit 3000)");
+        Ok(format!("Two real games: a late friend had every edit after {late} ms, a new object after {live} ms, Clean Chaos kept permanent ones"))
+    })
+}

@@ -1,6 +1,12 @@
 //! Hybrid JSON/binary Live Link client, `eod` process supervisor, and shared viewport frame contract.
 
+pub mod agent_chat;
+pub mod agent_desk;
 pub mod agent_hook;
+mod agent_mcp;
+pub mod agent_register;
+mod agent_run;
+mod agent_tools;
 pub mod agent_socket;
 pub mod canvas;
 mod canvas_drag;
@@ -13,22 +19,23 @@ pub mod input_socket;
 mod launch_env;
 mod live_models;
 pub mod live_cars;
+mod live_ground;
 pub mod live_link;
 pub mod live_sync;
 mod live_terrain;
-pub mod mp_lobby;
-pub mod mp_lobby_client;
+pub mod lobby;
+pub mod photo;
 mod ribbons;
 pub mod supervisor;
 mod tool_marks;
+pub mod transcript;
 pub mod world_query;
 
-pub use agent_hook::{
-    detect_agent_providers, register_mcp_server_config, run_stripped_api_key_subprocess,
-    AgentHookError, AgentProvider, DetectedAgentProvider, McpRegistrationResult,
-    STRIPPED_API_KEY_VARS,
-};
-pub use agent_socket::{send_studio_agent_request, AgentSocketError, StudioAgentSocketServer};
+pub use agent_chat::{AgentChat, AgentOp, AgentStatus, ProviderStatus};
+pub use agent_desk::{AgentDesk, ToolAnswer};
+pub use agent_hook::{assistant_command, find_program, AgentProvider};
+pub use agent_mcp::mcp_reply;
+pub use agent_socket::{call_studio_tool, studio_socket, StudioAgentSocketServer};
 pub use canvas_tools::{CanvasTool, NavPick};
 pub use canvas::{Canvas, CanvasCamera, CanvasOp, CanvasReply, CanvasTarget};
 pub use delta_codec::{
@@ -52,11 +59,9 @@ pub use live_link::{
     SimMode, DEFAULT_LIVE_PORT, MAX_FRAME_BYTES,
 };
 pub use live_sync::{flush_deltas_over_client, DeltaSyncReport};
-pub use mp_lobby::{
-    DirectorLobbyHost, DriverPingMarker, LobbyConfig, LobbyDeltaEntry, LobbyError, LobbyMember,
-    LobbyRole, LobbySnapshot,
-};
-pub use mp_lobby_client::DriverLobbyClient;
+pub use lobby::{LobbyOp, LobbyPlayer, LobbyStage, LobbyStatus};
+pub use photo::next_photo;
+pub use transcript::{ChatItem, Who};
 pub use supervisor::{EodSupervisor, LiveSessionStatus};
 pub use world_query::{
     game_view, ground_heights, pick_world, preview_asset, show_marks, track_objects, CameraLens, GameLink, GameView,
