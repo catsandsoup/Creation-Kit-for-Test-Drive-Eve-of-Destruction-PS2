@@ -5,6 +5,7 @@
 
 use crate::track_objects::TrackObjectInfo;
 use crate::live_delta::BatchSpawnItem;
+use crate::path_ops::{NewPath, PathEdit, PathRef};
 use crate::terrain_ops::{CoreTerrainBrush, CoreTerrainSculpt};
 use crate::viewport_state::{
     GizmoSpace, SelectionDisplayMode, ViewportProjection, ViewportTool,
@@ -229,6 +230,10 @@ pub enum StudioCommand {
         target_y: Option<f32>,
         #[serde(default)]
         ramp_end: Option<[f32; 3]>,
+        /// How high the ground is now at every corner of `CellRect::around` the brush, row by row.
+        /// With it, Flatten, Smooth and Ramp shape the ground one sees, not just earlier edits.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        ground: Vec<Option<f32>>,
     },
     /// ledger: WF2-TERRAIN-01
     SetTerrainHole {
@@ -283,11 +288,32 @@ pub enum StudioCommand {
         min_scale: f32,
         #[serde(default = "default_max_scale")]
         max_scale: f32,
+        /// Height and steepness in degrees at each of `foliage_spots`, `None` where there is no ground.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        ground: Vec<Option<[f32; 2]>>,
+        /// Plants keep the distance of this density, when a resting brush sows a few at a time.
+        #[serde(default)]
+        spacing: Option<f32>,
     },
     /// ledger: WF2-FOLIAGE-01
     EraseFoliageStroke { x: f32, z: f32, radius_m: f32 },
     /// ledger: WF2-FOLIAGE-01
+    SetFoliageHeights { heights: Vec<(usize, f32)> },
+    /// ledger: WF2-FOLIAGE-01
     ClearFoliage,
+    /// Also draws and bends markings and race routes.
+    /// ledger: WF2-SPLINE-01
+    StartPath { path: NewPath, pos: [f32; 3] },
+    /// Also draws and bends markings and race routes.
+    /// ledger: WF2-SPLINE-01
+    EditPath { path: PathRef, change: PathEdit },
+    /// Also draws and bends markings and race routes.
+    /// ledger: WF2-SPLINE-01
+    DeletePath { path: PathRef },
+    /// ledger: WF2-NAV-01
+    ToggleNavCheckpoint { index: usize },
+    /// ledger: WF2-NAV-01
+    DeleteNavObstacle { obstacle_id: u64 },
     /// ledger: WF2-NAV-01
     SetNavMainRoute {
         closed: bool,
@@ -316,6 +342,23 @@ pub enum StudioCommand {
         width_m: f32,
         conformation: RoadConformationMode,
         points: Vec<[f32; 3]>,
+        #[serde(default)]
+        road: bool,
+    },
+    /// ledger: WF2-SPLINE-01
+    SetSplineRoad {
+        spline_id: u64,
+        road: bool,
+        conformation: RoadConformationMode,
+        #[serde(default)]
+        material_key: Option<String>,
+    },
+    /// ledger: WF2-SPLINE-01
+    FitGroundToSpline {
+        spline_id: u64,
+        /// How high the ground is now at each of `road_corners`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        ground: Vec<Option<f32>>,
     },
     /// ledger: WF2-SPLINE-01
     PlaceObjectsAlongSpline {
@@ -325,6 +368,9 @@ pub enum StudioCommand {
         #[serde(default)]
         lateral_offset_m: f32,
         layer: EntityLayer,
+        /// How high the ground is at each of `spline_spots`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        ground: Vec<Option<f32>>,
     },
     /// ledger: WF2-IMPORT-01
     ImportCustomModel {

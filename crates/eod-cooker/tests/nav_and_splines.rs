@@ -61,6 +61,8 @@ fn negative_nav_reports_sharp_hairpin_and_rejects_degenerate() {
 fn spline_conformation_object_placer_and_bend_under_150ms() {
     let mut terrain = TerrainDeltaFile::empty(64, 200.0);
     let tunnel = GenericSpline {
+        road: true,
+        material_key: None,
         id: 1,
         name: "Mountain Tunnel".into(),
         closed: false,
@@ -85,6 +87,8 @@ fn spline_conformation_object_placer_and_bend_under_150ms() {
 #[test]
 fn negative_spline_rejects_zero_length_and_invalid_spacing() {
     let degen = GenericSpline {
+        road: true,
+        material_key: None,
         id: 1,
         name: "Bad".into(),
         closed: false,

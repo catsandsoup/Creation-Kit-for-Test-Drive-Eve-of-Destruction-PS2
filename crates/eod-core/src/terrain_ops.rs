@@ -3,8 +3,10 @@
 
 use crate::commands::TrackEditMode;
 use crate::state::{CommandOutcome, StudioError, StudioState};
-use eod_formats::{TerrainDeltaFile, TerrainLayerDef};
+use crate::terrain_delta::CellRect;
+use eod_formats::{TerrainDeltaFile, TerrainLayerDef, SURFACE_AUTO};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -66,6 +68,17 @@ impl TerrainSummary {
 }
 
 impl StudioState {
+    /// Runs one edit on the ground inside `area` and queues what it changed for the game.
+    pub(crate) fn edit_terrain(&mut self, area: Option<CellRect>, edit: impl FnOnce(&mut TerrainDeltaFile)) -> Result<(), StudioError> {
+        self.push_undo_snapshot()?;
+        let ground = self.terrain.as_mut().ok_or(StudioError::NoProjectOpen)?;
+        let was = Arc::clone(ground);
+        edit(Arc::make_mut(ground));
+        self.mark_mode_dirty(TrackEditMode::TerrainPaint);
+        self.record_terrain_change(&was, area);
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn exec_paint_terrain(
         &mut self,
@@ -94,63 +107,35 @@ impl StudioState {
                 .surface
                 .to_code()
         };
-        self.push_undo_snapshot()?;
-        let t = self.terrain.as_mut().ok_or(StudioError::NoProjectOpen)?;
-        let n = t.grid_n as i32;
-        let ext = t.extent_m;
-        let cell = (2.0 * ext) / (n as f32);
-        let r_cells = (radius_m / cell).ceil() as i32 + 1;
-        let cx0 = (((x + ext) / cell).floor() as i32).clamp(0, n - 1);
-        let cz0 = (((z + ext) / cell).floor() as i32).clamp(0, n - 1);
-        let snap = (brush == CoreTerrainBrush::Smooth).then(|| t.surface_override.clone());
-        let sr = smooth_size.clamp(1, 8) as i32;
+        let area = self.terrain().and_then(|t| CellRect::around(t, x, z, radius_m)).ok_or_else(outside)?;
         let mut modified = 0usize;
-
-        for cz in (cz0 - r_cells).max(0)..=(cz0 + r_cells).min(n - 1) {
-            for cx in (cx0 - r_cells).max(0)..=(cx0 + r_cells).min(n - 1) {
-                let wx = -ext + (cx as f32 + 0.5) * cell;
-                let wz = -ext + (cz as f32 + 0.5) * cell;
-                let d = ((wx - x).powi(2) + (wz - z).powi(2)).sqrt();
-                if d > radius_m {
-                    continue;
-                }
-                let w = falloff_weight(d, radius_m, opacity, falloff);
-                let idx = (cz * n + cx) as usize;
-                match brush {
-                    CoreTerrainBrush::Circle if w >= 0.25 => {
-                        t.surface_override[idx] = code;
-                        modified += 1;
+        self.edit_terrain(Some(area), |t| {
+            let n = t.grid_n as i32;
+            let snap = (brush == CoreTerrainBrush::Smooth).then(|| t.clone());
+            let sr = smooth_size.clamp(1, 8) as i32;
+            for cz in area.z0 as i32..area.z1 as i32 {
+                for cx in area.x0 as i32..area.x1 as i32 {
+                    let wx = -t.extent_m + (cx as f32 + 0.5) * t.cell_m();
+                    let wz = -t.extent_m + (cz as f32 + 0.5) * t.cell_m();
+                    let d = (wx - x).hypot(wz - z);
+                    if d > radius_m {
+                        continue;
                     }
-                    CoreTerrainBrush::Bitmap => {
-                        let hash = ((cx as u32).wrapping_mul(73856093)
-                            ^ (cz as u32).wrapping_mul(19349663))
-                            & 0xFF;
-                        if (hash as f32 / 255.0) <= w {
-                            t.surface_override[idx] = code;
-                            modified += 1;
+                    let w = falloff_weight(d, radius_m, opacity, falloff);
+                    let idx = (cz * n + cx) as usize;
+                    let changed = match (brush, &snap) {
+                        (CoreTerrainBrush::Smooth, Some(src)) => smooth_cell(t, src, idx, (cx, cz), sr),
+                        (CoreTerrainBrush::Bitmap, _) => {
+                            let noise = ((cx as u32).wrapping_mul(73856093) ^ (cz as u32).wrapping_mul(19349663)) & 0xFF;
+                            noise as f32 / 255.0 <= w && cover_cell(t, idx, code, 1.0)
                         }
-                    }
-                    CoreTerrainBrush::Smooth => {
-                        if let Some(ref src) = snap {
-                            let mut counts = [0u16; 256];
-                            for nz in (cz - sr).max(0)..=(cz + sr).min(n - 1) {
-                                for nx in (cx - sr).max(0)..=(cx + sr).min(n - 1) {
-                                    let c = src[(nz * n + nx) as usize] as usize;
-                                    counts[c] = counts[c].saturating_add(1);
-                                }
-                            }
-                            if let Some((best, _)) = counts.iter().enumerate().max_by_key(|&(_, &c)| c) {
-                                t.surface_override[idx] = best as u8;
-                                modified += 1;
-                            }
-                        }
-                    }
-                    _ => {}
+                        _ => cover_cell(t, idx, code, w),
+                    };
+                    modified += usize::from(changed);
                 }
             }
-        }
-        self.mark_mode_dirty(TrackEditMode::TerrainPaint);
-        Ok(self.outcome(format!("Painted {modified} terrain cells ({brush:?})")))
+        })?;
+        Ok(self.outcome(format!("Painted {modified} m² of ground")))
     }
 
     pub(crate) fn exec_fill_terrain_layer(
@@ -166,11 +151,11 @@ impl StudioState {
             })?;
             (l.surface.to_code(), l.name.clone())
         };
-        self.push_undo_snapshot()?;
-        let t = self.terrain.as_mut().ok_or(StudioError::NoProjectOpen)?;
-        t.surface_override.fill(code);
-        self.mark_mode_dirty(TrackEditMode::TerrainPaint);
-        Ok(self.outcome(format!("Filled terrain with layer `{name}`")))
+        self.edit_terrain(None, |t| {
+            t.surface_override.fill(code);
+            t.paint_strength.fill(255);
+        })?;
+        Ok(self.outcome(format!("Filled the ground with {name}")))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -184,6 +169,7 @@ impl StudioState {
         falloff: f32,
         target_y: Option<f32>,
         ramp_end: Option<[f32; 3]>,
+        ground: Vec<Option<f32>>,
     ) -> Result<CommandOutcome, StudioError> {
         validate_terrain_brush(x, z, radius_m, strength, falloff)?;
         if target_y.is_some_and(|v| !v.is_finite())
@@ -193,65 +179,58 @@ impl StudioState {
                 "target_y and ramp_end must be finite".into(),
             ));
         }
-        self.push_undo_snapshot()?;
-        let t = self.terrain.as_mut().ok_or(StudioError::NoProjectOpen)?;
-        let n = t.grid_n as i32;
-        let stride = n + 1;
-        let ext = t.extent_m;
-        let step = (2.0 * ext) / (n as f32);
-        let r_verts = (radius_m / step).ceil() as i32 + 1;
-        let vx0 = (((x + ext) / step).round() as i32).clamp(0, n);
-        let vz0 = (((z + ext) / step).round() as i32).clamp(0, n);
-        let snap = (tool == CoreTerrainSculpt::Smooth).then(|| t.height_delta.clone());
-        let flat_target = target_y.unwrap_or(t.height_delta[(vz0 * stride + vx0) as usize]);
-        let mut modified = 0usize;
-
-        for vz in (vz0 - r_verts).max(0)..=(vz0 + r_verts).min(n) {
-            for vx in (vx0 - r_verts).max(0)..=(vx0 + r_verts).min(n) {
-                let wx = -ext + (vx as f32) * step;
-                let wz = -ext + (vz as f32) * step;
-                let d = ((wx - x).powi(2) + (wz - z).powi(2)).sqrt();
+        let area = self.terrain().and_then(|t| CellRect::brush(t, x, z, radius_m, ramp_end)).ok_or_else(outside)?;
+        let (wide, high) = ((area.x1 - area.x0 + 1) as usize, (area.z1 - area.z0 + 1) as usize);
+        if !ground.is_empty() && ground.len() != wide * high {
+            return Err(StudioError::InvalidViewportParam("the ground heights do not match the brush".into()));
+        }
+        self.edit_terrain(Some(area), |t| {
+            let spots: Vec<usize> = area.corners(t.grid_n).collect();
+            // Where nothing is known about the track's own ground, only earlier edits count.
+            let now: Vec<f32> = spots
+                .iter()
+                .enumerate()
+                .map(|(i, &c)| ground.get(i).copied().flatten().unwrap_or(t.height_delta[c]))
+                .collect();
+            let at = |v: f32, first: u32, count: usize| {
+                (((v + t.extent_m) / t.cell_m()).round() as i64 - i64::from(first)).clamp(0, count as i64 - 1) as usize
+            };
+            let middle = now[at(z, area.z0, high) * wide + at(x, area.x0, wide)];
+            let level = target_y.unwrap_or(middle);
+            for (i, &c) in spots.iter().enumerate() {
+                let (col, row) = (i % wide, i / wide);
+                let wx = -t.extent_m + (area.x0 as usize + col) as f32 * t.cell_m();
+                let wz = -t.extent_m + (area.z0 as usize + row) as f32 * t.cell_m();
+                let end = ramp_end.filter(|_| tool == CoreTerrainSculpt::Ramp).unwrap_or([x, level, z]);
+                let (rx, rz) = (end[0] - x, end[2] - z);
+                let along = (((wx - x) * rx + (wz - z) * rz) / (rx * rx + rz * rz).max(1e-4)).clamp(0.0, 1.0);
+                let d = (wx - x - rx * along).hypot(wz - z - rz * along);
                 if d > radius_m {
                     continue;
                 }
                 let w = falloff_weight(d, radius_m, 1.0, falloff);
-                let idx = (vz * stride + vx) as usize;
-                match tool {
-                    CoreTerrainSculpt::Raise => t.height_delta[idx] += strength * w,
-                    CoreTerrainSculpt::Lower => t.height_delta[idx] -= strength * w,
-                    CoreTerrainSculpt::Flatten => {
-                        let cur = t.height_delta[idx];
-                        t.height_delta[idx] = cur + (flat_target - cur) * (w * strength.min(1.0));
-                    }
+                let pull = w * strength.min(1.0);
+                t.height_delta[c] += match tool {
+                    CoreTerrainSculpt::Raise => strength * w,
+                    CoreTerrainSculpt::Lower => -strength * w,
+                    CoreTerrainSculpt::Flatten => (level - now[i]) * pull,
                     CoreTerrainSculpt::Smooth => {
-                        if let Some(ref src) = snap {
-                            let (mut sum, mut cnt) = (0.0f32, 0.0f32);
-                            for nz in (vz - 1).max(0)..=(vz + 1).min(n) {
-                                for nx in (vx - 1).max(0)..=(vx + 1).min(n) {
-                                    sum += src[(nz * stride + nx) as usize];
-                                    cnt += 1.0;
-                                }
-                            }
-                            let cur = src[idx];
-                            t.height_delta[idx] =
-                                cur + (sum / cnt.max(1.0) - cur) * (w * strength.min(1.0));
-                        }
+                        let near = (row.saturating_sub(2)..=(row + 2).min(high - 1))
+                            .flat_map(|r| (col.saturating_sub(2)..=(col + 2).min(wide - 1)).map(move |c| r * wide + c));
+                        let (sum, count) = near.fold((0.0, 0.0), |(s, k), j| (s + now[j], k + 1.0));
+                        (sum / count - now[i]) * pull
                     }
-                    CoreTerrainSculpt::Ramp => {
-                        let end = ramp_end.unwrap_or([x + radius_m, flat_target + strength, z]);
-                        let (rx, rz) = (end[0] - x, end[2] - z);
-                        let rlen2 = (rx * rx + rz * rz).max(1e-4);
-                        let frac = (((wx - x) * rx + (wz - z) * rz) / rlen2).clamp(0.0, 1.0);
-                        let desired = flat_target + (end[1] - flat_target) * frac;
-                        let cur = t.height_delta[idx];
-                        t.height_delta[idx] = cur + (desired - cur) * w;
-                    }
-                }
-                modified += 1;
+                    CoreTerrainSculpt::Ramp => (level + (end[1] - level) * along - now[i]) * w,
+                };
             }
-        }
-        self.mark_mode_dirty(TrackEditMode::TerrainPaint);
-        Ok(self.outcome(format!("Sculpted {modified} vertices ({tool:?})")))
+        })?;
+        Ok(self.outcome(match tool {
+            CoreTerrainSculpt::Raise => "Raised the ground",
+            CoreTerrainSculpt::Lower => "Lowered the ground",
+            CoreTerrainSculpt::Smooth => "Smoothed the ground",
+            CoreTerrainSculpt::Flatten => "Flattened the ground",
+            CoreTerrainSculpt::Ramp => "Built a ramp",
+        }.to_string()))
     }
 
     pub(crate) fn exec_set_terrain_hole(
@@ -262,31 +241,68 @@ impl StudioState {
         punch_hole: bool,
     ) -> Result<CommandOutcome, StudioError> {
         validate_terrain_brush(x, z, radius_m, 1.0, 0.0)?;
-        self.push_undo_snapshot()?;
-        let t = self.terrain.as_mut().ok_or(StudioError::NoProjectOpen)?;
-        let n = t.grid_n as i32;
-        let ext = t.extent_m;
-        let cell = (2.0 * ext) / (n as f32);
-        let r_cells = (radius_m / cell).ceil() as i32 + 1;
-        let cx0 = (((x + ext) / cell).floor() as i32).clamp(0, n - 1);
-        let cz0 = (((z + ext) / cell).floor() as i32).clamp(0, n - 1);
-        let mut modified = 0usize;
-        for cz in (cz0 - r_cells).max(0)..=(cz0 + r_cells).min(n - 1) {
-            for cx in (cx0 - r_cells).max(0)..=(cx0 + r_cells).min(n - 1) {
-                let wx = -ext + (cx as f32 + 0.5) * cell;
-                let wz = -ext + (cz as f32 + 0.5) * cell;
-                if ((wx - x).powi(2) + (wz - z).powi(2)).sqrt() <= radius_m {
-                    t.set_hole(cx as u32, cz as u32, punch_hole);
-                    modified += 1;
+        let area = self.terrain().and_then(|t| CellRect::around(t, x, z, radius_m)).ok_or_else(outside)?;
+        self.edit_terrain(Some(area), |t| {
+            for cz in area.z0..area.z1 {
+                for cx in area.x0..area.x1 {
+                    let wx = -t.extent_m + (cx as f32 + 0.5) * t.cell_m();
+                    let wz = -t.extent_m + (cz as f32 + 0.5) * t.cell_m();
+                    if (wx - x).hypot(wz - z) <= radius_m {
+                        t.set_hole(cx, cz, punch_hole);
+                    }
                 }
             }
-        }
-        self.mark_mode_dirty(TrackEditMode::TerrainPaint);
-        Ok(self.outcome(format!(
-            "{} {modified} tunnel hole cells",
-            if punch_hole { "Punched" } else { "Restored" }
-        )))
+        })?;
+        Ok(self.outcome(if punch_hole { "Cut a hole in the ground" } else { "Closed the hole" }.to_string()))
     }
+}
+
+fn outside() -> StudioError {
+    StudioError::InvalidViewportParam("the brush is outside the map".into())
+}
+
+/// Covers one cell with a surface, or takes paint off it with `SURFACE_AUTO`. True when it changed.
+fn cover_cell(t: &mut TerrainDeltaFile, idx: usize, code: u8, weight: f32) -> bool {
+    const FAINT: u8 = 8;
+    let before = (t.surface_override[idx], t.paint_strength[idx]);
+    let want = (weight * 255.0).round().clamp(0.0, 255.0) as u8;
+    let after = match before {
+        (SURFACE_AUTO, _) if code == SURFACE_AUTO || want < FAINT => before,
+        (SURFACE_AUTO, _) => (code, want),
+        (has, s) if code == SURFACE_AUTO => {
+            let left = s.min(255 - want);
+            if left < FAINT { (SURFACE_AUTO, 255) } else { (has, left) }
+        }
+        (has, s) if has == code => (code, s.max(want)),
+        (_, s) if want >= 128 => (code, s.max(want)),
+        _ => before,
+    };
+    (t.surface_override[idx], t.paint_strength[idx]) = after;
+    after != before
+}
+
+/// Gives a cell the surface most of its neighbours have, and their average strength.
+fn smooth_cell(t: &mut TerrainDeltaFile, src: &TerrainDeltaFile, idx: usize, (cx, cz): (i32, i32), reach: i32) -> bool {
+    let n = src.grid_n as i32;
+    let mut counts = [0u32; 256];
+    let (mut strength, mut cells) = (0u32, 0u32);
+    for nz in (cz - reach).max(0)..=(cz + reach).min(n - 1) {
+        for nx in (cx - reach).max(0)..=(cx + reach).min(n - 1) {
+            let c = (nz * n + nx) as usize;
+            counts[src.surface_override[c] as usize] += 1;
+            strength += if src.surface_override[c] == SURFACE_AUTO { 0 } else { u32::from(src.paint_strength[c]) };
+            cells += 1;
+        }
+    }
+    let painted = (0..=254u8).max_by_key(|&s| counts[s as usize]).filter(|&s| counts[s as usize] > 0);
+    let average = (strength / cells.max(1)) as u8;
+    let after = match painted {
+        Some(s) if average >= 8 => (s, average),
+        _ => (SURFACE_AUTO, 255),
+    };
+    let before = std::mem::replace(&mut t.surface_override[idx], after.0);
+    let was = std::mem::replace(&mut t.paint_strength[idx], after.1);
+    (before, was) != after
 }
 
 fn validate_terrain_brush(

@@ -13,6 +13,7 @@ use eod_formats::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -84,9 +85,9 @@ pub struct StudioState {
     pub(crate) bundle_dir: Option<PathBuf>,
     pub(crate) project: Option<EodProjectFile>,
     pub(crate) scene: Option<TrackSceneFile>,
-    pub(crate) terrain: Option<TerrainDeltaFile>,
+    pub(crate) terrain: Option<Arc<TerrainDeltaFile>>,
     pub(crate) decals: DecalContainerFile,
-    pub(crate) foliage: FoliagePainterFile,
+    pub(crate) foliage: Arc<FoliagePainterFile>,
     pub(crate) navigation: NavigationFile,
     pub(crate) splines: SplineFile,
     pub(crate) catalog: Option<UniversalCatalog>,
@@ -108,7 +109,7 @@ impl Default for StudioState {
             scene: None,
             terrain: None,
             decals: DecalContainerFile::default(),
-            foliage: FoliagePainterFile::default(),
+            foliage: Arc::default(),
             navigation: NavigationFile::default(),
             splines: SplineFile::default(),
             catalog: None,
@@ -142,7 +143,7 @@ impl StudioState {
     }
 
     pub fn terrain(&self) -> Option<&TerrainDeltaFile> {
-        self.terrain.as_ref()
+        self.terrain.as_deref()
     }
 
     pub fn decals(&self) -> &DecalContainerFile {
@@ -337,8 +338,8 @@ impl StudioState {
                 self.exec_paint_terrain(brush, layer_index, x, z, radius_m, opacity, falloff, smooth_size)
             }
             StudioCommand::FillTerrainLayer { layer_index } => self.exec_fill_terrain_layer(layer_index),
-            StudioCommand::SculptTerrainStroke { tool, x, z, radius_m, strength, falloff, target_y, ramp_end } => {
-                self.exec_sculpt_terrain(tool, x, z, radius_m, strength, falloff, target_y, ramp_end)
+            StudioCommand::SculptTerrainStroke { tool, x, z, radius_m, strength, falloff, target_y, ramp_end, ground } => {
+                self.exec_sculpt_terrain(tool, x, z, radius_m, strength, falloff, target_y, ramp_end, ground)
             }
             StudioCommand::SetTerrainHole { x, z, radius_m, punch_hole } => {
                 self.exec_set_terrain_hole(x, z, radius_m, punch_hole)
@@ -351,11 +352,21 @@ impl StudioState {
             }
             StudioCommand::DeleteTerrainDecal { decal_id } => self.exec_delete_terrain_decal(decal_id),
             StudioCommand::AddDecalGroup { name } => self.exec_add_decal_group(name),
-            StudioCommand::PaintFoliageStroke { asset_key, x, z, radius_m, density, seed, max_slope_deg, min_scale, max_scale } => {
-                self.exec_paint_foliage_stroke(asset_key, x, z, radius_m, density, seed, max_slope_deg, min_scale, max_scale)
+            StudioCommand::PaintFoliageStroke { asset_key, x, z, radius_m, density, seed, max_slope_deg, min_scale, max_scale, ground, spacing } => {
+                self.exec_paint_foliage_stroke(asset_key, x, z, radius_m, density, seed, max_slope_deg, min_scale, max_scale, ground, spacing)
             }
             StudioCommand::EraseFoliageStroke { x, z, radius_m } => self.exec_erase_foliage_stroke(x, z, radius_m),
+            StudioCommand::SetFoliageHeights { heights } => self.exec_set_foliage_heights(heights),
             StudioCommand::ClearFoliage => self.exec_clear_foliage(),
+            StudioCommand::StartPath { path, pos } => self.exec_start_path(path, pos),
+            StudioCommand::EditPath { path, change } => self.exec_edit_path(path, change),
+            StudioCommand::DeletePath { path } => self.exec_delete_path(path),
+            StudioCommand::ToggleNavCheckpoint { index } => self.exec_toggle_nav_checkpoint(index),
+            StudioCommand::DeleteNavObstacle { obstacle_id } => self.exec_delete_nav_obstacle(obstacle_id),
+            StudioCommand::SetSplineRoad { spline_id, road, conformation, material_key } => {
+                self.exec_set_spline_road(spline_id, road, conformation, material_key)
+            }
+            StudioCommand::FitGroundToSpline { spline_id, ground } => self.exec_fit_ground_to_spline(spline_id, ground),
             StudioCommand::SetNavMainRoute { closed, points } => self.exec_set_nav_main_route(closed, points),
             StudioCommand::AddNavAltRoute { name, points } => self.exec_add_nav_alt_route(name, points),
             StudioCommand::AddNavCheckpointsEvenly { count } => self.exec_add_nav_checkpoints_evenly(count),
@@ -363,11 +374,11 @@ impl StudioState {
                 self.exec_set_nav_start_and_pit(start_sector_index, pit_point)
             }
             StudioCommand::AddNavObstacle { pos, radius_m } => self.exec_add_nav_obstacle(pos, radius_m),
-            StudioCommand::AddGenericSpline { name, closed, width_m, conformation, points } => {
-                self.exec_add_generic_spline(name, closed, width_m, conformation, points)
+            StudioCommand::AddGenericSpline { name, closed, width_m, conformation, points, road } => {
+                self.exec_add_generic_spline(name, closed, width_m, conformation, points, road)
             }
-            StudioCommand::PlaceObjectsAlongSpline { spline_id, asset_key, spacing_m, lateral_offset_m, layer } => {
-                self.exec_place_objects_along_spline(spline_id, asset_key, spacing_m, lateral_offset_m, layer)
+            StudioCommand::PlaceObjectsAlongSpline { spline_id, asset_key, spacing_m, lateral_offset_m, layer, ground } => {
+                self.exec_place_objects_along_spline(spline_id, asset_key, spacing_m, lateral_offset_m, layer, ground)
             }
             StudioCommand::ImportCustomModel { obj_path, name, layer, position } => {
                 self.exec_import_custom_model(obj_path, name, layer, position)

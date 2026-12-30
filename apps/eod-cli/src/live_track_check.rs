@@ -1,7 +1,7 @@
-//! Part of `live-edit-smoke`: the track's own objects of every kind, near and far, are found by
+//! `live-track-check`: the track's own objects of every kind, near and far, are found by
 //! the cursor, and can be moved, deleted and brought back.
 
-use crate::live_edit_smoke::Session;
+use crate::live_edit_smoke::{run_live, Session};
 use anyhow::{ensure, Context, Result};
 use eod_bridge::set_freecam;
 use eod_core::StudioCommand;
@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::time::Duration;
 
+const KINDS: [&str; 4] = ["scenery", "display", "breakable", "fixed"];
 const PER_GROUP: usize = 6;
 /// How far up a moved object is taken, at least: clear of everything on the track.
 const LIFT_M: f32 = 60.0;
@@ -31,8 +32,15 @@ impl Target {
     }
 }
 
-pub fn check_track_objects(s: &Session, port: u16) -> Result<Value> {
-    let car = s.game.query_race_cars().map_err(anyhow::Error::msg)?.first().context("no cars")?.pos;
+pub fn cmd_live_track_check(args: &[String]) -> Result<()> {
+    let chosen = args.windows(2).find(|w| w[0] == "--kinds").map_or(KINDS.join(","), |w| w[1].clone());
+    let kinds: Vec<&str> = chosen.split(',').collect();
+    ensure!(kinds.iter().all(|k| KINDS.contains(k)), "`--kinds` takes a list of {KINDS:?}");
+    run_live(args, |s, port| check_track_objects(s, port, &kinds))
+}
+
+fn check_track_objects(s: &Session, port: u16, kinds: &[&str]) -> Result<Value> {
+    let car = s.first_car()?;
     let far_from_car = |t: &Target| (t.middle()[0] - car[0]).hypot(t.middle()[2] - car[2]);
     // The game places what drives or flies around only once it has drawn it.
     for (x, z) in [(0.0, -150.0), (150.0, 0.0), (0.0, 150.0), (-150.0, 0.0)] {
@@ -42,7 +50,7 @@ pub fn check_track_objects(s: &Session, port: u16) -> Result<Value> {
         }
     }
     let mut result = json!({});
-    for kind in ["scenery", "display", "breakable"] {
+    for &kind in kinds {
         let mut all = targets(s, kind)?;
         ensure!(!all.is_empty(), "the scene lists no {kind} objects of the track");
         all.sort_by(|a, b| far_from_car(a).total_cmp(&far_from_car(b)));
@@ -90,11 +98,11 @@ fn move_delete_and_restore(s: &Session, port: u16, t: &Target) -> Result<()> {
     };
     applied(s.edit(StudioCommand::SetEntityTransform { entity_id: t.entity_id, transform: lifted })?)?;
     ensure!(find(s, port, &up)?, "it is not where it was moved to");
-    ensure!(!find(s, port, t)?, "it is still found where it was moved from");
+    ensure!(leaves(s, port, t)?, "it is still found where it was moved from");
     applied(s.edit(StudioCommand::Undo)?)?;
     ensure!(find(s, port, t)?, "Undo did not bring it back");
     applied(s.edit(StudioCommand::DeleteEntity { entity_id: t.entity_id })?)?;
-    ensure!(!find(s, port, t)?, "it is still there after deleting it");
+    ensure!(leaves(s, port, t)?, "it is still there after deleting it");
     applied(s.edit(StudioCommand::Undo)?)?;
     ensure!(find(s, port, t)?, "Undo did not bring the deleted object back");
     Ok(())
@@ -134,6 +142,17 @@ fn find(s: &Session, port: u16, t: &Target) -> Result<bool> {
     Ok(false)
 }
 
+/// Physical objects go with the game's next picture, so a busy computer gets a moment.
+fn leaves(s: &Session, port: u16, t: &Target) -> Result<bool> {
+    for _ in 0..3 {
+        if !find(s, port, t)? {
+            return Ok(true);
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    Ok(false)
+}
+
 /// The scene's entities for one kind of track object, where the game has them this moment.
 fn targets(s: &Session, kind: &str) -> Result<Vec<Target>> {
     let reply = {
@@ -146,8 +165,10 @@ fn targets(s: &Session, kind: &str) -> Result<Vec<Target>> {
         entities.iter().filter_map(|e| Some((e.retail_object?.model_offset, e.id))).collect()
     };
     let corner = |o: &Value, key: &str| [0, 1, 2].map(|k| o[key][k].as_f64().unwrap_or(f64::NAN) as f32);
+    // Everything the running race has standing around must be in the list at all.
+    ensure!(reply["unlisted"] == 0, "{} objects of this race cannot be edited", reply["unlisted"]);
     let list = reply["objects"].as_array().context("no object list")?.iter();
-    let ours = list.filter(|o| o["kind"] == kind && o["in_race"] == true && o["placed"] == true);
+    let ours = list.filter(|o| (if o["fixed"] == true { o["fixed"] == (kind == "fixed") } else { o["kind"] == kind }) && o["in_race"] == true && o["placed"] == true);
     let mut out = Vec::new();
     for o in ours {
         let number = o["number"].as_u64().context("no number")? as u32;

@@ -56,6 +56,7 @@ fn terrain_commands_dirty_undo_redo_and_persist_eodtdlt1() {
             falloff: 0.5,
             target_y: None,
             ramp_end: None,
+            ground: Vec::new(),
         })
         .unwrap();
     studio

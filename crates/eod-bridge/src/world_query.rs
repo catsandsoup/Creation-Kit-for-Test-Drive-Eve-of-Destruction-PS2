@@ -1,7 +1,7 @@
 //! Asks the running game what is under the cursor, how high the ground is, and how its camera
 //! projects, so the editor never has to guess (`WF2-VIEW-01`).
 
-use crate::live_link::LiveLinkClient;
+use crate::live_link::{LiveLinkClient, LiveLinkError};
 use eod_core::TrackObjectInfo;
 use eod_formats::Mat4;
 use serde::{Deserialize, Serialize};
@@ -88,6 +88,15 @@ pub struct GroundSamples {
     pub normals: Vec<Option<[f32; 3]>>,
 }
 
+/// The ground under a point of the picture, through everything that stands on it.
+pub fn pick_ground(link: &GameLink, u: f32, v: f32) -> Result<Option<[f32; 3]>, String> {
+    if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v) {
+        return Ok(None);
+    }
+    let reply = ask(link, &json!({"cmd": "world.raycast", "uv": [u, v], "ground": true}), QUERY_TIMEOUT)?;
+    Ok(vec3(reply.get("pos")))
+}
+
 /// What lies under picture position `(u, v)`, both 0 to 1 from the top left. Objects being
 /// dragged go in `ignore` so they do not block the ground behind them.
 pub fn pick_world(link: &GameLink, u: f32, v: f32, ignore: &[u64]) -> Result<WorldHit, String> {
@@ -107,27 +116,55 @@ pub fn pick_world(link: &GameLink, u: f32, v: f32, ignore: &[u64]) -> Result<Wor
     })
 }
 
+/// Points of one question about the ground.
+const GROUND_POINTS: usize = 16_384;
+
 /// Ground heights below `from_y` at each `[x, z]`.
 pub fn ground_heights(link: &GameLink, points: &[[f32; 2]], from_y: f32) -> Result<GroundSamples, String> {
+    let mut client = link.lock().map_err(|_| "live client lock poisoned".to_string())?;
+    sample_ground(&mut client, points, from_y, QUERY_TIMEOUT)?.map_err(|e| e.to_string())
+}
+
+pub(crate) fn ground_heights_on(
+    client: &mut LiveLinkClient,
+    points: &[[f32; 2]],
+    from_y: f32,
+    timeout: Duration,
+) -> Result<Vec<Option<f32>>, LiveLinkError> {
+    // Without an answer from the game a line keeps its own heights.
+    Ok(match sample_ground(client, points, from_y, timeout) {
+        Ok(found) => found?.heights,
+        Err(_) => vec![None; points.len()],
+    })
+}
+
+/// The outer error is the game's answer, the inner one a broken connection.
+fn sample_ground(
+    client: &mut LiveLinkClient,
+    points: &[[f32; 2]],
+    from_y: f32,
+    timeout: Duration,
+) -> Result<Result<GroundSamples, LiveLinkError>, String> {
     if points.iter().flatten().any(|v| !v.is_finite()) || !from_y.is_finite() {
         return Err("ground positions must be real numbers".to_string());
     }
-    let flat: Vec<f32> = points.iter().flatten().copied().collect();
-    let reply = ask(link, &json!({"cmd": "world.ground", "points": flat, "from_y": from_y}), QUERY_TIMEOUT)?;
-    let heights: Vec<Option<f32>> = reply
-        .get("heights")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().map(|h| h.as_f64().map(|h| h as f32)).collect())
-        .unwrap_or_default();
-    if heights.len() != points.len() {
-        return Err("the game answered with the wrong number of heights".to_string());
+    let mut out = GroundSamples::default();
+    for some in points.chunks(GROUND_POINTS) {
+        let flat: Vec<f32> = some.iter().flatten().copied().collect();
+        let request = json!({"cmd": "world.ground", "points": flat, "from_y": from_y, "seen": true});
+        let reply = match client.send_request(&request, timeout.max(QUERY_TIMEOUT)) {
+            Ok(reply) => accepted(reply)?,
+            Err(e) => return Ok(Err(e)),
+        };
+        let list = |key: &str| reply.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
+        let heights = list("heights");
+        if heights.len() != some.len() {
+            return Err("the game answered with the wrong number of heights".to_string());
+        }
+        out.heights.extend(heights.iter().map(|h| h.as_f64().map(|h| h as f32)));
+        out.normals.extend(list("normals").iter().map(|n| vec3(Some(n))));
     }
-    let normals = reply
-        .get("normals")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().map(|n| vec3(Some(n))).collect())
-        .unwrap_or_default();
-    Ok(GroundSamples { heights, normals })
+    Ok(Ok(out))
 }
 
 /// Shows a see-through copy of an asset where it would land. `None` takes it away.
@@ -197,7 +234,10 @@ pub fn game_view(link: &GameLink) -> Result<GameView, String> {
 
 fn ask(link: &GameLink, request: &Value, timeout: Duration) -> Result<Value, String> {
     let mut client = link.lock().map_err(|_| "live client lock poisoned".to_string())?;
-    let reply = client.send_request(request, timeout).map_err(|e| e.to_string())?;
+    accepted(client.send_request(request, timeout).map_err(|e| e.to_string())?)
+}
+
+fn accepted(reply: Value) -> Result<Value, String> {
     if reply.get("ok").and_then(Value::as_bool) == Some(true) {
         return Ok(reply);
     }

@@ -2,7 +2,9 @@
 
 use crate::commands::TrackEditMode;
 use crate::state::{CommandOutcome, StudioError, StudioState};
-use eod_formats::{is_valid_affine_mat4, EntityKind, EntityLayer, Mat4, SceneEntity};
+use crate::groups::{GroupItem, Ribbon};
+use crate::terrain_delta::TerrainPatch;
+use eod_formats::{is_valid_affine_mat4, EntityKind, EntityLayer, Mat4, SceneEntity, TerrainLayerDef};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_BATCH_SPAWN_COUNT: usize = 10_000;
@@ -44,6 +46,27 @@ pub enum LiveDeltaOp {
         entity_id: u64,
     },
     ChaosClean,
+    /// The track's own ground again, and what each painted surface looks like.
+    TerrainReset {
+        grid_n: u32,
+        extent_m: f32,
+        layers: Vec<TerrainLayerDef>,
+    },
+    TerrainPatch {
+        patch: TerrainPatch,
+    },
+    /// Takes away every group.
+    GroupsClear,
+    /// Everything in one group of plants; no items removes the group.
+    GroupSet {
+        group: String,
+        solid: bool,
+        items: Vec<GroupItem>,
+    },
+    RibbonSet {
+        group: String,
+        ribbon: Ribbon,
+    },
     FullResync {
         track_id: String,
         /// Retail archive name of the track the scene belongs to (e.g. `ANOKA`).
@@ -52,6 +75,13 @@ pub enum LiveDeltaOp {
         #[serde(default)]
         removed_retail: Vec<u32>,
     },
+}
+
+impl LiveDeltaOp {
+    /// Ground, plants, markings and roads: what a fresh list of objects does not replace.
+    pub fn is_ground(&self) -> bool {
+        matches!(self, Self::TerrainReset { .. } | Self::TerrainPatch { .. } | Self::GroupsClear | Self::GroupSet { .. } | Self::RibbonSet { .. })
+    }
 }
 
 impl StudioState {
@@ -84,9 +114,19 @@ impl StudioState {
         self.pending_deltas.push(op);
     }
 
+    /// Another project or track: everything the game shows is replaced.
+    pub(crate) fn record_new_track(&mut self) {
+        self.pending_deltas.clear();
+        self.record_full_resync();
+        for op in self.build_ground_deltas() {
+            self.record_delta(op);
+        }
+    }
+
+    /// Every object again. Ground changes that are still waiting stay in line.
     pub(crate) fn record_full_resync(&mut self) {
         if let Some(resync) = self.build_full_resync_delta() {
-            self.pending_deltas.clear();
+            self.pending_deltas.retain(LiveDeltaOp::is_ground);
             self.record_delta(resync);
         }
     }

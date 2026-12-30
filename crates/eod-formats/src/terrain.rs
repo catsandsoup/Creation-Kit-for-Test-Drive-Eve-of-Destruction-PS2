@@ -9,7 +9,9 @@ use thiserror::Error;
 pub const EODTDLT1_MAGIC: [u8; 8] = *b"EODTDLT1";
 pub const TERRAIN_DELTA_FILENAME: &str = "terrain_delta.bin";
 pub const TERRAIN_LAYERS_FILENAME: &str = "terrain_layers.json";
-pub const DEFAULT_TERRAIN_GRID_N: u32 = 128;
+/// One metre a cell, wide enough for every retail track.
+pub const DEFAULT_TERRAIN_GRID_N: u32 = 1024;
+pub const DEFAULT_TERRAIN_EXTENT_M: f32 = 512.0;
 pub const MAX_TERRAIN_GRID_N: u32 = 1024;
 pub const SURFACE_AUTO: u8 = 0xFF;
 
@@ -94,6 +96,23 @@ pub struct TerrainLayerDef {
     pub texture_key: Option<String>,
 }
 
+impl TerrainLayerDef {
+    /// The library texture this layer shows: the chosen one, or a picture of the disc that suits it.
+    pub fn look(&self) -> &str {
+        self.texture_key.as_deref().unwrap_or(match self.surface {
+            TerrainSurface::Asphalt => "tex/RES/TRKEDIT/road.tm0",
+            TerrainSurface::Mud => "tex/TRK/BEMIDJI/mud3.tm0",
+            TerrainSurface::Grass => "tex/TRK/ANOKA/an-grs07.tm0",
+            TerrainSurface::Sand => "tex/TRK/AFTON/dirt01.tm0",
+            TerrainSurface::Gravel => "tex/TRK/KENYON/grav.tm0",
+            TerrainSurface::Rock => "tex/TRK/SPRING_1/rock1.tm0",
+            TerrainSurface::Ice => "tex/TRK/MANKATO/btsice.tex",
+            TerrainSurface::Metal => "tex/TRK/SPRING_1/jpmetal.tm0",
+            TerrainSurface::Auto | TerrainSurface::Dirt => "tex/TRK/HOMEBASE/j-dirt1.tm0",
+        })
+    }
+}
+
 pub fn default_wf2_terrain_layers() -> Vec<TerrainLayerDef> {
     vec![
         TerrainLayerDef {
@@ -141,6 +160,9 @@ pub struct TerrainDeltaFile {
     pub extent_m: f32,
     pub height_delta: Vec<f32>,
     pub surface_override: Vec<u8>,
+    /// How strongly each painted cell covers the track's own ground, 255 for fully.
+    #[serde(default)]
+    pub paint_strength: Vec<u8>,
     pub hole_mask: Vec<u8>,
     pub layers: Vec<TerrainLayerDef>,
 }
@@ -160,9 +182,19 @@ impl TerrainDeltaFile {
             },
             height_delta: vec![0.0; verts],
             surface_override: vec![SURFACE_AUTO; cells],
+            paint_strength: vec![255; cells],
             hole_mask: vec![0u8; hole_bytes],
             layers: default_wf2_terrain_layers(),
         }
+    }
+
+    pub fn cell_m(&self) -> f32 {
+        2.0 * self.extent_m / self.grid_n as f32
+    }
+
+    /// Nothing sculpted, painted or cut out.
+    pub fn is_untouched(&self) -> bool {
+        self.height_delta.iter().all(|h| *h == 0.0) && self.painted_cell_count() == 0 && self.hole_count() == 0
     }
 
     pub fn is_hole(&self, cx: u32, cz: u32) -> bool {
@@ -229,6 +261,11 @@ pub fn encode_eodtdlt1(t: &TerrainDeltaFile) -> Result<Vec<u8>, TerrainError> {
     } else {
         out.resize(out.len() + hole_bytes, 0);
     }
+    if t.paint_strength.len() == cells {
+        out.extend_from_slice(&t.paint_strength);
+    } else {
+        out.resize(out.len() + cells, 255);
+    }
     Ok(out)
 }
 
@@ -270,6 +307,11 @@ pub fn decode_eodtdlt1(bytes: &[u8]) -> Result<TerrainDeltaFile, TerrainError> {
     let surface_override = bytes[off..off + cells].to_vec();
     off += cells;
 
+    let strength_at = base_len + hole_bytes;
+    let paint_strength = match bytes.get(strength_at..strength_at + cells) {
+        Some(b) => b.to_vec(),
+        None => vec![255; cells],
+    };
     let hole_mask = if bytes.len() >= base_len + hole_bytes {
         bytes[off..off + hole_bytes].to_vec()
     } else {
@@ -281,6 +323,7 @@ pub fn decode_eodtdlt1(bytes: &[u8]) -> Result<TerrainDeltaFile, TerrainError> {
         extent_m,
         height_delta,
         surface_override,
+        paint_strength,
         hole_mask,
         layers: default_wf2_terrain_layers(),
     })
@@ -294,9 +337,15 @@ pub fn load_terrain_delta(
     let bin_path = dir.join(TERRAIN_DELTA_FILENAME);
     let mut terrain = if bin_path.exists() {
         let bytes = fs::read(&bin_path)?;
-        decode_eodtdlt1(&bytes)?
+        let found = decode_eodtdlt1(&bytes)?;
+        // Projects made before the finer grid start over on it, unless their ground was edited.
+        if found.grid_n < DEFAULT_TERRAIN_GRID_N && found.is_untouched() {
+            TerrainDeltaFile::empty(DEFAULT_TERRAIN_GRID_N, DEFAULT_TERRAIN_EXTENT_M)
+        } else {
+            found
+        }
     } else {
-        TerrainDeltaFile::empty(DEFAULT_TERRAIN_GRID_N, 500.0)
+        TerrainDeltaFile::empty(DEFAULT_TERRAIN_GRID_N, DEFAULT_TERRAIN_EXTENT_M)
     };
     let layers_path = dir.join(TERRAIN_LAYERS_FILENAME);
     if layers_path.exists() {

@@ -4,6 +4,7 @@ mod library_check;
 mod live_delta_cli;
 mod live_edit_smoke;
 mod live_car_check;
+mod live_ground_check;
 mod live_track_check;
 
 use anyhow::{bail, Context, Result};
@@ -49,6 +50,8 @@ fn main() -> Result<()> {
         "live-smoke" => cmd_live_smoke(&args[1..]),
         "library-check" => library_check::cmd_library_check(&args[1..]),
         "live-edit-smoke" => live_edit_smoke::cmd_live_edit_smoke(&args[1..]),
+        "live-track-check" => live_track_check::cmd_live_track_check(&args[1..]),
+        "live-ground-check" => live_ground_check::cmd_live_ground_check(&args[1..]),
         "-h" | "--help" | "help" => {
             print_usage();
             Ok(())
@@ -73,6 +76,8 @@ fn print_usage() {
          \x20 list-templates [--cache <dir>]\n\
          \x20 search-assets  --tab objects|materials|textures|decals|all [--q <query>] [--category <cat>] [--limit <n>] [--cache <dir>]\n\
          \x20 live-edit-smoke --dir <empty dir> --port <n>   (EOD_BIN=<game>) edits a running game and checks the result\n\
+         \x20 live-track-check --dir <empty dir> --port <n> [--kinds <list>]   the same for the track's own objects\n\
+         \x20 live-ground-check --dir <empty dir> --port <n> [--photos <dir>]   the same for terrain, plants, lines and roads\n\
          \x20 library-check  --dir <empty dir> --port <n> [--every <n>] [--find <text>] [--photos <dir>]"
     );
 }

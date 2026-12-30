@@ -3,6 +3,8 @@
 
 use crate::delta_codec::coalesce_deltas;
 use crate::live_link::{LiveLinkClient, LiveLinkError};
+use crate::live_terrain::{layers_request, patch_requests, patches_at};
+use crate::ribbons::show_ribbon;
 use crate::supervisor::EodSupervisor;
 use crate::world_query::track_objects;
 use eod_core::{LiveDeltaOp, StudioCommand, StudioState};
@@ -86,9 +88,18 @@ pub fn flush_deltas_over_client(
         _ => &[],
     });
     let models = models.filter(|e| e.retail_object.is_none()).filter_map(|e| e.asset_key.as_deref());
+    let looks = ops.iter().flat_map(|op| match op {
+        LiveDeltaOp::TerrainReset { layers, .. } => layers.as_slice(),
+        _ => &[],
+    });
+    let plants = ops.iter().flat_map(|op| match op {
+        LiveDeltaOp::GroupSet { items, .. } => items.as_slice(),
+        _ => &[],
+    });
+    let models = models.chain(looks.map(|l| l.look())).chain(plants.map(|i| i.asset_key.as_str()));
     client.supply_models(models, load_timeout)?;
 
-    for op in &ops {
+    for (i, op) in ops.iter().enumerate() {
         let (request, count, wait) = match op {
             // The game has nothing to show for a folder.
             LiveDeltaOp::EntitySpawn { entity } if !in_game(entity) => continue,
@@ -116,6 +127,29 @@ pub fn flush_deltas_over_client(
                 (json!({"cmd": "entity.delete", "entity_id": entity_id}), 1, timeout)
             }
             LiveDeltaOp::ChaosClean => (json!({"cmd": "chaos.clean"}), 1, timeout),
+            LiveDeltaOp::TerrainReset { grid_n, extent_m, layers } => {
+                let fresh = json!({"cmd": "terrain.new", "n": grid_n, "extent": extent_m});
+                report.record(&client.send_request(&fresh, load_timeout)?, 1);
+                (layers_request(layers, *extent_m), 1, load_timeout)
+            }
+            LiveDeltaOp::TerrainPatch { .. } => {
+                // Neighbours travel together, so a whole map is a handful of messages.
+                if i > 0 && matches!(ops[i - 1], LiveDeltaOp::TerrainPatch { .. }) {
+                    continue;
+                }
+                for (request, count) in patch_requests(&patches_at(&ops[i..])) {
+                    report.record(&client.send_request(&request, load_timeout)?, count);
+                }
+                continue;
+            }
+            LiveDeltaOp::GroupsClear => (json!({"cmd": "group.clear"}), 1, timeout),
+            LiveDeltaOp::GroupSet { group, solid, items } => {
+                (json!({"cmd": "group.set", "group": group, "solid": solid, "items": items}), 1, load_timeout)
+            }
+            LiveDeltaOp::RibbonSet { group, ribbon } => {
+                report.record(&show_ribbon(client, group, ribbon, load_timeout)?, 1);
+                continue;
+            }
             LiveDeltaOp::FullResync { environment, entities, removed_retail, .. } => {
                 (resync_request(environment, entities, removed_retail), 1, load_timeout)
             }
@@ -161,10 +195,13 @@ impl EodSupervisor {
             let mut st = lock()?;
             // The whole scene already contains every waiting edit.
             st.take_pending_deltas();
-            (st.bundle_dir().map(Path::to_path_buf), st.build_full_resync_delta())
+            let whole: Vec<_> = st.build_full_resync_delta().into_iter().chain(st.build_ground_deltas()).collect();
+            (st.bundle_dir().map(Path::to_path_buf), whole)
         };
-        let Some(whole) = whole else { return Ok(DeltaSyncReport::default()) };
-        let report = self.flush_deltas(bundle.as_deref(), &[whole])?;
+        let report = self.flush_deltas(bundle.as_deref(), &whole)?;
+        if whole.is_empty() {
+            return Ok(report);
+        }
         let (environment, objects) = match track_objects(&self.game_link()) {
             Err(why) if why == NO_TRACK_YET => return Ok(DeltaSyncReport { track_loading: true, ..report }),
             found => found?,

@@ -5,11 +5,13 @@
 
 use crate::canvas_marks::{is_barrier, marks};
 use crate::canvas_math::{at, camera, framed, ray_box, slide};
+use crate::canvas_tools::{CanvasTool, Tools};
 use crate::live_sync::{flush_deltas_over_client, DeltaSyncReport};
+use crate::tool_marks::tool_lines;
 use crate::world_query::{
     entity_bounds, game_view, ground_heights, hold_car, pick_world, preview_asset, show_marks, CarHold, GameLink, GameView,
 };
-use eod_core::{align_mat4_up, SelectionDisplayMode, StudioCommand, StudioState, TrackEditMode, ViewportTool};
+use eod_core::{align_mat4_up, PathRef, SelectionDisplayMode, StudioCommand, StudioState, TrackEditMode, ViewportTool};
 use eod_formats::{Mat4, SceneEntity};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -33,8 +35,20 @@ pub enum CanvasOp {
     Select { entity_id: Option<u64> },
     /// The mouse button went down: what would a drag grab?
     Press { u: f32, v: f32 },
-    /// A click without a drag. Clicking the same spot again steps through what lies behind.
-    Click { u: f32, v: f32 },
+    /// A click without a drag. Clicking the same spot again steps through what lies behind. With
+    /// `alt`, a click on a line adds a point there.
+    Click {
+        u: f32,
+        v: f32,
+        #[serde(default)]
+        alt: bool,
+    },
+    /// What the mouse does from now on.
+    Use { tool: CanvasTool },
+    /// Goes on with what `Press` began when it said `tool_held`. Repeated while the mouse rests.
+    ToolDrag { u: f32, v: f32 },
+    /// Removes the chosen point of the line being edited.
+    DeletePoint,
     /// Moves, turns or scales the selection with the active tool.
     Drag {
         entity_id: u64,
@@ -101,6 +115,12 @@ pub struct CanvasReply {
     pub transform: Option<Mat4>,
     pub camera: Option<CanvasCamera>,
     pub sync: Option<DeltaSyncReport>,
+    /// A brush stroke or a point of a line is in the mouse's hand.
+    pub tool_held: bool,
+    /// The line being edited, its chosen point, and whether clicks add to it.
+    pub path: Option<PathRef>,
+    pub point: Option<usize>,
+    pub drawing: bool,
 }
 
 struct Drag {
@@ -111,7 +131,7 @@ struct Drag {
 }
 
 #[derive(Default)]
-struct Inner {
+pub(crate) struct Inner {
     selected: Option<u64>,
     hovered: Option<u64>,
     ruler_spot: Option<[f32; 3]>,
@@ -119,6 +139,7 @@ struct Inner {
     last_click: Option<((f32, f32), Vec<u64>)>,
     drag: Option<Drag>,
     holds_car: bool,
+    pub(crate) tools: Tools,
 }
 
 /// One Scene View's mouse state.
@@ -131,6 +152,9 @@ impl Canvas {
         let mut me = self.0.lock().map_err(|_| "canvas lock poisoned".to_string())?;
         let bundle = lock(studio)?.bundle_dir().map(Path::to_path_buf);
         link.lock().map_err(|_| "live client lock poisoned".to_string())?.set_project_folder(bundle.as_deref());
+        if let Some(done) = me.run_tool(&op, studio, link)? {
+            return Ok(done);
+        }
         let mut reply = CanvasReply::default();
         match op {
             CanvasOp::Hover { u, v } => {
@@ -164,13 +188,13 @@ impl Canvas {
                     me.holds_car = reply.car_slot.is_some();
                 }
             }
-            CanvasOp::Click { u, v } if lock(studio)?.viewport().tool == ViewportTool::Ruler => {
+            CanvasOp::Click { u, v, .. } if lock(studio)?.viewport().tool == ViewportTool::Ruler => {
                 let (target, _) = me.target(studio, link, u, v, &[])?;
                 let spot = target.filter(|t| t.is_ground).ok_or("The ruler measures between points on the ground")?;
                 lock(studio)?.dispatch(StudioCommand::AddRulerPoint { point: spot.pos }).map_err(|e| e.to_string())?;
                 me.draw(studio, link)?;
             }
-            CanvasOp::Click { u, v } => {
+            CanvasOp::Click { u, v, .. } => {
                 reply.target = me.click(studio, link, u, v)?;
                 me.selected = reply.target.as_ref().and_then(|t| t.entity_id);
                 me.draw(studio, link)?;
@@ -220,6 +244,7 @@ impl Canvas {
                 reply.pos = Some(landing(link, u, v)?);
             }
             CanvasOp::ClearPreview => preview_asset(link, None)?,
+            CanvasOp::Use { .. } | CanvasOp::ToolDrag { .. } | CanvasOp::DeletePoint => {}
             CanvasOp::Camera => reply.camera = camera(&game_view(link)?),
             CanvasOp::Frame { entity_id } => {
                 let (min, max) = entity_bounds(link, entity_id)?;
@@ -364,11 +389,15 @@ impl Inner {
     }
 
     /// Sends the outlines, unless the game already shows exactly these.
-    fn draw(&mut self, studio: &Mutex<StudioState>, link: &GameLink) -> Result<(), String> {
+    pub(crate) fn draw(&mut self, studio: &Mutex<StudioState>, link: &GameLink) -> Result<(), String> {
         let marks = {
             let guard = lock(studio)?;
             let entities = guard.scene().map(|s| s.entities.as_slice()).unwrap_or_default();
-            marks(entities, self.selected, self.hovered, self.ruler_spot, guard.viewport())
+            let mut all = marks(entities, self.selected, self.hovered, self.ruler_spot, guard.viewport());
+            if let Some(lines) = all["lines"].as_array_mut() {
+                lines.extend(tool_lines(&guard, &self.tools.view()));
+            }
+            all
         };
         if marks != self.shown {
             show_marks(link, &marks)?;
@@ -389,7 +418,7 @@ fn landing(link: &GameLink, u: f32, v: f32) -> Result<[f32; 3], String> {
     Ok([0, 1, 2].map(|k| (view.eye[k] + dir[k] * SKY_DROP_M) as f32))
 }
 
-fn lock(studio: &Mutex<StudioState>) -> Result<MutexGuard<'_, StudioState>, String> {
+pub(crate) fn lock(studio: &Mutex<StudioState>) -> Result<MutexGuard<'_, StudioState>, String> {
     studio.lock().map_err(|_| "studio lock poisoned".to_string())
 }
 
@@ -399,7 +428,7 @@ fn find(studio: &Mutex<StudioState>, id: u64) -> Result<SceneEntity, String> {
     found.cloned().ok_or_else(|| "That object is no longer in the scene".to_string())
 }
 
-fn send_edits(studio: &Mutex<StudioState>, link: &GameLink) -> Result<DeltaSyncReport, String> {
+pub(crate) fn send_edits(studio: &Mutex<StudioState>, link: &GameLink) -> Result<DeltaSyncReport, String> {
     let deltas = lock(studio)?.take_pending_deltas();
     if deltas.is_empty() {
         return Ok(DeltaSyncReport::default());

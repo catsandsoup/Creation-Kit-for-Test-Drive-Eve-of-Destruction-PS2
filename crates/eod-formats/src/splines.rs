@@ -34,6 +34,11 @@ pub struct GenericSpline {
     pub width_m: f32,
     pub conformation: RoadConformationMode,
     pub points: Vec<[f32; 3]>,
+    /// Draws a road along the line. Without it the line only guides objects.
+    #[serde(default)]
+    pub road: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

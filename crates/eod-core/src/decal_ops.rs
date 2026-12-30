@@ -1,8 +1,8 @@
-//! Terrain Decals (`WF2-DECALS-01`) and Foliage Paint (`WF2-FOLIAGE-01`) command handlers.
+//! Terrain Decals (`WF2-DECALS-01`) command handlers.
 
 use crate::commands::TrackEditMode;
 use crate::state::{CommandOutcome, StudioError, StudioState};
-use eod_formats::{FoliageInstance, TerrainDecal};
+use eod_formats::TerrainDecal;
 
 impl StudioState {
     pub(crate) fn exec_add_terrain_decal(
@@ -26,9 +26,10 @@ impl StudioState {
             vec![position, [position[0] + 6.0, position[1], position[2]]]
         };
         self.push_undo_snapshot()?;
+        let was = self.loose_parts();
         let id = self.decals.next_id;
         self.decals.next_id += 1;
-        let priority = self.decals.decals.len() as i32;
+        let priority = self.decals.decals.iter().map(|d| d.priority + 1).max().unwrap_or(0);
         self.decals.decals.push(TerrainDecal {
             id,
             name: name.clone(),
@@ -41,6 +42,7 @@ impl StudioState {
             bend_points: pts,
             visible: true,
         });
+        self.record_group_change(&was);
         self.mark_mode_dirty(TrackEditMode::TerrainDecals);
         Ok(self.outcome(format!("Added terrain decal `{name}` (#{id})")))
     }
@@ -62,6 +64,7 @@ impl StudioState {
             return Err(StudioError::EntityNotFound(decal_id));
         }
         self.push_undo_snapshot()?;
+        let was = self.loose_parts();
         if let Some(d) = self.decals.decals.iter_mut().find(|d| d.id == decal_id) {
             if let Some(p) = priority {
                 d.priority = p;
@@ -76,6 +79,7 @@ impl StudioState {
                 d.visible = v;
             }
         }
+        self.record_group_change(&was);
         self.mark_mode_dirty(TrackEditMode::TerrainDecals);
         Ok(self.outcome(format!("Updated terrain decal #{decal_id}")))
     }
@@ -88,7 +92,9 @@ impl StudioState {
             return Err(StudioError::EntityNotFound(decal_id));
         }
         self.push_undo_snapshot()?;
+        let was = self.loose_parts();
         self.decals.decals.retain(|d| d.id != decal_id);
+        self.record_group_change(&was);
         self.mark_mode_dirty(TrackEditMode::TerrainDecals);
         Ok(self.outcome(format!("Deleted terrain decal #{decal_id}")))
     }
@@ -105,96 +111,4 @@ impl StudioState {
         self.mark_mode_dirty(TrackEditMode::TerrainDecals);
         Ok(self.outcome(format!("Added decal group `{trimmed}`")))
     }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn exec_paint_foliage_stroke(
-        &mut self,
-        asset_key: String,
-        x: f32,
-        z: f32,
-        radius_m: f32,
-        density: f32,
-        seed: u64,
-        max_slope_deg: f32,
-        min_scale: f32,
-        max_scale: f32,
-    ) -> Result<CommandOutcome, StudioError> {
-        if asset_key.trim().is_empty()
-            || !x.is_finite()
-            || !z.is_finite()
-            || !radius_m.is_finite()
-            || radius_m <= 0.0
-            || !density.is_finite()
-            || density <= 0.0
-            || !max_slope_deg.is_finite()
-            || !(0.0..=90.0).contains(&max_slope_deg)
-            || !min_scale.is_finite()
-            || !max_scale.is_finite()
-            || min_scale <= 0.0
-            || max_scale < min_scale
-        {
-            return Err(StudioError::InvalidViewportParam("invalid foliage scatter parameter".into()));
-        }
-        self.push_undo_snapshot()?;
-        let area = std::f32::consts::PI * radius_m * radius_m;
-        let count = ((area * density * 0.02).round() as usize).clamp(1, 2000);
-        let mut rng = seed.max(1);
-        let mut added = 0usize;
-        for _ in 0..count {
-            let u1 = next_u(&mut rng);
-            let u2 = next_u(&mut rng);
-            let u3 = next_u(&mut rng);
-            let u4 = next_u(&mut rng);
-            let r = radius_m * u1.sqrt();
-            let th = u2 * std::f32::consts::TAU;
-            self.foliage.instances.push(FoliageInstance {
-                asset_key: asset_key.clone(),
-                pos: [x + r * th.cos(), 0.0, z + r * th.sin()],
-                yaw_deg: u3 * 360.0,
-                scale: min_scale + (max_scale - min_scale) * u4,
-            });
-            added += 1;
-        }
-        self.mark_mode_dirty(TrackEditMode::FoliagePaint);
-        Ok(self.outcome(format!("Scattered {added} foliage instances")))
-    }
-
-    pub(crate) fn exec_erase_foliage_stroke(
-        &mut self,
-        x: f32,
-        z: f32,
-        radius_m: f32,
-    ) -> Result<CommandOutcome, StudioError> {
-        if !x.is_finite() || !z.is_finite() || !radius_m.is_finite() || radius_m <= 0.0 {
-            return Err(StudioError::InvalidViewportParam("invalid erase brush".into()));
-        }
-        self.push_undo_snapshot()?;
-        let before = self.foliage.instances.len();
-        let r2 = radius_m * radius_m;
-        self.foliage.instances.retain(|i| {
-            let dx = i.pos[0] - x;
-            let dz = i.pos[2] - z;
-            dx * dx + dz * dz > r2
-        });
-        let removed = before - self.foliage.instances.len();
-        self.mark_mode_dirty(TrackEditMode::FoliagePaint);
-        Ok(self.outcome(format!("Erased {removed} foliage instances")))
-    }
-
-    pub(crate) fn exec_clear_foliage(&mut self) -> Result<CommandOutcome, StudioError> {
-        self.push_undo_snapshot()?;
-        let n = self.foliage.instances.len();
-        self.foliage.instances.clear();
-        self.mark_mode_dirty(TrackEditMode::FoliagePaint);
-        Ok(self.outcome(format!("Cleared {n} foliage instances")))
-    }
-}
-
-fn next_u(state: &mut u64) -> f32 {
-    let mut x = *state;
-    x ^= x << 13;
-    x ^= x >> 7;
-    x ^= x << 17;
-    *state = x;
-    ((x >> 40) as f32) / ((1u64 << 24) as f32)
 }

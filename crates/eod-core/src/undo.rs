@@ -7,6 +7,7 @@ use eod_formats::{
     TerrainDeltaFile, TrackSceneFile,
 };
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Oldest steps are dropped past this, so a long session cannot eat all memory.
 const MAX_UNDO_STEPS: usize = 200;
@@ -15,9 +16,10 @@ const MAX_UNDO_STEPS: usize = 200;
 struct Snapshot {
     project: EodProjectFile,
     scene: Option<TrackSceneFile>,
-    terrain: Option<TerrainDeltaFile>,
+    /// Shared until the next brush stroke, so steps that leave the ground alone cost no memory.
+    terrain: Option<Arc<TerrainDeltaFile>>,
     decals: DecalContainerFile,
-    foliage: FoliagePainterFile,
+    foliage: Arc<FoliagePainterFile>,
     navigation: NavigationFile,
     splines: SplineFile,
 }
@@ -68,13 +70,20 @@ impl StudioState {
     fn restore(&mut self, s: Snapshot) {
         self.project = Some(s.project);
         self.scene = s.scene;
-        self.terrain = s.terrain;
+        let ground = std::mem::replace(&mut self.terrain, s.terrain);
+        let parts = self.loose_parts();
         self.decals = s.decals;
         self.foliage = s.foliage;
         self.navigation = s.navigation;
         self.splines = s.splines;
         self.mark_mode_dirty(self.active_mode);
         self.record_full_resync();
+        match (ground, &self.terrain) {
+            (Some(was), Some(now)) if Arc::ptr_eq(&was, now) => {}
+            (Some(was), _) => self.record_terrain_change(&was, None),
+            (None, _) => {}
+        }
+        self.record_group_change(&parts);
     }
 
     /// Call before every change. Inside an open gesture only the first call records a step.

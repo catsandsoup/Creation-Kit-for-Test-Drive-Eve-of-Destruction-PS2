@@ -32,6 +32,16 @@ pub enum ModelAlpha {
     Blend = 2,
 }
 
+impl ModelAlpha {
+    fn of(kind: &str) -> Self {
+        match kind {
+            "blend" => Self::Blend,
+            "cutout" => Self::Cutout,
+            _ => Self::Opaque,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelTexture {
     pub name: String,
@@ -187,11 +197,7 @@ impl ModelFile {
             let slot = *slots.entry(name.clone()).or_insert_with(|| {
                 let t = texture(&name).filter(|_| !name.is_empty())?;
                 out.textures.push(ModelTexture {
-                    alpha: match t.alpha_kind.as_str() {
-                        "blend" => ModelAlpha::Blend,
-                        "cutout" => ModelAlpha::Cutout,
-                        _ => ModelAlpha::Opaque,
-                    },
+                    alpha: ModelAlpha::of(&t.alpha_kind),
                     name,
                     width: t.width,
                     height: t.height,
@@ -236,8 +242,33 @@ impl DiscModels {
         Self { disc: disc.to_path_buf(), archives: HashMap::new() }
     }
 
-    /// The model behind a library key such as `univ/RES/RACE/W_hayg1.mod`.
+    /// A library texture such as `tex/TRK/AFTON/dirt01.tm0`, on a square metre lying flat.
+    fn texture(&mut self, kind: &str, stem: &str, member: &str) -> Option<ModelFile> {
+        let home = self.archive(kind, stem)?;
+        let entry = home.entries().iter().find(|e| e.name.eq_ignore_ascii_case(member))?;
+        let t = decode_texture(home.member_bytes(entry)?, true).ok()?;
+        let corner = |x: f32, z: f32| MeshVertex { pos: [x - 0.5, 0.0, z - 0.5], normal: [0.0, 1.0, 0.0], uv: [x, z] };
+        Some(ModelFile {
+            textures: vec![ModelTexture {
+                name: texture_stem(member),
+                alpha: ModelAlpha::of(&t.alpha_kind),
+                width: t.width,
+                height: t.height,
+                rgba: t.rgba,
+            }],
+            parts: vec![ModelPart {
+                texture: Some(0),
+                vertices: vec![corner(0.0, 0.0), corner(1.0, 0.0), corner(1.0, 1.0), corner(0.0, 1.0)],
+                indices: vec![0, 2, 1, 0, 3, 2],
+            }],
+        })
+    }
+
+    /// The model behind a library key such as `univ/RES/RACE/W_hayg1.mod`, or a texture's.
     pub fn read(&mut self, key: &str) -> Option<ModelFile> {
+        if let Some([kind, stem, member]) = key.strip_prefix("tex/").and_then(|k| <[&str; 3]>::try_from(k.split('/').collect::<Vec<_>>()).ok()) {
+            return self.texture(kind, stem, member);
+        }
         let mut words = key.split('/');
         let (Some("univ"), Some(kind), Some(stem), Some(member), None) =
             (words.next(), words.next(), words.next(), words.next(), words.next())

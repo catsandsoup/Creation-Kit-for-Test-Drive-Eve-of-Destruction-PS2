@@ -8,10 +8,11 @@ use eod_formats::{
     load_project_bundle, load_splines, load_terrain_delta, load_track_scene, move_bundle_to_trash,
     save_decal_container, save_foliage_painter, save_navigation, save_project_bundle, save_splines,
     save_terrain_delta, save_track_scene, slugify, track_id, DecalContainerFile, EodProjectFile,
-    FoliagePainterFile, GameMode, MenuPictures, NavigationFile, SplineFile, TerrainDeltaFile,
-    TrackEntry, TrackOrigin, TrackSceneFile, WeatherPreset, DEFAULT_TERRAIN_GRID_N,
+    GameMode, MenuPictures, NavigationFile, SplineFile, TerrainDeltaFile,
+    TrackEntry, TrackOrigin, TrackSceneFile, WeatherPreset, DEFAULT_TERRAIN_EXTENT_M, DEFAULT_TERRAIN_GRID_N,
 };
 use std::path::PathBuf;
+use std::sync::Arc;
 
 impl StudioState {
     #[allow(clippy::too_many_arguments)]
@@ -41,7 +42,7 @@ impl StudioState {
         let tid = project.active_track_id.clone().unwrap_or_default();
         let folder = active_track_folder(&project);
         let scene = initial_scene_for_project(&project, &tid);
-        let terrain = TerrainDeltaFile::empty(DEFAULT_TERRAIN_GRID_N, 500.0);
+        let terrain = TerrainDeltaFile::empty(DEFAULT_TERRAIN_GRID_N, DEFAULT_TERRAIN_EXTENT_M);
         save_track_scene(&bundle_dir, &folder, &scene)?;
         save_terrain_delta(&bundle_dir, &folder, &terrain)?;
         self.reset_open_project(bundle_dir.clone(), project, scene, terrain);
@@ -70,7 +71,7 @@ impl StudioState {
         let splines = load_splines(&bundle_dir, &folder)?;
         self.reset_open_project(bundle_dir.clone(), project, scene, terrain);
         self.decals = decals;
-        self.foliage = foliage;
+        self.foliage = Arc::new(foliage);
         self.navigation = navigation;
         self.splines = splines;
         Ok(self.outcome(format!("Opened project bundle at {}", bundle_dir.display())))
@@ -144,9 +145,13 @@ impl StudioState {
         proj.tracks.push(entry);
         proj.active_track_id = Some(tid.clone());
         self.scene = Some(initial_scene_for_project(proj, &tid));
-        self.terrain = Some(TerrainDeltaFile::empty(DEFAULT_TERRAIN_GRID_N, 500.0));
+        self.terrain = Some(Arc::new(TerrainDeltaFile::empty(DEFAULT_TERRAIN_GRID_N, DEFAULT_TERRAIN_EXTENT_M)));
+        self.decals = DecalContainerFile::default();
+        self.foliage = Arc::default();
+        self.navigation = NavigationFile::default();
+        self.splines = SplineFile::default();
         self.dirty = true;
-        self.record_full_resync();
+        self.record_new_track();
         Ok(self.outcome(format!("Added track `{tid}`")))
     }
 
@@ -219,9 +224,9 @@ impl StudioState {
         self.bundle_dir = Some(bundle_dir);
         self.project = Some(project);
         self.scene = Some(scene);
-        self.terrain = Some(terrain);
+        self.terrain = Some(Arc::new(terrain));
         self.decals = DecalContainerFile::default();
-        self.foliage = FoliagePainterFile::default();
+        self.foliage = Arc::default();
         self.navigation = NavigationFile::default();
         self.splines = SplineFile::default();
         self.active_mode = TrackEditMode::SceneEdit;

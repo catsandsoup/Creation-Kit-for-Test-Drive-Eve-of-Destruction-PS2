@@ -1,12 +1,8 @@
-//! Navigation (`WF2-NAV-01`) and Generic Spline / Object Placer (`WF2-SPLINE-01`) command handlers.
+//! Navigation (`WF2-NAV-01`) and splines from outside the picture (`WF2-SPLINE-01`) command handlers.
 
 use crate::commands::TrackEditMode;
-use crate::live_delta::LiveDeltaOp;
 use crate::state::{CommandOutcome, StudioError, StudioState};
-use eod_formats::{
-    compose_affine_mat4, EntityKind, EntityLayer, GenericSpline, NavObstacle, NavRoute,
-    NavSplinePoint, RoadConformationMode, SceneEntity,
-};
+use eod_formats::{GenericSpline, NavObstacle, NavRoute, NavSplinePoint, RoadConformationMode};
 
 impl StudioState {
     pub(crate) fn exec_set_nav_main_route(
@@ -121,6 +117,7 @@ impl StudioState {
         width_m: f32,
         conformation: RoadConformationMode,
         points: Vec<[f32; 3]>,
+        road: bool,
     ) -> Result<CommandOutcome, StudioError> {
         if points.len() < 2
             || points.iter().any(|p| !p.iter().all(|c| c.is_finite()))
@@ -130,6 +127,7 @@ impl StudioState {
             return Err(StudioError::InvalidViewportParam("invalid generic spline".into()));
         }
         self.push_undo_snapshot()?;
+        let was = self.loose_parts();
         let id = self.splines.next_id;
         self.splines.next_id += 1;
         self.splines.splines.push(GenericSpline {
@@ -139,79 +137,11 @@ impl StudioState {
             width_m,
             conformation,
             points,
+            road,
+            material_key: None,
         });
+        self.record_group_change(&was);
         self.mark_mode_dirty(TrackEditMode::SceneEdit);
-        Ok(self.outcome(format!("Added spline `{name}` (#{id}, {conformation:?})")))
-    }
-
-    pub(crate) fn exec_place_objects_along_spline(
-        &mut self,
-        spline_id: u64,
-        asset_key: String,
-        spacing_m: f32,
-        lateral_offset_m: f32,
-        layer: EntityLayer,
-    ) -> Result<CommandOutcome, StudioError> {
-        if !spacing_m.is_finite() || spacing_m <= 0.1 || !lateral_offset_m.is_finite() {
-            return Err(StudioError::InvalidViewportParam("invalid spline placer spacing".into()));
-        }
-        let spline = self
-            .splines
-            .splines
-            .iter()
-            .find(|s| s.id == spline_id)
-            .cloned()
-            .ok_or(StudioError::EntityNotFound(spline_id))?;
-
-        self.push_undo_snapshot()?;
-        let scene = self.scene.as_mut().ok_or(StudioError::NoProjectOpen)?;
-        let pts = &spline.points;
-        let segs = if spline.closed { pts.len() } else { pts.len() - 1 };
-        let mut placed = Vec::new();
-        let mut carry = 0.0f32;
-        for i in 0..segs {
-            let a = pts[i];
-            let b = pts[(i + 1) % pts.len()];
-            let (dx, dy, dz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-            let len = (dx * dx + dy * dy + dz * dz).sqrt();
-            if len < 1e-4 {
-                continue;
-            }
-            let hlen = dx.hypot(dz).max(1e-4);
-            let right = [-dz / hlen, 0.0, dx / hlen];
-            let yaw_deg = dx.atan2(dz).to_degrees();
-            let mut d = carry;
-            while d <= len {
-                let t = d / len;
-                let pos = [
-                    a[0] + dx * t + right[0] * lateral_offset_m,
-                    a[1] + dy * t,
-                    a[2] + dz * t + right[2] * lateral_offset_m,
-                ];
-                let id = scene.next_entity_id;
-                scene.next_entity_id += 1;
-                let entity = SceneEntity {
-                    id,
-                    name: format!("SplineProp_{id}"),
-                    kind: EntityKind::AssetProp,
-                    layer,
-                    asset_key: Some(asset_key.clone()),
-                    transform: compose_affine_mat4(pos, [0.0, yaw_deg, 0.0], [1.0; 3], [0.0; 3]),
-                    visible: true,
-                    frozen: false,
-                    retail_object: None,
-                };
-                scene.entities.push(entity.clone());
-                placed.push(entity);
-                d += spacing_m;
-            }
-            carry = d - len;
-        }
-        if layer == EntityLayer::Permanent {
-            self.mark_mode_dirty(TrackEditMode::SceneEdit);
-        }
-        let count = placed.len();
-        self.record_delta(LiveDeltaOp::EntityBatchSpawn { entities: placed });
-        Ok(self.outcome(format!("Placed {count} objects along spline #{spline_id}")))
+        Ok(self.outcome(format!("Added spline `{name}` (#{id})")))
     }
 }

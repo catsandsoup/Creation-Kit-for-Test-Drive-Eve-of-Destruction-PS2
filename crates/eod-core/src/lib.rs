@@ -2,14 +2,19 @@
 
 mod clipboard_ops;
 pub mod commands;
-mod decal_foliage_ops;
+mod decal_ops;
+mod foliage_ops;
+mod groups;
 mod import_publish_ops;
 pub mod live_delta;
 mod nav_spline_ops;
+mod path_ops;
 mod project_ops;
 pub mod query;
+mod road_ops;
 mod scene_ops;
 pub mod state;
+pub mod terrain_delta;
 pub mod terrain_ops;
 mod thumbnails;
 mod track_objects;
@@ -18,12 +23,17 @@ mod viewport_ops;
 pub mod viewport_state;
 
 pub use commands::{StudioCommand, TrackEditMode};
+pub use foliage_ops::{foliage_spots, FoliageSpot};
+pub use groups::{GroupItem, Ribbon};
 pub use live_delta::{BatchSpawnItem, LiveDeltaOp, MAX_BATCH_SPAWN_COUNT};
+pub use path_ops::{NewPath, PathEdit, PathRef};
 pub use query::{
     default_projects_dir, execute_query, ActiveSceneSnapshot, CatalogSummary, ProjectCardSummary,
     StudioQuery, StudioQueryResponse,
 };
+pub use road_ops::{road_corners, spline_spots, RoadCorner};
 pub use state::{CommandOutcome, StudioError, StudioState};
+pub use terrain_delta::{CellRect, TerrainPatch};
 pub use terrain_ops::{CoreTerrainBrush, CoreTerrainSculpt, TerrainSummary};
 pub use thumbnails::picture_query;
 pub use track_objects::TrackObjectInfo;

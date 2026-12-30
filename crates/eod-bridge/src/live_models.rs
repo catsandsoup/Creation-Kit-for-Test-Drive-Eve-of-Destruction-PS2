@@ -4,9 +4,9 @@
 //! model a player imports, is written to a file here and handed over once per connection.
 
 use crate::live_link::{LiveLinkClient, LiveLinkError};
-use eod_formats::{custom_model_file, default_kit_cache_dir, detect_retail_install, DiscModels};
+use eod_formats::{custom_model_file, default_kit_cache_dir, detect_retail_install, DiscModels, ModelFile, ModelTexture};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -19,11 +19,23 @@ pub(crate) struct ModelSupply {
     settled: HashSet<String>,
     project: Option<PathBuf>,
     disc: Option<DiscModels>,
+    textures: HashMap<String, Option<ModelTexture>>,
 }
 
 impl ModelSupply {
     pub(crate) fn forget(&mut self) {
         self.settled.clear();
+    }
+
+    /// The first picture on a model or a library texture.
+    pub(crate) fn texture(&mut self, key: &str) -> Option<ModelTexture> {
+        if let Some(known) = self.textures.get(key) {
+            return known.clone();
+        }
+        let file = self.file_for(key).and_then(|path| std::fs::read(path).ok());
+        let found = file.and_then(|bytes| ModelFile::from_bytes(&bytes)?.textures.into_iter().next());
+        self.textures.insert(key.to_string(), found.clone());
+        found
     }
 
     /// The file for one model, written on first use. `None` when nobody has such a model.

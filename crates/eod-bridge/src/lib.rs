@@ -5,6 +5,7 @@ pub mod agent_socket;
 pub mod canvas;
 mod canvas_marks;
 mod canvas_math;
+pub mod canvas_tools;
 pub mod delta_codec;
 pub mod frame_stream;
 pub mod input_socket;
@@ -13,9 +14,12 @@ mod live_models;
 pub mod live_cars;
 pub mod live_link;
 pub mod live_sync;
+mod live_terrain;
 pub mod mp_lobby;
 pub mod mp_lobby_client;
+mod ribbons;
 pub mod supervisor;
+mod tool_marks;
 pub mod world_query;
 
 pub use agent_hook::{
@@ -24,6 +28,7 @@ pub use agent_hook::{
     STRIPPED_API_KEY_VARS,
 };
 pub use agent_socket::{send_studio_agent_request, AgentSocketError, StudioAgentSocketServer};
+pub use canvas_tools::{CanvasTool, NavPick};
 pub use canvas::{Canvas, CanvasCamera, CanvasOp, CanvasReply, CanvasTarget};
 pub use delta_codec::{
     coalesce_deltas, decode_batch_spawn_binary, decode_bvh_patch_binary,

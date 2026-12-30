@@ -193,13 +193,24 @@ pub fn decode_bvh_patch_binary(bytes: &[u8]) -> Result<LocalBvhPatch, DeltaCodec
 pub fn coalesce_deltas(deltas: &[LiveDeltaOp]) -> (Vec<LiveDeltaOp>, usize) {
     let mut out: Vec<LiveDeltaOp> = Vec::with_capacity(deltas.len());
     let mut last_tx_idx: HashMap<u64, usize> = HashMap::new();
+    let mut last_group: HashMap<String, usize> = HashMap::new();
     let mut coalesced = 0usize;
 
     for op in deltas {
         match op {
             LiveDeltaOp::FullResync { .. } => {
-                out.clear();
+                // A new list of objects does not replace the ground.
+                out.retain(LiveDeltaOp::is_ground);
                 last_tx_idx.clear();
+                last_group.clear();
+                out.push(op.clone());
+            }
+            LiveDeltaOp::GroupSet { group, .. } | LiveDeltaOp::RibbonSet { group, .. } => {
+                // Only the last state of a group counts, at its last place in line.
+                if let Some(old) = last_group.insert(group.clone(), out.len()) {
+                    out[old] = LiveDeltaOp::GroupSet { group: String::new(), solid: false, items: Vec::new() };
+                    coalesced += 1;
+                }
                 out.push(op.clone());
             }
             LiveDeltaOp::EntityTransform { entity_id, .. } => {
@@ -217,6 +228,7 @@ pub fn coalesce_deltas(deltas: &[LiveDeltaOp]) -> (Vec<LiveDeltaOp>, usize) {
             }
         }
     }
+    out.retain(|op| !matches!(op, LiveDeltaOp::GroupSet { group, .. } if group.is_empty()));
     (out, coalesced)
 }
 

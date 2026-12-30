@@ -1,6 +1,7 @@
 //! Pure-Rust parsers, writers, and retail asset indexers for EOD Creation Kit.
 
 pub mod bundle;
+pub mod curve;
 pub mod decals;
 pub mod eodmod;
 pub mod foliage;
@@ -26,6 +27,7 @@ pub use bundle::{
     create_project_bundle, load_project_bundle, move_bundle_to_trash, save_project_bundle,
     BundleError, BUNDLE_SUBDIRS, PROJECT_MANIFEST_FILENAME,
 };
+pub use curve::{lengths, right_of, smooth_curve};
 pub use decals::{
     load_decal_container, save_decal_container, DecalContainerFile, DecalError, TerrainDecal,
     DECALS_FILENAME, DECALS_SCHEMA_VERSION,
@@ -42,6 +44,7 @@ pub use foliage::{
     load_foliage_painter, save_foliage_painter, FoliageError, FoliageInstance, FoliagePainterFile,
     FOLIAGE_FILENAME, FOLIAGE_SCHEMA_VERSION,
 };
+pub use retail_mesh::MeshVertex;
 pub use model_file::{custom_model_file, custom_model_key, DiscModels, ModelAlpha, ModelFile, ModelPart, ModelTexture};
 pub use obj_model::{import_obj_model, ObjModel};
 pub use model_picture::{draw_archive_models, draw_model, picture_file, MODEL_PICTURE_SIZE};
@@ -81,6 +84,6 @@ pub use scene::{
 pub use terrain::{
     decode_eodtdlt1, default_wf2_terrain_layers, encode_eodtdlt1, load_terrain_delta,
     save_terrain_delta, TerrainDeltaFile, TerrainError, TerrainLayerDef, TerrainSurface,
-    DEFAULT_TERRAIN_GRID_N, EODTDLT1_MAGIC, MAX_TERRAIN_GRID_N, SURFACE_AUTO,
+    DEFAULT_TERRAIN_EXTENT_M, DEFAULT_TERRAIN_GRID_N, EODTDLT1_MAGIC, MAX_TERRAIN_GRID_N, SURFACE_AUTO,
     TERRAIN_DELTA_FILENAME, TERRAIN_LAYERS_FILENAME,
 };
