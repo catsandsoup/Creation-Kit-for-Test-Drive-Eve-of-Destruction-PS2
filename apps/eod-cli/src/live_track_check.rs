@@ -49,7 +49,7 @@ fn check_track_objects(s: &Session, port: u16, kinds: &[&str]) -> Result<Value> 
             std::thread::sleep(Duration::from_millis(150));
         }
     }
-    let mut result = json!({});
+    let mut result = json!({"ok": true});
     for &kind in kinds {
         let mut all = targets(s, kind)?;
         ensure!(!all.is_empty(), "the scene lists no {kind} objects of the track");

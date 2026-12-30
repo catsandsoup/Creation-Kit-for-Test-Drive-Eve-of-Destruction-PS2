@@ -29,6 +29,7 @@ extension StudioAppModel {
             cameraSyncToken &+= 1
         }
         pointer.send(.select(selectedEntityId))
+        applyTool()
     }
 
     /// Keeps the latest result, and says so when the game refused something.

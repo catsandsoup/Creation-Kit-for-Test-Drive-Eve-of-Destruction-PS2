@@ -2,6 +2,7 @@
 //! thumbnails, and active track scene snapshot).
 
 use crate::commands::TrackEditMode;
+use crate::path_info::{NavInfo, PathInfo};
 use crate::state::StudioState;
 use crate::terrain_ops::TerrainSummary;
 use crate::thumbnails::picture_query;
@@ -114,6 +115,10 @@ pub struct ActiveSceneSnapshot {
     pub nav_has_pit: bool,
     #[serde(default)]
     pub spline_count: usize,
+    #[serde(default)]
+    pub paths: Vec<PathInfo>,
+    #[serde(default)]
+    pub nav: NavInfo,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -239,6 +244,8 @@ pub fn execute_query(state: &StudioState, query: StudioQuery) -> Result<StudioQu
                     nav_checkpoint_count: state.navigation().checkpoints.len(),
                     nav_has_pit: state.navigation().pit_point.is_some(),
                     spline_count: state.splines().splines.len(),
+                    paths: state.path_list(),
+                    nav: state.nav_info(),
                 },
             })
         }

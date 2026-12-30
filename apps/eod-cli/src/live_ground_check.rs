@@ -2,10 +2,11 @@
 //! the result in the game's world and picture.
 
 use crate::live_edit_smoke::{run_live, Session};
-use anyhow::{ensure, Context, Result};
-use eod_bridge::{ground_heights, CanvasOp, CanvasReply, CanvasTool, NavPick};
-use eod_core::{CoreTerrainBrush, CoreTerrainSculpt, NewPath, PathRef, StudioCommand};
-use eod_formats::{write_png_thumbnail, DecodedTexture, RoadConformationMode};
+use crate::live_car_check::on_picture;
+use anyhow::{bail, ensure, Context, Result};
+use eod_bridge::{game_view, ground_heights, CanvasOp, CanvasReply, CanvasTool, NavPick};
+use eod_core::{handles, CoreTerrainBrush, CoreTerrainSculpt, GizmoSpace, NewPath, PathEdit, PathRef, StudioCommand, ViewportTool};
+use eod_formats::{EntityKind, EntityLayer, write_png_thumbnail, DecodedTexture, RoadConformationMode};
 use serde_json::json;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -136,9 +137,12 @@ fn check(s: &mut Session, port: u16, photos: Option<PathBuf>) -> Result<serde_js
     let gone = change(&plain, &look.photo("6_marking_deleted")?);
     ensure!(gone < marking / 3.0, "the deleted marking is still there ({gone:.1} of {marking:.1})");
     let road = NewPath::Spline { name: "Road".into(), width_m: 6.0, conformation: RoadConformationMode::CutAndFill, road: true };
-    draw_line(s, road, &[(0.3, 0.55), (0.5, 0.5), (0.7, 0.45)])?;
+    let road = draw_line(s, road, &[(0.3, 0.55), (0.5, 0.5), (0.7, 0.45)])?;
     let road_shown = change(&plain, &look.photo("7_road")?);
     ensure!(road_shown > 4.0, "the road changed the picture by only {road_shown:.1}");
+
+    check_spline_tools(s, road)?;
+    check_handles(s, spot)?;
 
     // The driving route with its start line.
     draw_line(s, NewPath::MainRoute, &[(0.25, 0.6), (0.4, 0.5), (0.6, 0.5), (0.75, 0.6)])?;
@@ -173,6 +177,73 @@ fn check(s: &mut Session, port: u16, photos: Option<PathBuf>) -> Result<serde_js
         "plants": plants.len(),
         "picture_changes": {"paint": painted, "plants": planted, "marking": marking, "road": road_shown},
     }))
+}
+
+/// Objects along a spline stand on the ground, and the ground follows a road.
+fn check_spline_tools(s: &Session, road: PathRef) -> Result<()> {
+    let PathRef::Spline { id: spline_id } = road else { bail!("{road:?} is not a spline") };
+    let count = || s.studio.lock().expect("studio lock").scene().map_or(0, |scene| scene.entities.len());
+    let before = count();
+    let along = CanvasOp::PlaceAlong {
+        spline_id, asset_key: PLANT.into(), spacing_m: 4.0, lateral_offset_m: 5.0, layer: EntityLayer::Chaos,
+    };
+    applied(&s.canvas(along)?, "placing along a spline")?;
+    ensure!(count() > before + 1, "only {} objects along the spline", count() - before);
+    s.edit(StudioCommand::Undo)?;
+    ensure!(count() == before, "one Undo must remove all of them");
+    // Lift the middle of the road by 3 m; the ground under it has to come along.
+    let middle = {
+        let guard = s.studio.lock().expect("studio lock");
+        guard.path_points(road).context("the road is gone")?.0[1]
+    };
+    let pos = [middle[0], middle[1] + 3.0, middle[2]];
+    s.edit(StudioCommand::EditPath { path: road, change: PathEdit::Move { index: 1, pos } })?;
+    applied(&s.canvas(CanvasOp::FitGround { spline_id })?, "fitting the ground")?;
+    let ground = ground_heights(&s.link, &[[pos[0], pos[2]]], pos[1] + 20.0).map_err(anyhow::Error::msg)?.heights[0];
+    let ground = ground.context("no ground under the road")?;
+    ensure!((ground - pos[1]).abs() < 0.3, "the ground is at {ground:.2} m and the road at {:.2} m", pos[1]);
+    s.edit(StudioCommand::Undo)?;
+    s.edit(StudioCommand::Undo)?;
+    s.edit(StudioCommand::DeletePath { path: road })?;
+    Ok(())
+}
+
+/// Pulls the X, Y and Z arrows of an object: each moves it along its own direction only.
+fn check_handles(s: &Session, spot: [f32; 3]) -> Result<()> {
+    let mut transform = eod_formats::MAT4_IDENTITY;
+    transform[12..15].copy_from_slice(&[spot[0], spot[1] + 0.5, spot[2]]);
+    s.edit(StudioCommand::SpawnEntity {
+        name: "Handle test".into(), kind: EntityKind::AssetProp, layer: EntityLayer::Chaos, asset_key: Some(PLANT.into()), transform,
+    })?;
+    s.edit(StudioCommand::SetViewportTool { tool: ViewportTool::Move })?;
+    let now = || {
+        let guard = s.studio.lock().expect("studio lock");
+        let e = guard.scene().and_then(|scene| scene.entities.last()).expect("the new object");
+        (e.id, e.transform)
+    };
+    let (id, _) = now();
+    s.canvas(CanvasOp::Select { entity_id: Some(id) })?;
+    for axis in 0..3 {
+        let before = now().1;
+        let view = game_view(&s.link).map_err(anyhow::Error::msg)?;
+        let eye = view.eye.map(|c| c as f32);
+        let arrow = handles(ViewportTool::Move, GizmoSpace::World, &before, eye).swap_remove(axis);
+        let from = on_picture(&view, arrow.points[6]).context("the handle is not in the picture")?;
+        let tip = on_picture(&view, arrow.points[8]).context("the handle is not in the picture")?;
+        let grabbed = s.canvas(CanvasOp::Press { u: from.0, v: from.1 })?;
+        ensure!(grabbed.grab_id == Some(id) && grabbed.handle == Some(axis), "pressing on handle {axis} took {:?}", grabbed.handle);
+        let (u, v) = (from.0 + 2.0 * (tip.0 - from.0), from.1 + 2.0 * (tip.1 - from.1));
+        s.canvas(CanvasOp::Drag { entity_id: id, u, v, on_ground: false, align: false })?;
+        applied(&s.canvas(CanvasOp::EndDrag { cancel: false })?, "moving by a handle")?;
+        let after = now().1;
+        for k in 0..3 {
+            let moved = after[12 + k] - before[12 + k];
+            ensure!(if k == axis { moved > 0.2 } else { moved.abs() < 1e-3 }, "handle {axis} moved axis {k} by {moved:.2} m");
+        }
+    }
+    s.edit(StudioCommand::DeleteEntity { entity_id: id })?;
+    s.edit(StudioCommand::SetViewportTool { tool: ViewportTool::Select })?;
+    Ok(())
 }
 
 fn sculpt(sculpt: CoreTerrainSculpt, radius_m: f32, strength: f32) -> CanvasTool {

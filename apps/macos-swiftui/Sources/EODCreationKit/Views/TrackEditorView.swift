@@ -180,13 +180,15 @@ struct TrackEditorView: View {
     @ViewBuilder
     private var inspectorPane: some View {
         if scene.mode == .terrainPaint, let terrain = scene.terrain {
-            TerrainPaintPanelView(model: model, terrain: terrain)
+            TerrainPaintPanelView(model: model, tools: model.tools, terrain: terrain)
         } else if scene.mode == .terrainDecals {
-            TerrainDecalsPanelView(model: model, decalCount: scene.decalCount ?? 0)
+            TerrainDecalsPanelView(model: model, tools: model.tools)
         } else if scene.mode == .foliagePaint {
-            FoliagePaintPanelView(model: model, foliageCount: scene.foliageCount ?? 0)
+            FoliagePaintPanelView(model: model, tools: model.tools, foliageCount: scene.foliageCount ?? 0)
         } else if scene.mode == .navigation {
-            NavigationPanelView(model: model, scene: scene)
+            NavigationPanelView(model: model, tools: model.tools, scene: scene)
+        } else if let spline = model.chosenPath {
+            SplinePanelView(model: model, tools: model.tools, spline: spline)
         } else if let entity = model.selectedEntity {
             EntityInspectorView(model: model, entity: entity)
         } else {

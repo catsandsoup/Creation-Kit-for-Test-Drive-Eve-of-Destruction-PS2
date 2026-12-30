@@ -64,6 +64,8 @@ final class StudioAppModel {
     /// Counts drag steps, so what is drawn over the picture follows the object.
     var dragTick: Int = 0
     var hoveredName: String?
+    var hotHandle: Int?
+    let tools = EditTools()
     /// The asset being dragged over the viewport.
     var draggedAsset: AssetSearchItem?
     @ObservationIgnored var libraryDragCancelled = false
@@ -249,6 +251,7 @@ final class StudioAppModel {
     func returnToStartScreen() {
         livePollTask?.cancel()
         activeScene = nil
+        tools.forgetLine()
         selectedEntityId = nil
         inspectorPresented = false
     }
@@ -260,6 +263,7 @@ final class StudioAppModel {
             if let sel = selectedEntityId, !snap.entities.contains(where: { $0.id == sel }) {
                 selectedEntityId = nil
             }
+            if let path = tools.path, !snap.paths.contains(where: { $0.path == path }) { tools.forgetLine() }
             await flushPendingDeltasIfLive()
             pointer.send(.select(selectedEntityId))
         } catch {
@@ -270,6 +274,8 @@ final class StudioAppModel {
     func setTrackEditMode(_ mode: TrackEditMode) async {
         do {
             _ = try await client.setTrackEditMode(mode)
+            tools.forgetLine()
+            inspectorPresented = true
             await refreshActiveScene()
         } catch {
             errorBanner = error.localizedDescription

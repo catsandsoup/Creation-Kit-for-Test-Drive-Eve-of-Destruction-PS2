@@ -211,10 +211,10 @@ pub fn run_live_delta_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
     }
 }
 
-const NO_GAME: &str = "eod-recomp binary not installed on this machine";
+pub(super) const NO_GAME: &str = "eod-recomp binary not installed on this machine";
 
 /// The command as Finder would start it. Only an explicitly chosen game build is passed along.
-fn game_command(cli: &Path, sandbox: &QaSandbox) -> Command {
+pub(super) fn game_command(cli: &Path, sandbox: &QaSandbox) -> Command {
     let mut cmd = sandbox.finder_stripped_command(cli, true);
     if let Some(bin) = std::env::var_os("EOD_BIN") {
         cmd.env("EOD_BIN", bin);
@@ -222,7 +222,7 @@ fn game_command(cli: &Path, sandbox: &QaSandbox) -> Command {
     cmd
 }
 
-fn has_game(cli: &Path, sandbox: &QaSandbox) -> bool {
+pub(super) fn has_game(cli: &Path, sandbox: &QaSandbox) -> bool {
     let out = game_command(cli, sandbox).arg("retail-detect").output().ok();
     out.and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
         .is_some_and(|v| v["eod_binary"].as_str().is_some_and(|s| !s.is_empty()))

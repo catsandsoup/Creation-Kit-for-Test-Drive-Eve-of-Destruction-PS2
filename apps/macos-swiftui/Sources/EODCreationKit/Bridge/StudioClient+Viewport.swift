@@ -82,6 +82,7 @@ extension StudioClient {
     nonisolated func buildOverlayFrameNow(
         camera: FreecamPose,
         selectedEntityId: UInt64?,
+        hotHandle: Int?,
         aspect: Float
     ) -> OverlayFrame {
         var req: [String: Any] = [
@@ -97,6 +98,7 @@ extension StudioClient {
         if let selectedEntityId {
             req["selected_entity_id"] = selectedEntityId
         }
+        if let hotHandle { req["hot_handle"] = hotHandle }
         guard let data = try? JSONSerialization.data(withJSONObject: req) else { return .empty }
         let jsonStr = String(decoding: data, as: UTF8.self)
         let rawResp = jsonStr.withCString { cstr -> String in

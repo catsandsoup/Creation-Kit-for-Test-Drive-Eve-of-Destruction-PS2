@@ -113,7 +113,7 @@ fn run(studio: &Studio, command: StudioCommand) -> Result<(), String> {
 }
 
 /// Where a place lands on the picture, or `None` behind the camera.
-fn on_picture(view: &GameView, p: &[f32; 3]) -> Option<(f32, f32)> {
+pub(crate) fn on_picture(view: &GameView, p: &[f32; 3]) -> Option<(f32, f32)> {
     let dot = |r: &[f64; 4]| r[0] * f64::from(p[0]) + r[1] * f64::from(p[1]) + r[2] * f64::from(p[2]) + r[3];
     let depth = dot(&view.w);
     (depth > 0.01).then(|| ((dot(&view.u) / depth) as f32, (dot(&view.v) / depth) as f32))
@@ -132,6 +132,9 @@ impl Inner {
     /// Handles `op` when a tool is active. `None` leaves it to picking and moving objects.
     pub(crate) fn run_tool(&mut self, op: &CanvasOp, studio: &Studio, link: &GameLink) -> Result<Option<CanvasReply>, String> {
         if let CanvasOp::Use { tool } = op {
+            if *tool == self.tools.tool {
+                return Ok(Some(self.tool_reply()));
+            }
             self.finish(studio, link, true)?;
             let same_line = matches!((&self.tools.tool, tool), (CanvasTool::Path { path: a, .. }, CanvasTool::Path { path: b, .. }) if a == b);
             if !same_line {

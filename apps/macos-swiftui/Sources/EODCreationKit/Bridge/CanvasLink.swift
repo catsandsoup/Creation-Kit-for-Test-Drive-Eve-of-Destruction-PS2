@@ -36,9 +36,19 @@ struct CanvasReply: Decodable, Sendable, Equatable {
     let pos: [Float]?
     let camera: CanvasCamera?
     let sync: DeltaSyncReport?
+    /// A brush stroke or a point of a line is in the mouse's hand.
+    let toolHeld: Bool
+    let path: PathRef?
+    let point: Int?
+    let drawing: Bool
+    /// The handle of the selected object under the cursor.
+    let handle: Int?
+    let issues: [TrackIssue]
+    let message: String?
 
     enum CodingKeys: String, CodingKey {
-        case target, pos, camera, sync
+        case target, pos, camera, sync, path, point, drawing, handle, issues, message
+        case toolHeld = "tool_held"
         case grabId = "grab_id"
         case carSlot = "car_slot"
     }

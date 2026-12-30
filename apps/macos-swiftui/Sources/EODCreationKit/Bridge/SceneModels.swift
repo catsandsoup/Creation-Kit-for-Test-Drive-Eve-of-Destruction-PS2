@@ -139,9 +139,11 @@ struct ActiveSceneSnapshot: Decodable, Sendable, Equatable {
     let navCheckpointCount: Int?
     let navHasPit: Bool?
     let splineCount: Int?
+    let paths: [PathInfo]
+    let nav: NavInfo
 
     enum CodingKeys: String, CodingKey {
-        case mode, dirty, entities, viewport, terrain
+        case mode, dirty, entities, viewport, terrain, paths, nav
         case decalCount = "decal_count"
         case foliageCount = "foliage_count"
         case navPointCount = "nav_point_count"

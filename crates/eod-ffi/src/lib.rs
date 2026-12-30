@@ -52,6 +52,8 @@ struct OverlayRequest {
     camera: FreecamPose,
     #[serde(default)]
     selected_entity_id: Option<u64>,
+    #[serde(default)]
+    hot_handle: Option<usize>,
     aspect: f32,
 }
 
@@ -273,7 +275,7 @@ pub unsafe extern "C" fn eod_studio_overlay_json(
         Ok(_) => return to_c_json(err_envelope("unexpected query response")),
         Err(e) => return to_c_json(err_envelope(&e)),
     };
-    let frame = build_overlay_frame(&snap, &req.camera, req.selected_entity_id, req.aspect);
+    let frame = build_overlay_frame(&snap, &req.camera, req.selected_entity_id, req.hot_handle, req.aspect);
     to_c_json(FfiEnvelope {
         ok: true,
         data: Some(frame),

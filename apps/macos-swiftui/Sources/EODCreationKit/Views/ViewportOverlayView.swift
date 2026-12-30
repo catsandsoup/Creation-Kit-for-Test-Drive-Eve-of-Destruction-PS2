@@ -60,7 +60,11 @@ struct ViewportOverlayView: View {
                 topHudBar
 
                 if !isDrive {
-                    SceneViewToolbarPill(model: model, viewport: scene.viewport)
+                    if scene.mode == .sceneEdit {
+                        SceneViewToolbarPill(model: model, viewport: scene.viewport)
+                    } else {
+                        ModeToolsPill(model: model, tools: model.tools, mode: scene.mode)
+                    }
                 }
 
                 if isCrashed {
@@ -90,9 +94,11 @@ struct ViewportOverlayView: View {
         }
         }
         .onChange(of: model.selectedEntityId) { _, _ in
+            if model.selectedEntityId != nil, scene.mode == .sceneEdit { model.tools.forgetLine() }
             model.pointer.send(.select(model.selectedEntityId))
             Task { await model.refreshOverlayFrame() }
         }
+        .onChange(of: model.toolKey) { _, _ in model.applyTool() }
         .onChange(of: scene.entities) { _, _ in
             Task { await model.refreshOverlayFrame() }
         }
@@ -102,6 +108,7 @@ struct ViewportOverlayView: View {
         var hasher = Hasher()
         hasher.combine(selectedId)
         hasher.combine(model.dragTick)
+        hasher.combine(model.hotHandle)
         hasher.combine(scene.viewport.tool.rawValue)
         hasher.combine(scene.viewport.gizmoSpace.rawValue)
         hasher.combine(scene.viewport.selectionDisplay.rawValue)
@@ -119,7 +126,7 @@ struct ViewportOverlayView: View {
         var cb = InteractiveMetalView.Callbacks()
         cb.isDriveMode = { model.liveStatus?.simMode == .drive }
         cb.onPointer = { step in model.pointer.send(step) }
-        cb.onClearSelection = { if !model.cancelLibraryDrag() { model.selectedEntityId = nil } }
+        cb.onClearSelection = { if !model.cancelLibraryDrag(), !model.escapeLine() { model.selectedEntityId = nil } }
         cb.orbitPivot = { pose in model.cameraPivot(pose) }
         cb.onToggleF4 = { Task { await model.toggleF4DriveMode() } }
         cb.onSelectTool = { tool in Task { await model.setViewportTool(tool) } }
@@ -129,6 +136,10 @@ struct ViewportOverlayView: View {
         cb.onFocusSelected = { Task { await model.focusSelectedEntity() } }
         cb.onHideSelected = { Task { await model.hideOrShowSelected() } }
         cb.onDeleteSelected = { Task { await model.deleteSelected() } }
+        cb.onFinishDrawing = { model.finishDrawing() }
+        cb.onBrushWheel = { clicks, density in
+            model.activeScene.map { model.tools.turnWheel(clicks, density: density, mode: $0.mode) } ?? false
+        }
         cb.onCameraPoseChanged = { pose in model.streamFreecamPose(pose) }
         cb.onDriveKeysChanged = { focused, vks in model.sendDriveInput(focused: focused, vkKeys: vks) }
         cb.onFocusChanged = { focused in model.viewportFocused = focused }
@@ -180,7 +191,7 @@ struct ViewportOverlayView: View {
             Text(
                 isDrive
                     ? "WASD or arrows drive · Space brakes · F4 returns to the Scene View"
-                    : "Click selects · Drag moves · ⌃ drag follows the ground · ⌥ drag also tilts · Right mouse + WASD flies · F frames · F4 drives"
+                    : model.tools.hint(for: scene.mode)
             )
             .font(.caption2)
             .foregroundStyle(.secondary)

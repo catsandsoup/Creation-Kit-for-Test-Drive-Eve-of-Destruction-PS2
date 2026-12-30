@@ -12,6 +12,7 @@ extension StudioAppModel {
     }
 
     func deleteSelected() async {
+        if await deleteFromLine() { return }
         guard let id = objectToEdit else { return }
         await deleteEntity(id)
     }
@@ -108,6 +109,7 @@ extension StudioAppModel {
             draggedAsset = item
             NSCursor.dragCopy.push()
         }
+        guard item.tab == .objects else { return }
         if let at = InteractiveMetalView.cursorOnPicture() {
             pointer.send(.preview(item.key, at.u, at.v))
         } else {
@@ -121,6 +123,10 @@ extension StudioAppModel {
         draggedAsset = nil
         NSCursor.pop()
         guard let at = InteractiveMetalView.cursorOnPicture() else { return pointer.send(.clearPreview) }
+        guard item.tab == .objects else {
+            Task { await setMaterial(item) }
+            return
+        }
         let align = NSEvent.modifierFlags.contains(.control)
         Task { await placeAsset(item, u: at.u, v: at.v, align: align) }
     }

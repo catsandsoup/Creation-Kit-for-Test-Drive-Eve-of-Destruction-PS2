@@ -3,6 +3,7 @@
 pub mod agent_hook;
 pub mod agent_socket;
 pub mod canvas;
+mod canvas_drag;
 mod canvas_marks;
 mod canvas_math;
 pub mod canvas_tools;

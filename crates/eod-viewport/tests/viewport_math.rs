@@ -28,6 +28,8 @@ fn sample_snapshot(tool: ViewportTool) -> ActiveSceneSnapshot {
         nav_checkpoint_count: 0,
         nav_has_pit: false,
         spline_count: 0,
+        paths: Vec::new(),
+        nav: Default::default(),
     }
 }
 
@@ -54,7 +56,7 @@ fn freecam_fly_orbit_pan_dolly_and_overlay_projection() {
 
     // The game draws the ruler line itself; the overlay adds its length.
     let snap = sample_snapshot(ViewportTool::Ruler);
-    let overlay = build_overlay_frame(&snap, &cam, None, 16.0 / 9.0);
+    let overlay = build_overlay_frame(&snap, &cam, None, None, 16.0 / 9.0);
     assert!(overlay.lines.is_empty());
     assert_eq!(overlay.labels.len(), 1);
     assert_eq!(overlay.labels[0].text, "3.00 m");
@@ -102,7 +104,7 @@ fn negative_viewport_rejects_behind_camera_and_invalid_aspect() {
         pos: [f32::NAN, 0.0, 0.0],
         ..FreecamPose::default()
     };
-    let frame = build_overlay_frame(&snap, &bad_cam, None, 16.0 / 9.0);
+    let frame = build_overlay_frame(&snap, &bad_cam, None, None, 16.0 / 9.0);
     assert!(frame.lines.is_empty());
     assert!(frame.labels.is_empty());
 
@@ -163,8 +165,11 @@ fn cursor_drop_raycast_ground_and_sky_fallback_and_visible_entity_gizmo() {
         "frozen": false
     });
     snap.entities.push(serde_json::from_value(ent_json).unwrap());
-    let overlay = build_overlay_frame(&snap, &cam, Some(7), 16.0 / 9.0);
-    // 3 axes and 6 arrowhead barbs. No stand-in box: the game outlines the real shape.
-    assert_eq!(overlay.lines.len(), 9);
+    let overlay = build_overlay_frame(&snap, &cam, Some(7), None, 16.0 / 9.0);
+    // Three arrows, each 8 short pieces the mouse can grab and 3 lines for its tip.
+    // No stand-in box: the game outlines the real shape.
+    assert_eq!(overlay.lines.len(), 3 * (8 + 3));
+    let colors: std::collections::BTreeSet<String> = overlay.lines.iter().map(|l| format!("{:?}", l.color)).collect();
+    assert_eq!(colors.len(), 3, "each arrow has its own color");
     assert!(overlay.labels.iter().all(|l| l.text != "Dropped Ramp"), "no name tag covers the selected object");
 }

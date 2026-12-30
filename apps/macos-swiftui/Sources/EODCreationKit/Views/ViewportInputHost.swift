@@ -18,6 +18,10 @@ final class InteractiveMetalView: MTKView {
         var onPointer: (ViewportPointer.Step) -> Void = { _ in }
         var onClearSelection: () -> Void = {}
         var onHideSelected: () -> Void = {}
+        /// Return or a right click: the line being drawn is finished.
+        var onFinishDrawing: () -> Void = {}
+        /// Wheel clicks, and whether they set the density. False leaves the wheel to the camera.
+        var onBrushWheel: (Float, Bool) -> Bool = { _, _ in false }
         var onDeleteSelected: () -> Void = {}
         var onCameraPoseChanged: (FreecamPose) -> Void = { _ in }
         var onDriveKeysChanged: (Bool, [UInt8]) -> Void = { _, _ in }
@@ -28,6 +32,7 @@ final class InteractiveMetalView: MTKView {
     var cameraPose = FreecamPose()
 
     private var rightMouseHeld = false
+    private var rightMouseLooked = false
     /// How much of this view the picture fills, across and down. The rest is letterbox.
     var pictureScale = SIMD2<Float>(1, 1)
     private enum LeftButton { case up, pressed, dragging, cancelled }
@@ -167,7 +172,7 @@ final class InteractiveMetalView: MTKView {
         switch leftButton {
         case .pressed:
             let p = picturePoint(pressedAt)
-            callbacks.onPointer(.click(p.u, p.v))
+            callbacks.onPointer(.click(p.u, p.v, alt: event.modifierFlags.contains(.option)))
         case .dragging:
             callbacks.onPointer(.endDrag(cancel: false))
         case .up, .cancelled:
@@ -185,6 +190,7 @@ final class InteractiveMetalView: MTKView {
     override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         rightMouseHeld = true
+        rightMouseLooked = false
     }
 
     override func rightMouseDragged(with event: NSEvent) {
@@ -193,11 +199,13 @@ final class InteractiveMetalView: MTKView {
         let dx = Float(event.deltaX)
         let dy = Float(-event.deltaY)
         if dx == 0 && dy == 0 { return }
+        rightMouseLooked = true
         cameraPose.applyLook(dyaw: dx * 0.0045, dpitch: dy * 0.0045)
         cameraMoved()
     }
 
     override func rightMouseUp(with event: NSEvent) {
+        if rightMouseHeld, !rightMouseLooked, !callbacks.isDriveMode() { callbacks.onFinishDrawing() }
         rightMouseHeld = false
     }
 
@@ -211,6 +219,13 @@ final class InteractiveMetalView: MTKView {
         }
         // Kill macOS trackpad coasting inertia so camera stops dead the instant fingers lift.
         if !event.momentumPhase.isEmpty { return }
+
+        // A mouse wheel with Shift sets the brush size and with Control the density. macOS turns
+        // Shift and the wheel sideways. Fingers on a trackpad always move the camera.
+        if !event.hasPreciseScrollingDeltas, !event.modifierFlags.isDisjoint(with: [.shift, .control]) {
+            let turn = Float(event.scrollingDeltaY + event.scrollingDeltaX)
+            if callbacks.onBrushWheel(max(-3, min(3, turn)), event.modifierFlags.contains(.control)) { return }
+        }
 
         let pivot = gesturePivot(event)
         let pivotDist = depth(of: pivot)
@@ -310,6 +325,11 @@ final class InteractiveMetalView: MTKView {
             return
         }
 
+        if event.keyCode == 36 || event.keyCode == 76, !callbacks.isDriveMode() {
+            callbacks.onFinishDrawing()
+            return
+        }
+
         heldKeyCodes.insert(event.keyCode)
 
         if callbacks.isDriveMode() {
@@ -378,6 +398,7 @@ final class InteractiveMetalView: MTKView {
         if heldKeyCodes.contains(12) { up -= 1 } // Q
 
         if fwd != 0 || right != 0 || up != 0 {
+            rightMouseLooked = true
             cameraPose.applyFly(forward: fwd, right: right, up: up, dt: dt, boost: heldShift)
             cameraMoved()
         }

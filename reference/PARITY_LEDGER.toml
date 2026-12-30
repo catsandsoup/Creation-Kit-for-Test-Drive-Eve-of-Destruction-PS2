@@ -61,6 +61,7 @@ negative_tests = [
 ]
 qa_probes = [
     "wf2_edit_scene_skew_and_clean_chaos",
+    "eod_live_every_kind_of_track_object_moves_and_goes",
 ]
 human_signoff = true
 
@@ -125,6 +126,7 @@ negative_tests = [
 ]
 qa_probes = [
     "wf2_terrain_paint_sculpt_holes_and_eodtdlt1",
+    "eod_live_ground_tools_and_handles_in_the_real_game",
 ]
 human_signoff = false
 
@@ -150,6 +152,7 @@ negative_tests = [
 ]
 qa_probes = [
     "wf2_decals_and_foliage_persistence",
+    "eod_live_ground_tools_and_handles_in_the_real_game",
 ]
 human_signoff = false
 
@@ -175,6 +178,7 @@ negative_tests = [
 ]
 qa_probes = [
     "wf2_decals_and_foliage_persistence",
+    "eod_live_ground_tools_and_handles_in_the_real_game",
 ]
 human_signoff = false
 
@@ -200,6 +204,7 @@ negative_tests = [
 ]
 qa_probes = [
     "wf2_nav_and_spline_conformation",
+    "eod_live_ground_tools_and_handles_in_the_real_game",
 ]
 human_signoff = false
 
@@ -225,6 +230,7 @@ negative_tests = [
 ]
 qa_probes = [
     "wf2_nav_and_spline_conformation",
+    "eod_live_ground_tools_and_handles_in_the_real_game",
 ]
 human_signoff = false
 

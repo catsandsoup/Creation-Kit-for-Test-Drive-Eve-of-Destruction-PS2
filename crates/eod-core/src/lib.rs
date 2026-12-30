@@ -5,9 +5,11 @@ pub mod commands;
 mod decal_ops;
 mod foliage_ops;
 mod groups;
+mod handles;
 mod import_publish_ops;
 pub mod live_delta;
 mod nav_spline_ops;
+mod path_info;
 mod path_ops;
 mod project_ops;
 pub mod query;
@@ -25,7 +27,9 @@ pub mod viewport_state;
 pub use commands::{StudioCommand, TrackEditMode};
 pub use foliage_ops::{foliage_spots, FoliageSpot};
 pub use groups::{GroupItem, Ribbon};
+pub use handles::{handle_axes, handle_size, handles, pull_handle, Handle};
 pub use live_delta::{BatchSpawnItem, LiveDeltaOp, MAX_BATCH_SPAWN_COUNT};
+pub use path_info::{NavInfo, PathInfo};
 pub use path_ops::{NewPath, PathEdit, PathRef};
 pub use query::{
     default_projects_dir, execute_query, ActiveSceneSnapshot, CatalogSummary, ProjectCardSummary,

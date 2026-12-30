@@ -136,7 +136,7 @@ struct AssetLibraryView: View {
                             DragGesture(minimumDistance: 6)
                                 .onChanged { _ in model.dragFromLibrary(item) }
                                 .onEnded { _ in model.dropFromLibrary() },
-                            including: model.isEditingTrack && item.tab == .objects ? .all : .subviews
+                            including: model.isEditingTrack && (item.tab == .objects || item.key.hasPrefix("tex/")) ? .all : .subviews
                         )
                         .onTapGesture {
                             withAnimation(reduceMotion ? nil : .snappy(duration: 0.16)) {

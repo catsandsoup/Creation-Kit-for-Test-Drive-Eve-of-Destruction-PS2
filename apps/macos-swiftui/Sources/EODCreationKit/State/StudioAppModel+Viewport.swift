@@ -147,6 +147,7 @@ extension StudioAppModel {
         return client.buildOverlayFrameNow(
             camera: pose,
             selectedEntityId: selectedEntityId,
+            hotHandle: hotHandle,
             aspect: max(0.2, aspect)
         )
     }

@@ -4,15 +4,17 @@
 //! real shapes and hide behind solid things.
 
 use crate::canvas_marks::{is_barrier, marks};
-use crate::canvas_math::{at, camera, framed, ray_box, slide};
+use crate::canvas_drag::{handle_at, Drag};
+use crate::canvas_math::{at, camera, framed, ray_box};
 use crate::canvas_tools::{CanvasTool, Tools};
 use crate::live_sync::{flush_deltas_over_client, DeltaSyncReport};
 use crate::tool_marks::tool_lines;
 use crate::world_query::{
     entity_bounds, game_view, ground_heights, hold_car, pick_world, preview_asset, show_marks, CarHold, GameLink, GameView,
 };
-use eod_core::{align_mat4_up, PathRef, SelectionDisplayMode, StudioCommand, StudioState, TrackEditMode, ViewportTool};
-use eod_formats::{Mat4, SceneEntity};
+use eod_core::{road_corners, spline_spots, PathRef, SelectionDisplayMode, StudioCommand, StudioState, TrackEditMode, ViewportTool};
+use eod_cooker::run_track_check;
+use eod_formats::{EntityLayer, GenericSpline, Mat4, SceneEntity, TrackCheckIssue};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::Path;
@@ -78,6 +80,12 @@ pub enum CanvasOp {
     /// Where a drop lands, and takes the see-through copy away.
     PlaceAt { u: f32, v: f32 },
     ClearPreview,
+    /// Shapes the ground to a road.
+    FitGround { spline_id: u64 },
+    /// Puts copies of an object on the ground along a spline.
+    PlaceAlong { spline_id: u64, asset_key: String, spacing_m: f32, lateral_offset_m: f32, layer: EntityLayer },
+    /// Looks for problems in the race route.
+    CheckTrack,
     /// Where the game's camera is and how it projects.
     Camera,
     /// Where the camera must stand to show the whole object, looking the way it looks now.
@@ -121,13 +129,10 @@ pub struct CanvasReply {
     pub path: Option<PathRef>,
     pub point: Option<usize>,
     pub drawing: bool,
-}
-
-struct Drag {
-    entity_id: u64,
-    start: Mat4,
-    from: (f32, f32),
-    view: GameView,
+    /// The handle of the selected object under the cursor: 0 to 2 for X, Y, Z.
+    pub handle: Option<usize>,
+    pub issues: Vec<TrackCheckIssue>,
+    pub message: Option<String>,
 }
 
 #[derive(Default)]
@@ -137,7 +142,11 @@ pub(crate) struct Inner {
     ruler_spot: Option<[f32; 3]>,
     shown: Value,
     last_click: Option<((f32, f32), Vec<u64>)>,
-    drag: Option<Drag>,
+    pub(crate) drag: Option<Drag>,
+    /// The handle the mouse went down on.
+    pub(crate) handle: Option<usize>,
+    /// Where the mouse went down, which is what a drag is measured from.
+    pub(crate) pressed: Option<(f32, f32)>,
     holds_car: bool,
     pub(crate) tools: Tools,
 }
@@ -158,12 +167,17 @@ impl Canvas {
         let mut reply = CanvasReply::default();
         match op {
             CanvasOp::Hover { u, v } => {
-                let (target, _) = me.target(studio, link, u, v, &[])?;
+                let (target, view) = me.target(studio, link, u, v, &[])?;
                 // The ground is named but not outlined, or it would light up wherever the cursor goes.
                 me.hovered = target.as_ref().filter(|t| !t.is_ground).and_then(|t| t.entity_id);
                 let ruler = lock(studio)?.viewport().tool == ViewportTool::Ruler;
                 me.ruler_spot = target.as_ref().filter(|t| ruler && t.is_ground).map(|t| t.pos);
                 reply.target = target;
+                if let (Some(id), Some(view)) = (me.selected, view) {
+                    let chosen = find(studio, id).ok().filter(|e| !e.frozen);
+                    let tools = lock(studio)?.viewport().clone();
+                    reply.handle = chosen.and_then(|e| handle_at(&view, &tools, &e.transform, (u, v)));
+                }
                 me.draw(studio, link)?;
             }
             CanvasOp::Leave => {
@@ -179,7 +193,12 @@ impl Canvas {
             CanvasOp::Press { u, v } => {
                 let moves = !matches!(lock(studio)?.viewport().tool, ViewportTool::Select | ViewportTool::Ruler);
                 // The selected object wins over a car next to it.
+                me.handle = None;
+                me.pressed = Some((u, v));
                 if let Some(selected) = me.selected.filter(|_| moves) {
+                    if me.grab_handle(studio, link, selected, (u, v))? {
+                        return Ok(CanvasReply { grab_id: Some(selected), handle: me.handle, ..reply });
+                    }
                     reply.target = me.target(studio, link, u, v, &[])?.0;
                     reply.grab_id = reply.target.as_ref().and_then(|t| t.entity_id).filter(|id| *id == selected);
                 }
@@ -214,6 +233,7 @@ impl Canvas {
                 }
             }
             CanvasOp::EndDrag { cancel } => {
+                me.pressed = None;
                 if std::mem::take(&mut me.holds_car) {
                     reply.car_slot = hold_car(link, CarHold::Drop { throw: !cancel })?;
                 }
@@ -245,6 +265,27 @@ impl Canvas {
             }
             CanvasOp::ClearPreview => preview_asset(link, None)?,
             CanvasOp::Use { .. } | CanvasOp::ToolDrag { .. } | CanvasOp::DeletePoint => {}
+            CanvasOp::FitGround { spline_id } => {
+                let road = spline(studio, spline_id)?;
+                let spots: Vec<[f32; 2]> = {
+                    let guard = lock(studio)?;
+                    let t = guard.terrain().ok_or("no project is open")?;
+                    let (wide, place) = (t.grid_n + 1, |c: u32| c as f32 * t.cell_m() - t.extent_m);
+                    road_corners(t, &road).iter().map(|c| [place(c.corner % wide), place(c.corner / wide)]).collect()
+                };
+                let ground = ground_heights(link, &spots, highest(&road))?.heights;
+                reply.message = Some(run(studio, StudioCommand::FitGroundToSpline { spline_id, ground })?);
+                reply.sync = Some(send_edits(studio, link)?);
+            }
+            CanvasOp::PlaceAlong { spline_id, asset_key, spacing_m, lateral_offset_m, layer } => {
+                let guide = spline(studio, spline_id)?;
+                let spots: Vec<[f32; 2]> = spline_spots(&guide, spacing_m.max(0.1), lateral_offset_m).iter().map(|(p, _)| [p[0], p[2]]).collect();
+                let ground = ground_heights(link, &spots, highest(&guide))?.heights;
+                let command = StudioCommand::PlaceObjectsAlongSpline { spline_id, asset_key, spacing_m, lateral_offset_m, layer, ground };
+                reply.message = Some(run(studio, command)?);
+                reply.sync = Some(send_edits(studio, link)?);
+            }
+            CanvasOp::CheckTrack => reply.issues = run_track_check(lock(studio)?.navigation()),
             CanvasOp::Camera => reply.camera = camera(&game_view(link)?),
             CanvasOp::Frame { entity_id } => {
                 let (min, max) = entity_bounds(link, entity_id)?;
@@ -321,73 +362,6 @@ impl Inner {
         Ok(target)
     }
 
-    /// Where the dragged object belongs now. The first call opens the one Undo step of the drag.
-    fn drag(
-        &mut self,
-        studio: &Mutex<StudioState>,
-        link: &GameLink,
-        entity_id: u64,
-        (u, v): (f32, f32),
-        on_ground: bool,
-        align: bool,
-    ) -> Result<Mat4, String> {
-        if self.drag.as_ref().is_none_or(|d| d.entity_id != entity_id) {
-            let entity = find(studio, entity_id)?;
-            if entity.frozen {
-                return Err(format!("{} is frozen. Unfreeze it to move it.", entity.name));
-            }
-            let view = game_view(link)?;
-            let m = entity.transform;
-            lock(studio)?.dispatch(StudioCommand::BeginGesture).map_err(|e| e.to_string())?;
-            self.drag = Some(Drag { entity_id, start: m, from: (u, v), view });
-        }
-        let d = self.drag.as_ref().ok_or("no drag in progress")?;
-        let viewport = lock(studio)?.viewport().clone();
-        let snap = |value: f32, step: f32| {
-            if viewport.snapping.enabled && step > 1e-4 { (value / step).round() * step } else { value }
-        };
-        let (du, dv) = (u - d.from.0, v - d.from.1);
-        let mut m = d.start;
-        match viewport.tool {
-            ViewportTool::Move => {
-                let from = [m[12], m[13], m[14]].map(f64::from);
-                let to = slide(&d.view, from, (du, dv));
-                for k in [0, 2] {
-                    m[12 + k] += snap((to[k] - from[k]) as f32, viewport.snapping.move_step[k]);
-                }
-                if on_ground {
-                    let below = ground_heights(link, &[[d.start[12], d.start[14]], [m[12], m[14]]], d.start[13] + 3.0)?;
-                    if let [Some(was), Some(now)] = below.heights[..] {
-                        m[13] = d.start[13] + now - was;
-                    }
-                    if let Some(up) = below.normals.get(1).copied().flatten().filter(|_| align) {
-                        m = align_mat4_up(&m, up);
-                    }
-                }
-            }
-            ViewportTool::Rotate => {
-                let (s, c) = snap(du * 360.0, viewport.snapping.rotate_deg).to_radians().sin_cos();
-                for col in 0..3 {
-                    let (x, z) = (d.start[col * 4], d.start[col * 4 + 2]);
-                    m[col * 4] = c * x + s * z;
-                    m[col * 4 + 2] = c * z - s * x;
-                }
-            }
-            ViewportTool::Scale => {
-                let grow = snap((2.5 * (du - dv)).exp(), viewport.snapping.scale_step[0]).clamp(0.05, 100.0);
-                (0..12).filter(|i| i % 4 != 3).for_each(|i| m[i] *= grow);
-            }
-            ViewportTool::Skew => {
-                for r in 0..3 {
-                    m[4 + r] += d.start[r] * du * 2.0;
-                    m[8 + r] -= d.start[r] * dv * 2.0;
-                }
-            }
-            ViewportTool::Select | ViewportTool::Ruler => {}
-        }
-        Ok(m)
-    }
-
     /// Sends the outlines, unless the game already shows exactly these.
     pub(crate) fn draw(&mut self, studio: &Mutex<StudioState>, link: &GameLink) -> Result<(), String> {
         let marks = {
@@ -422,7 +396,21 @@ pub(crate) fn lock(studio: &Mutex<StudioState>) -> Result<MutexGuard<'_, StudioS
     studio.lock().map_err(|_| "studio lock poisoned".to_string())
 }
 
-fn find(studio: &Mutex<StudioState>, id: u64) -> Result<SceneEntity, String> {
+fn run(studio: &Mutex<StudioState>, command: StudioCommand) -> Result<String, String> {
+    lock(studio)?.dispatch(command).map(|done| done.message).map_err(|e| e.to_string())
+}
+
+fn spline(studio: &Mutex<StudioState>, id: u64) -> Result<GenericSpline, String> {
+    let found = lock(studio)?.splines().splines.iter().find(|s| s.id == id && s.points.len() > 1).cloned();
+    found.ok_or_else(|| "Draw at least two points first".to_string())
+}
+
+/// Ground above this belongs to something over the line, such as a bridge.
+fn highest(line: &GenericSpline) -> f32 {
+    line.points.iter().map(|p| p[1]).fold(f32::MIN, f32::max) + 30.0
+}
+
+pub(crate) fn find(studio: &Mutex<StudioState>, id: u64) -> Result<SceneEntity, String> {
     let guard = lock(studio)?;
     let found = guard.scene().and_then(|s| s.entities.iter().find(|e| e.id == id));
     found.cloned().ok_or_else(|| "That object is no longer in the scene".to_string())

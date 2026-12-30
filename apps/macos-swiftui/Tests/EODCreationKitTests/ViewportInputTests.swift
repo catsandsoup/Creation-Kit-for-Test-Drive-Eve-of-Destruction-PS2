@@ -151,6 +151,57 @@ final class ViewportInputTests: XCTestCase {
         XCTAssertTrue(keys.isEmpty, "typing must never edit the track")
     }
 
+    func testWheelReturnAndRightClickServeTheTools() throws {
+        var turned: [String] = []
+        view.callbacks.onFinishDrawing = { [weak self] in self?.keys.append("finish") }
+        view.callbacks.onBrushWheel = { clicks, density in
+            turned.append("\(clicks > 0 ? "more" : "less") \(density ? "density" : "size")")
+            return true
+        }
+        func wheel(_ dx: Int32, _ dy: Int32, _ flags: CGEventFlags) throws {
+            let cg = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0))
+            cg.flags = flags
+            view.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: cg)))
+        }
+        let start = view.cameraPose
+        try wheel(2, 0, .maskShift)
+        try wheel(0, -2, .maskControl)
+        XCTAssertEqual(turned, ["more size", "less density"])
+        XCTAssertEqual(view.cameraPose, start, "the wheel must not move the camera as well")
+        try scroll(8, 0, .maskShift)
+        XCTAssertEqual(turned.count, 2, "fingers with Shift still move the camera")
+        XCTAssertNotEqual(view.cameraPose, start)
+
+        view.keyDown(with: try key(36, "\r"))
+        view.rightMouseDown(with: try mouse(.rightMouseDown, 600, 300))
+        view.rightMouseUp(with: try mouse(.rightMouseUp, 600, 300))
+        XCTAssertEqual(keys, ["finish", "finish"])
+        view.rightMouseDown(with: try mouse(.rightMouseDown, 600, 300))
+        view.keyDown(with: try key(13, "w"))
+        view.stepTick(dt: 0.1)
+        view.rightMouseUp(with: try mouse(.rightMouseUp, 600, 300))
+        XCTAssertEqual(keys.count, 2, "flying around does not end the line")
+    }
+
+    func testToolSettingsReachTheCoreAsItExpectsThem() throws {
+        let tools = EditTools()
+        XCTAssertEqual(tools.body(for: .sceneEdit)["tool"] as? String, "none")
+        XCTAssertEqual(tools.body(for: .terrainPaint)["tool"] as? String, "paint")
+        tools.ground = .hole
+        XCTAssertEqual(tools.body(for: .terrainPaint)["punch"] as? Bool, true)
+        let size = tools.sculptSize
+        XCTAssertTrue(tools.turnWheel(1, density: false, mode: .terrainPaint))
+        XCTAssertGreaterThan(tools.sculptSize, size)
+        XCTAssertFalse(tools.turnWheel(1, density: false, mode: .sceneEdit))
+        tools.starting = .spline
+        let start = try XCTUnwrap(tools.body(for: .sceneEdit)["start"] as? [String: any Sendable])
+        XCTAssertEqual(start["kind"] as? String, "spline")
+        tools.forgetLine()
+        tools.path = PathRef(kind: .altRoute, index: 1)
+        let path = try XCTUnwrap(tools.body(for: .navigation)["path"] as? [String: any Sendable])
+        XCTAssertEqual(path["index"] as? Int, 1)
+    }
+
     func testRightMouseLooksAroundAndFliesOnlyWhileHeld() throws {
         let start = view.cameraPose
         view.keyDown(with: try key(13, "w"))

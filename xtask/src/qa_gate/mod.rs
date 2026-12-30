@@ -3,6 +3,7 @@
 pub mod probes_bundle;
 pub mod probes_core;
 pub mod probes_live;
+pub mod probes_tools;
 pub mod sandbox;
 
 use crate::harness_check;
@@ -28,6 +29,8 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "eod_live_stripped_env_eodf_and_f4",
     "wf2_view_live_freecam_and_input_socket",
     "eod_live_delta_gizmo_batch_bvh_and_clean_chaos",
+    "eod_live_ground_tools_and_handles_in_the_real_game",
+    "eod_live_every_kind_of_track_object_moves_and_goes",
     "eod_live_mp_director_lobby_sync",
     "plat_agent_socket_mcp_and_bak_registration",
     "plat_plugin_host_and_importer_sandbox",
@@ -165,6 +168,7 @@ pub fn run(root: &Path, args: &[String]) -> Result<()> {
             // Lane 5: Live eod Stripped-Env Viewport + Freecam + F4 + Input Socket + Hybrid Delta
             results.extend(probes_live::run_live_viewport_lane(&cli, &sandbox));
             results.push(probes_live::run_live_delta_probe(&cli, &sandbox));
+            results.extend(probes_tools::run_live_tool_probes(&cli, &sandbox));
             results.push(probes_live::run_crash_probe(&cli, &sandbox));
             results.push(probes_live::run_library_probe(&cli, &sandbox, release_mode));
             results.push(probes_live::run_live_mp_lobby_probe(&cli));

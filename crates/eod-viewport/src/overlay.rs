@@ -3,7 +3,7 @@
 
 use crate::camera::FreecamPose;
 use crate::snap::find_nearest_forge_target;
-use eod_core::{ActiveSceneSnapshot, GizmoSpace, SelectionDisplayMode, ViewportTool};
+use eod_core::{handle_size, handles, ActiveSceneSnapshot, SelectionDisplayMode, ViewportTool};
 use serde::{Deserialize, Serialize};
 
 /// A single 2D NDC line segment for the Metal overlay pass.
@@ -39,6 +39,8 @@ const COLOR_Y: [f32; 4] = [0.22, 0.90, 0.38, 1.0];
 const COLOR_Z: [f32; 4] = [0.24, 0.58, 1.00, 1.0];
 const COLOR_GRAY: [f32; 4] = [0.55, 0.57, 0.62, 0.85];
 const COLOR_ORANGE: [f32; 4] = [1.0, 0.58, 0.14, 1.0];
+/// The handle under the cursor.
+const COLOR_HOT: [f32; 4] = [1.0, 0.95, 0.35, 1.0];
 const COLOR_WHITE: [f32; 4] = [1.0, 1.0, 1.0, 0.95];
 const COLOR_FORGE_GUIDE: [f32; 4] = [0.20, 0.90, 0.96, 0.95];
 
@@ -47,6 +49,7 @@ pub fn build_overlay_frame(
     scene: &ActiveSceneSnapshot,
     camera: &FreecamPose,
     selected_entity_id: Option<u64>,
+    hot_handle: Option<usize>,
     aspect: f32,
 ) -> OverlayFrame {
     let mut frame = OverlayFrame::default();
@@ -67,44 +70,15 @@ pub fn build_overlay_frame(
             let origin = [ent.transform[12], ent.transform[13], ent.transform[14]];
             frame.gizmo_disabled = ent.frozen;
 
-            let (ax_x, ax_y, ax_z) = match scene.viewport.gizmo_space {
-                GizmoSpace::World => ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
-                GizmoSpace::Local => (
-                    norm3([ent.transform[0], ent.transform[1], ent.transform[2]]),
-                    norm3([ent.transform[4], ent.transform[5], ent.transform[6]]),
-                    norm3([ent.transform[8], ent.transform[9], ent.transform[10]]),
-                ),
-            };
-
-            let dist = dist3(origin, camera.pos).max(2.0);
-            let gizmo_len = (dist * 0.14).clamp(0.8, 12.0);
-            let (cx, cy, cz) = if ent.frozen {
-                (COLOR_GRAY, COLOR_GRAY, COLOR_GRAY)
-            } else {
-                (COLOR_X, COLOR_Y, COLOR_Z)
-            };
-
-            match scene.viewport.tool {
-                ViewportTool::Select => {
-                    push_cross_marker(&mut frame.lines, camera, aspect, origin, gizmo_len * 0.35, COLOR_ORANGE);
+            if scene.viewport.tool == ViewportTool::Select {
+                push_cross_marker(&mut frame.lines, camera, aspect, origin, 0.35 * handle_size(&ent.transform, camera.pos), COLOR_ORANGE);
+            }
+            for h in handles(scene.viewport.tool, scene.viewport.gizmo_space, &ent.transform, camera.pos) {
+                let color = if ent.frozen { COLOR_GRAY } else if hot_handle == Some(h.axis) { COLOR_HOT } else { [COLOR_X, COLOR_Y, COLOR_Z][h.axis] };
+                for pair in h.points.windows(2) {
+                    push_world_line(&mut frame.lines, camera, aspect, pair[0], pair[1], color);
                 }
-                ViewportTool::Move | ViewportTool::Scale | ViewportTool::Skew => {
-                    push_axis(&mut frame.lines, camera, aspect, origin, ax_x, gizmo_len, cx);
-                    push_axis(&mut frame.lines, camera, aspect, origin, ax_y, gizmo_len, cy);
-                    push_axis(&mut frame.lines, camera, aspect, origin, ax_z, gizmo_len, cz);
-                    if scene.viewport.tool == ViewportTool::Skew {
-                        // Diagonal shear guide between X and Y axes.
-                        let p1 = add_scaled(origin, ax_x, gizmo_len * 0.6);
-                        let p2 = add_scaled(origin, ax_y, gizmo_len * 0.6);
-                        push_world_line(&mut frame.lines, camera, aspect, p1, p2, COLOR_ORANGE);
-                    }
-                }
-                ViewportTool::Rotate => {
-                    push_ring(&mut frame.lines, camera, aspect, origin, ax_y, ax_z, gizmo_len * 0.85, cx);
-                    push_ring(&mut frame.lines, camera, aspect, origin, ax_x, ax_z, gizmo_len * 0.85, cy);
-                    push_ring(&mut frame.lines, camera, aspect, origin, ax_x, ax_y, gizmo_len * 0.85, cz);
-                }
-                ViewportTool::Ruler => {}
+                push_tip(&mut frame.lines, camera, aspect, scene.viewport.tool, &h.points, color);
             }
 
             // Forge snap proximity guide to nearest other entity.
@@ -150,51 +124,22 @@ pub fn build_overlay_frame(
     frame
 }
 
-fn push_axis(
-    lines: &mut Vec<OverlayLine>,
-    camera: &FreecamPose,
-    aspect: f32,
-    origin: [f32; 3],
-    dir: [f32; 3],
-    len: f32,
-    color: [f32; 4],
-) {
-    let tip = add_scaled(origin, dir, len);
-    push_world_line(lines, camera, aspect, origin, tip, color);
-    // Arrowhead barbs so X/Y/Z gizmo directions read clearly at any distance.
-    let back = add_scaled(origin, dir, len * 0.82);
-    let side = if dir[1].abs() < 0.9 {
-        norm3([dir[2], 0.0, -dir[0]])
-    } else {
-        [1.0, 0.0, 0.0]
+/// Arrows for Move, boxes for Scale, crossbars for Skew. Rings need none.
+fn push_tip(lines: &mut Vec<OverlayLine>, camera: &FreecamPose, aspect: f32, tool: ViewportTool, points: &[[f32; 3]], color: [f32; 4]) {
+    let (Some(&from), Some(&tip)) = (points.first(), points.last()) else { return };
+    let len = dist3(from, tip);
+    let dir = norm3([tip[0] - from[0], tip[1] - from[1], tip[2] - from[2]]);
+    let side = if dir[1].abs() < 0.9 { norm3([dir[2], 0.0, -dir[0]]) } else { [1.0, 0.0, 0.0] };
+    let r = len * 0.07;
+    let corner = |back: f32, out: f32| add_scaled(add_scaled(tip, dir, -back * r), side, out * r);
+    let shape: Vec<[f32; 3]> = match tool {
+        ViewportTool::Move => vec![corner(2.6, 1.0), tip, corner(2.6, -1.0), corner(2.6, 1.0)],
+        ViewportTool::Scale => vec![corner(0.0, 1.0), corner(2.0, 1.0), corner(2.0, -1.0), corner(0.0, -1.0), corner(0.0, 1.0)],
+        ViewportTool::Skew => vec![corner(0.0, 1.6), corner(0.0, -1.6)],
+        _ => return,
     };
-    let head_r = len * 0.09;
-    push_world_line(lines, camera, aspect, tip, add_scaled(back, side, head_r), color);
-    push_world_line(lines, camera, aspect, tip, add_scaled(back, side, -head_r), color);
-}
-
-fn push_ring(
-    lines: &mut Vec<OverlayLine>,
-    camera: &FreecamPose,
-    aspect: f32,
-    origin: [f32; 3],
-    u: [f32; 3],
-    v: [f32; 3],
-    radius: f32,
-    color: [f32; 4],
-) {
-    const SEGMENTS: usize = 24;
-    let mut prev = add_scaled(origin, u, radius);
-    for i in 1..=SEGMENTS {
-        let theta = (i as f32 / SEGMENTS as f32) * std::f32::consts::TAU;
-        let (s, c) = theta.sin_cos();
-        let next = [
-            origin[0] + (u[0] * c + v[0] * s) * radius,
-            origin[1] + (u[1] * c + v[1] * s) * radius,
-            origin[2] + (u[2] * c + v[2] * s) * radius,
-        ];
-        push_world_line(lines, camera, aspect, prev, next, color);
-        prev = next;
+    for pair in shape.windows(2) {
+        push_world_line(lines, camera, aspect, pair[0], pair[1], color);
     }
 }
 

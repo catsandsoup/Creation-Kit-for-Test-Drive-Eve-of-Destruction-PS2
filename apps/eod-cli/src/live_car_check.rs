@@ -90,7 +90,7 @@ fn level_distance(a: [f32; 3], b: [f32; 3]) -> f32 {
     (a[0] - b[0]).hypot(a[2] - b[2])
 }
 
-fn on_picture(view: &GameView, p: [f32; 3]) -> Option<(f32, f32)> {
+pub fn on_picture(view: &GameView, p: [f32; 3]) -> Option<(f32, f32)> {
     let row = |r: &[f64; 4]| r[0] * f64::from(p[0]) + r[1] * f64::from(p[1]) + r[2] * f64::from(p[2]) + r[3];
     let w = row(&view.w);
     let at = ((row(&view.u) / w) as f32, (row(&view.v) / w) as f32);

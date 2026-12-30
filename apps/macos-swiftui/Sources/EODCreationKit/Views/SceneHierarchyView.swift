@@ -32,10 +32,18 @@ struct SceneHierarchyView: View {
 
             ScrollViewReader { list in
                 List(selection: $model.selectedEntityId) {
+                    let splines = model.paths(.spline)
+                    if !splines.isEmpty {
+                        Section("Splines (\(splines.count))") {
+                            ForEach(splines) { PathRow(model: model, info: $0, image: "scribble.variable") }
+                        }
+                    }
                     Section("Entities (\(scene.entities.count))") {
                         if scene.entities.isEmpty {
                             Text("Place props from the Asset Library below or add an invisible barrier.")
                                 .font(.caption)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .foregroundStyle(.secondary)
                         } else {
                             ForEach(scene.entities) { entity in
@@ -61,7 +69,21 @@ struct SceneHierarchyView: View {
                 barrierButton("Track Barrier", "shield.lefthalf.filled", .invisibleTrackBarrier)
                 barrierButton("Height Barrier", "arrow.up.to.line.compact", .invisibleHeightBarrier)
             }
-            .padding(10)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.top, 10)
+            Button {
+                Task {
+                    if scene.mode != .sceneEdit { await model.setTrackEditMode(.sceneEdit) }
+                    model.startLine(.spline)
+                }
+            } label: {
+                Label("Create Spline", systemImage: "scribble.variable").font(.caption)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .padding(.vertical, 8)
+            .help("Draw a line on the ground for a road or a row of objects")
         }
         .navigationSplitViewColumnWidth(min: 245, ideal: 270, max: 330)
     }
