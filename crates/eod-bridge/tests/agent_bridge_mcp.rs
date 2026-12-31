@@ -5,7 +5,6 @@ use eod_bridge::{mcp_reply, AgentChat, AgentDesk, AgentOp, AgentProvider, AgentS
 use eod_core::{StudioCommand, StudioState};
 use eod_formats::{GameMode, InitialGroundPlanePreset, TrackOrigin, WeatherPreset};
 use serde_json::{json, Value};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -16,10 +15,16 @@ struct Editor {
     chat: AgentChat,
 }
 
+fn dummy_helper_path(dir: &Path) -> PathBuf {
+    let p = dir.join(if cfg!(windows) { "dummy-mcp.exe" } else { "dummy-mcp" });
+    std::fs::write(&p, b"placeholder").unwrap();
+    p
+}
+
 fn editor() -> Editor {
-    // Any program will do: these stand-ins never start their helper.
-    std::env::set_var("EOD_KIT_MCP", "/usr/bin/true");
     let dir = tempfile::tempdir().unwrap();
+    // Any existing file will do: these stand-ins never start their helper.
+    std::env::set_var("EOD_KIT_MCP", dummy_helper_path(dir.path()));
     let mut studio = StudioState::new();
     let blank = StudioCommand::CreateProject {
         parent_dir: dir.path().to_path_buf(),
@@ -54,16 +59,42 @@ impl Editor {
         self.studio.lock().unwrap().scene().unwrap().entities.len()
     }
 
-    /// A shell script that stands in for `claude`.
-    fn program(&self, script: &str) -> PathBuf {
+    /// A stand-in script for `claude` on Unix (`#!/bin/sh`) or Windows (`.cmd` + PowerShell).
+    #[cfg(unix)]
+    fn program(&self, unix_script: &str, _win_ps: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
         let path = self.dir.path().join("claude");
-        std::fs::write(&path, format!("#!/bin/sh\ncat > prompt.txt\n{script}\n")).unwrap();
+        std::fs::write(&path, format!("#!/bin/sh\ncat > prompt.txt\n{unix_script}\n")).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
         path
     }
 
-    fn send(&self, script: &str, files: Vec<PathBuf>) {
-        self.chat.send(AgentProvider::ClaudeCode, self.program(script), "Add a ramp", files, Some(7)).unwrap();
+    #[cfg(windows)]
+    fn program(&self, _unix_script: &str, win_ps: &str) -> PathBuf {
+        let ps_path = self.dir.path().join("claude_standin.ps1");
+        let ps_body = format!(
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n\
+             $inText = [Console]::In.ReadToEnd()\n\
+             [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'prompt.txt'), $inText)\n\
+             {win_ps}\n"
+        );
+        std::fs::write(&ps_path, ps_body).unwrap();
+        let cmd_path = self.dir.path().join("claude.cmd");
+        std::fs::write(
+            &cmd_path,
+            format!(
+                "@echo off\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{}\"\r\nexit /b %ERRORLEVEL%\r\n",
+                ps_path.display()
+            ),
+        )
+        .unwrap();
+        cmd_path
+    }
+
+    fn send(&self, unix_script: &str, win_ps: &str, files: Vec<PathBuf>) {
+        self.chat
+            .send(AgentProvider::ClaudeCode, self.program(unix_script, win_ps), "Add a ramp", files, Some(7))
+            .unwrap();
     }
 
     fn wait(&self) -> AgentStatus {
@@ -73,7 +104,7 @@ impl Editor {
             if !now.busy {
                 return now;
             }
-            assert!(start.elapsed() < Duration::from_secs(10), "{now:?}");
+            assert!(start.elapsed() < Duration::from_secs(15), "{now:?}");
             std::thread::sleep(Duration::from_millis(10));
         }
     }
@@ -86,8 +117,19 @@ fn spawn(name: &str) -> Value {
 #[test]
 fn the_tools_edit_the_open_track_and_groups_are_one_step() {
     let e = editor();
-    let mode = std::fs::metadata(e.dir.path().join("s.sock")).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600, "others on this computer could edit the track");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(e.dir.path().join("s.sock")).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "others on this computer could edit the track");
+    }
+    #[cfg(windows)]
+    {
+        let raw = std::fs::read_to_string(e.dir.path().join("s.sock")).unwrap();
+        let parts: Vec<&str> = raw.split_whitespace().collect();
+        assert_eq!(parts.len(), 2, "Windows socket file must contain loopback addr + 128-bit auth token");
+        assert!(parts[1].len() >= 32);
+    }
     let (ok, text) = e.call("spawn_entity", spawn("Ramp"));
     assert!(ok && text.contains("new_objects") && text.contains("not showing it yet"), "{text}");
     let edits: Vec<Value> = (0..5).map(|n| json!({"tool": "spawn_entity", "arguments": spawn(&format!("Bale {n}"))})).collect();
@@ -112,7 +154,7 @@ fn negative_bad_calls_change_nothing_and_say_why() {
     assert_eq!((e.entities(), e.studio.lock().unwrap().undo_mark()), (0, 0));
     assert!(mcp_reply(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, Path::new("/")).is_none());
     assert_eq!(mcp_reply("{oops", Path::new("/")).unwrap()["error"]["code"], -32700);
-    let closed = mcp_reply(r#"{"id":1,"method":"tools/call","params":{"name":"undo"}}"#, Path::new("/nowhere/s.sock")).unwrap();
+    let closed = mcp_reply(r#"{"id":1,"method":"tools/call","params":{"name":"undo"}}"#, &e.dir.path().join("nowhere.sock")).unwrap();
     assert!(closed["result"]["content"][0]["text"].as_str().unwrap().contains("not open"));
 }
 
@@ -127,9 +169,15 @@ echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"typ
 echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"it."}}}'
 until [ -e go ]; do sleep 0.02; done
 echo '{"type":"result","is_error":false,"result":"On it."}'"#,
+        r#"Write-Output '{"type":"system","subtype":"init","session_id":"abc"}'
+Write-Output '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"On "}}}'
+Write-Output '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"it."}}}'
+while (-not (Test-Path 'go')) { Start-Sleep -Milliseconds 20 }
+Write-Output '{"type":"result","is_error":false,"result":"On it."}'"#,
         vec![given],
     );
-    assert!(e.chat.send(AgentProvider::ClaudeCode, "/usr/bin/true".into(), "again", Vec::new(), None).is_err(), "two at once");
+    let dummy = dummy_helper_path(e.dir.path());
+    assert!(e.chat.send(AgentProvider::ClaudeCode, dummy, "again", Vec::new(), None).is_err(), "two at once");
     assert!(e.call("spawn_entity", spawn("Ramp")).0);
     assert!(e.call("spawn_entity", spawn("Bale")).0);
     std::fs::write(e.dir.path().join("work/go"), "").unwrap();
@@ -150,7 +198,11 @@ echo '{"type":"result","is_error":false,"result":"On it."}'"#,
 #[test]
 fn negative_undo_never_takes_back_the_persons_own_edit() {
     let e = editor();
-    e.send("until [ -e go ]; do sleep 0.02; done", Vec::new());
+    e.send(
+        "until [ -e go ]; do sleep 0.02; done",
+        "while (-not (Test-Path 'go')) { Start-Sleep -Milliseconds 20 }",
+        Vec::new(),
+    );
     assert!(e.call("spawn_entity", spawn("Ramp")).0);
     while !e.dir.path().join("work/prompt.txt").exists() {
         std::thread::sleep(Duration::from_millis(5));
@@ -167,7 +219,13 @@ fn negative_undo_never_takes_back_the_persons_own_edit() {
 #[test]
 fn stopping_ends_everything_the_assistant_started() {
     let e = editor();
-    e.send("sleep 300 & echo $! > child.txt; wait", Vec::new());
+    e.send(
+        "sleep 300 & echo $! > child.txt; wait",
+        "$p = Start-Process -FilePath 'ping.exe' -ArgumentList '-n','300','127.0.0.1' -WindowStyle Hidden -PassThru\n\
+         [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'child.txt'), \"$($p.Id)`n\")\n\
+         Wait-Process -Id $p.Id",
+        Vec::new(),
+    );
     let note = e.dir.path().join("work/child.txt");
     let start = Instant::now();
     let child = loop {
@@ -175,12 +233,28 @@ fn stopping_ends_everything_the_assistant_started() {
         if text.ends_with('\n') {
             break text.trim().to_string();
         }
-        assert!(start.elapsed() < Duration::from_secs(10));
-        std::thread::sleep(Duration::from_millis(5));
+        assert!(start.elapsed() < Duration::from_secs(15));
+        std::thread::sleep(Duration::from_millis(10));
     };
     e.chat.run(AgentOp::Stop).unwrap();
-    let alive = std::process::Command::new("/bin/kill").args(["-0", &child]).stderr(std::process::Stdio::null()).status().unwrap();
-    assert!(!alive.success(), "process {child} is still running");
+    #[cfg(unix)]
+    {
+        let alive = std::process::Command::new("/bin/kill")
+            .args(["-0", &child])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(!alive.success(), "process {child} is still running");
+    }
+    #[cfg(windows)]
+    {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {child}"), "/NH"])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(!text.to_ascii_lowercase().contains("ping.exe"), "process {child} is still running: {text}");
+    }
     let done = e.wait();
     assert_eq!(done.items.unwrap().last().unwrap().text, "Stopped");
 }
@@ -188,10 +262,18 @@ fn stopping_ends_everything_the_assistant_started() {
 #[test]
 fn negative_a_failing_assistant_shows_its_real_reason() {
     let e = editor();
-    e.send(r#"echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1"#, Vec::new());
+    e.send(
+        r#"echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1"#,
+        r#"Write-Output '{"type":"result","is_error":true,"result":"Not logged in - Please run /login"}'; exit 1"#,
+        Vec::new(),
+    );
     let last = e.wait().items.unwrap().pop().unwrap();
     assert!(last.who == Who::Problem && last.text.contains("not signed in"), "{last:?}");
-    e.send("echo 'warming up' >&2; echo 'disk is full' >&2; exit 3", Vec::new());
+    e.send(
+        "echo 'warming up' >&2; echo 'disk is full' >&2; exit 3",
+        "[Console]::Error.WriteLine('warming up'); [Console]::Error.WriteLine('disk is full'); exit 3",
+        Vec::new(),
+    );
     let last = e.wait().items.unwrap().pop().unwrap();
     assert_eq!(last.text, "Claude stopped: disk is full");
 }

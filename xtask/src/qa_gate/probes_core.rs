@@ -15,7 +15,11 @@ pub fn build_eod_cli(root: &Path) -> Result<PathBuf> {
         .status()
         .context("building eod-cli for QA probes")?;
     ensure!(status.success(), "cargo build -p eod-cli failed");
-    let bin = root.join("target/debug/eod-cli");
+    let bin = root.join(if cfg!(windows) {
+        "target/debug/eod-cli.exe"
+    } else {
+        "target/debug/eod-cli"
+    });
     ensure!(bin.is_file(), "expected eod-cli binary at {}", bin.display());
     Ok(bin)
 }

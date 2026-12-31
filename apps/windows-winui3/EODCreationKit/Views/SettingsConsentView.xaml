@@ -1,0 +1,58 @@
+<UserControl
+    x:Class="EODCreationKit.Views.SettingsConsentView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="460">
+    <StackPanel Spacing="16">
+        <Border Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}">
+            <StackPanel Spacing="12">
+                <TextBlock Text="Software updates" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleSwitch x:Name="AutoUpdateToggle"
+                              AutomationProperties.AutomationId="SettingsAutoCheckUpdatesToggle"
+                              Header="Automatically check for signed GitHub Releases"
+                              Toggled="OnToggleChanged" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Status" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <TextBlock x:Name="StatusText"
+                               Grid.Column="1"
+                               HorizontalAlignment="Right"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Style="{StaticResource CaptionTextBlockStyle}" />
+                </Grid>
+                <Button Content="Check for updates now"
+                        AutomationProperties.AutomationId="SettingsCheckUpdatesNowBtn"
+                        Click="OnCheckUpdatesClick" />
+            </StackPanel>
+        </Border>
+
+        <Border Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}">
+            <StackPanel Spacing="12">
+                <TextBlock Text="Opt-in diagnostics (default off)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleSwitch x:Name="CrashReportsToggle"
+                              AutomationProperties.AutomationId="SettingsCrashReportsToggle"
+                              Header="Send scrubbed crash reports (last 25 command names only)"
+                              Toggled="OnToggleChanged" />
+                <ToggleSwitch x:Name="UsageMetricsToggle"
+                              AutomationProperties.AutomationId="SettingsUsageMetricsToggle"
+                              Header="Share k-anonymous (k &gt;= 3) feature usage counters"
+                              Toggled="OnToggleChanged" />
+                <TextBlock Text="File paths, usernames, and emails are scrubbed out-of-process before anything leaves your PC. Zero data is sent while these toggles are off."
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

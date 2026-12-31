@@ -282,8 +282,13 @@ pub fn run_agent_probe(cli: &Path, sandbox: &QaSandbox) -> ProbeResult {
         return ProbeResult::precondition_missing(ID, "live_viewport", "PLAT-AGENT-01", ms(), NO_GAME);
     }
     let res: Result<String> = (|| {
-        // Short, since the path of a socket may have 104 letters at most.
-        let dir = tempfile::Builder::new().prefix("eodqa").tempdir_in("/tmp")?;
+        // Short, since the path of a Unix socket may have 104 letters at most.
+        let base_tmp = if cfg!(unix) {
+            std::path::PathBuf::from("/tmp")
+        } else {
+            std::env::temp_dir()
+        };
+        let dir = tempfile::Builder::new().prefix("eodqa").tempdir_in(base_tmp)?;
         let mut cmd = game_command(cli, sandbox);
         cmd.args(["agent-check", "--port", &QaSandbox::pick_ephemeral_port()?.to_string(), "--dir", &dir.path().to_string_lossy()]);
         let out = ProcessGroupGuard::spawn(cmd)?.wait_with_timeout(Duration::from_secs(120))?;

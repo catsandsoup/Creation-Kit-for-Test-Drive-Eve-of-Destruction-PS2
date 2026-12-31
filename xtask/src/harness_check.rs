@@ -155,11 +155,15 @@ fn check_file_size_cap(root: &Path, errors: &mut Vec<String>) -> Result<()> {
             let path = entry.path();
             let rel = path.strip_prefix(root).unwrap_or(path);
             let rel_str = rel.to_string_lossy().replace('\\', "/");
-            if rel_str.contains("/generated/") || rel_str.contains("/.build/") {
+            if rel_str.contains("/generated/")
+                || rel_str.contains("/.build/")
+                || rel_str.contains("/bin/")
+                || rel_str.contains("/obj/")
+            {
                 continue;
             }
             let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
-            if ext != "rs" && ext != "swift" {
+            if !matches!(ext, "rs" | "swift" | "cs" | "xaml") {
                 continue;
             }
             let content = fs::read_to_string(path)?;

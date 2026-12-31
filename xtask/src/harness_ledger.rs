@@ -165,7 +165,7 @@ fn collect_workspace_sources(root: &Path) -> Result<WorkspaceCorpus> {
                 continue;
             }
             let ext = entry.path().extension().and_then(|s| s.to_str()).unwrap_or("");
-            if !matches!(ext, "rs" | "swift") {
+            if !matches!(ext, "rs" | "swift" | "cs") {
                 continue;
             }
             let content = fs::read_to_string(entry.path())?;
@@ -179,7 +179,9 @@ fn collect_workspace_sources(root: &Path) -> Result<WorkspaceCorpus> {
                     .strip_prefix("fn ")
                     .or_else(|| t.strip_prefix("async fn "))
                     .or_else(|| t.strip_prefix("pub fn "))
-                    .or_else(|| t.strip_prefix("func "));
+                    .or_else(|| t.strip_prefix("func "))
+                    .or_else(|| t.strip_prefix("public void "))
+                    .or_else(|| t.strip_prefix("public async Task "));
                 if let Some(rest) = after {
                     let name: String = rest
                         .chars()

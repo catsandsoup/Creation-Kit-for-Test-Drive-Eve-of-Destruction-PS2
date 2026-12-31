@@ -97,7 +97,8 @@ pub fn cmd_agent_check(args: &[String]) -> Result<()> {
 }
 
 fn tools(desk: &Desk, dir: &Path) -> Result<Value> {
-    let program = std::env::current_exe()?.with_file_name("eod-kit-mcp");
+    let helper_name = if cfg!(windows) { "eod-kit-mcp.exe" } else { "eod-kit-mcp" };
+    let program = std::env::current_exe()?.with_file_name(helper_name);
     let mut helper = Helper::start(&program, &dir.join("s.sock"))?;
     helper.ask("initialize", json!({"protocolVersion": "2025-06-18"}))?;
     let list = helper.ask("tools/list", json!({}))?;

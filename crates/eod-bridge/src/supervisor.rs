@@ -5,8 +5,8 @@ use crate::frame_stream::{parse_eodf_header, ViewportSurfaceDescriptor, EODF_MAX
 use crate::input_socket::EditorInputSender;
 use crate::lobby::{Lobby, LobbyStage, LobbyStatus};
 use crate::launch_env::{
-    direct_start, inject_macos_vulkan_env, remove_old_pictures, resolve_executable_in_bundle,
-    resolve_working_dir, session_name,
+    default_input_socket_path, direct_start, inject_macos_vulkan_env, remove_old_pictures,
+    resolve_executable_in_bundle, resolve_working_dir, session_name,
 };
 use crate::live_link::{
     FreecamStreamer, LiveLinkClient, SimMode, DEFAULT_LIVE_PORT,
@@ -91,8 +91,7 @@ impl EodSupervisor {
             .parent()
             .unwrap_or(&install.cache_dir)
             .join(format!("live_frame_{name}.shm"));
-        let input_path = PathBuf::from(format!("/tmp/eod_ck_in_{name}.sock"));
-        let input_sender = EditorInputSender::new(input_path).ok();
+        let input_sender = EditorInputSender::new(default_input_socket_path(&name)).ok();
         let live_client = Arc::new(Mutex::new(LiveLinkClient::new(port)));
         let freecam_streamer = FreecamStreamer::start(Arc::clone(&live_client));
         Self {

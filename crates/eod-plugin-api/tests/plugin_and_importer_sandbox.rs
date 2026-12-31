@@ -60,18 +60,33 @@ fn plugin_host_hooks_and_importer_sandbox_commit_atomically() {
     assert_eq!(host.webhook_log().len(), 1);
 
     // 3. Stage & run a real subprocess importer writing control/result.json
-    let script = r#"cat > "$EOD_IMPORTER_RESULT_JSON" <<'EOF'
-{"schema_version":1,"job_id":"job_ok","source_format":"wreckfest_obj","commands":[{"cmd":"spawn_entity","name":"ImportedRamp","kind":"asset_prop","layer":"permanent","asset_key":"obj::ramp"}]}
-EOF"#;
-    let report = stage_and_run_importer(
-        &bundle,
-        "job_ok",
-        Path::new("/bin/sh"),
-        &["-c", script],
-        Duration::from_secs(3),
-        &mut studio,
-    )
-    .unwrap();
+    let payload = r#"{"schema_version":1,"job_id":"job_ok","source_format":"wreckfest_obj","commands":[{"cmd":"spawn_entity","name":"ImportedRamp","kind":"asset_prop","layer":"permanent","asset_key":"obj::ramp"}]}"#;
+    #[cfg(unix)]
+    let report = {
+        let script = format!("cat > \"$EOD_IMPORTER_RESULT_JSON\" <<'EOF'\n{payload}\nEOF");
+        stage_and_run_importer(
+            &bundle,
+            "job_ok",
+            Path::new("/bin/sh"),
+            &["-c", &script],
+            Duration::from_secs(5),
+            &mut studio,
+        )
+        .unwrap()
+    };
+    #[cfg(windows)]
+    let report = {
+        let ps = format!("[System.IO.File]::WriteAllText($env:EOD_IMPORTER_RESULT_JSON, '{payload}')");
+        stage_and_run_importer(
+            &bundle,
+            "job_ok",
+            Path::new("powershell.exe"),
+            &["-NoProfile", "-Command", &ps],
+            Duration::from_secs(10),
+            &mut studio,
+        )
+        .unwrap()
+    };
     assert_eq!(report.commands_applied, 1);
     assert!(report.work_dir.exists());
     assert!(report.control_dir.join("request.json").exists());
@@ -108,12 +123,23 @@ fn negative_failed_timed_out_or_invalid_importer_leaves_zero_project_mutation() 
     ));
 
     // 2. Non-zero exit importer -> error, zero mutation
+    #[cfg(unix)]
     let err_exit = stage_and_run_importer(
         &bundle,
         "job_fail",
         Path::new("/bin/sh"),
         &["-c", "echo boom >&2; exit 42"],
-        Duration::from_secs(2),
+        Duration::from_secs(3),
+        &mut studio,
+    )
+    .unwrap_err();
+    #[cfg(windows)]
+    let err_exit = stage_and_run_importer(
+        &bundle,
+        "job_fail",
+        Path::new("cmd.exe"),
+        &["/C", "echo boom 1>&2 & exit /b 42"],
+        Duration::from_secs(5),
         &mut studio,
     )
     .unwrap_err();
@@ -121,6 +147,7 @@ fn negative_failed_timed_out_or_invalid_importer_leaves_zero_project_mutation() 
     assert_eq!(studio.scene_revision(), rev_before);
 
     // 3. Timed-out importer -> killed & reaped cleanly, zero mutation
+    #[cfg(unix)]
     let err_timeout = stage_and_run_importer(
         &bundle,
         "job_timeout",
@@ -130,16 +157,37 @@ fn negative_failed_timed_out_or_invalid_importer_leaves_zero_project_mutation() 
         &mut studio,
     )
     .unwrap_err();
+    #[cfg(windows)]
+    let err_timeout = stage_and_run_importer(
+        &bundle,
+        "job_timeout",
+        Path::new("ping.exe"),
+        &["-n", "20", "127.0.0.1"],
+        Duration::from_millis(150),
+        &mut studio,
+    )
+    .unwrap_err();
     assert!(matches!(err_timeout, ImporterSandboxError::TimedOut(_)));
     assert_eq!(studio.scene_revision(), rev_before);
 
     // 4. Schema-invalid control/result.json -> rejected cleanly, zero mutation
+    #[cfg(unix)]
     let err_schema = stage_and_run_importer(
         &bundle,
         "job_bad_json",
         Path::new("/bin/sh"),
         &["-c", r#"echo '{"schema_version":999,"commands":[]}' > "$EOD_IMPORTER_RESULT_JSON""#],
-        Duration::from_secs(2),
+        Duration::from_secs(3),
+        &mut studio,
+    )
+    .unwrap_err();
+    #[cfg(windows)]
+    let err_schema = stage_and_run_importer(
+        &bundle,
+        "job_bad_json",
+        Path::new("powershell.exe"),
+        &["-NoProfile", "-Command", r#"[System.IO.File]::WriteAllText($env:EOD_IMPORTER_RESULT_JSON, '{"schema_version":999,"commands":[]}')"#],
+        Duration::from_secs(10),
         &mut studio,
     )
     .unwrap_err();

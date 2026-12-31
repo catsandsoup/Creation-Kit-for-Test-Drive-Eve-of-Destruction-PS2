@@ -139,6 +139,15 @@ pub fn default_projects_dir() -> PathBuf {
     if let Ok(home) = std::env::var("HOME") {
         return PathBuf::from(home).join("Library/Application Support/EODCreationKit/Projects");
     }
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            return PathBuf::from(appdata).join("EODCreationKit/Projects");
+        }
+        if let Ok(profile) = std::env::var("USERPROFILE") {
+            return PathBuf::from(profile).join("AppData/Roaming/EODCreationKit/Projects");
+        }
+    }
     if let Ok(home) = std::env::var("HOME") {
         return PathBuf::from(home).join(".local/share/EODCreationKit/Projects");
     }

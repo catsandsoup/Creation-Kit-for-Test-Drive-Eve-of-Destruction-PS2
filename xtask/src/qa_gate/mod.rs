@@ -35,6 +35,7 @@ pub const REGISTERED_QA_PROBES: &[&str] = &[
     "plat_agent_edits_the_real_game_through_its_helper",
     "plat_plugin_host_and_importer_sandbox",
     "macos_bundle_dylib_plist_and_smoke",
+    "windows_bundle_dll_and_smoke",
     "wf2_view_real_trackpad_mouse_and_key_events",
     "eod_live_game_quits_when_the_kit_crashes",
 ];
@@ -185,8 +186,8 @@ pub fn run(root: &Path, args: &[String]) -> Result<()> {
         }
     }
 
-    // Lane 6: macOS .app Bundle Audit & Finder Stripped-Env --qa-smoke (--release only)
-    results.push(probes_bundle::run_macos_bundle_lane(root, &sandbox, release_mode));
+    // Lane 6: Native OS Bundle Audit & Stripped-Env --qa-smoke (--release only)
+    results.push(probes_bundle::run_platform_bundle_lane(root, &sandbox, release_mode));
     results.push(probes_bundle::run_viewport_input(root));
 
     let passed = results.iter().filter(|r| r.status == ProbeStatus::Pass).count();

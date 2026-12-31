@@ -61,6 +61,14 @@ pub(crate) fn session_name() -> String {
     format!("{}_{}", std::process::id(), GAMES.fetch_add(1, Ordering::Relaxed))
 }
 
+pub(crate) fn default_input_socket_path(name: &str) -> PathBuf {
+    if cfg!(unix) {
+        PathBuf::from(format!("/tmp/eod_ck_in_{name}.sock"))
+    } else {
+        PathBuf::from(format!("eod_ck_in_{name}.sock"))
+    }
+}
+
 /// Pictures of sessions that ended without cleaning up. A running game writes its file all the time.
 pub(crate) fn remove_old_pictures(dir: &Path, now: SystemTime) {
     const UNUSED: Duration = Duration::from_secs(24 * 3600);

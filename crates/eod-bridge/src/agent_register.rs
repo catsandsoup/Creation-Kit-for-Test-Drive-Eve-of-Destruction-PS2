@@ -11,11 +11,19 @@ const SERVER: &str = "eod-creation-kit";
 
 /// The settings file that lists an app's tools, under `home`.
 pub fn settings_file(provider: AgentProvider, home: &Path) -> PathBuf {
-    home.join(match provider {
+    #[cfg(target_os = "windows")]
+    let rel = match provider {
+        AgentProvider::ClaudeCode => "AppData/Roaming/Claude/claude_desktop_config.json",
+        AgentProvider::Codex => ".codex/config.toml",
+        AgentProvider::Antigravity => ".gemini/config/mcp_config.json",
+    };
+    #[cfg(not(target_os = "windows"))]
+    let rel = match provider {
         AgentProvider::ClaudeCode => "Library/Application Support/Claude/claude_desktop_config.json",
         AgentProvider::Codex => ".codex/config.toml",
         AgentProvider::Antigravity => ".gemini/config/mcp_config.json",
-    })
+    };
+    home.join(rel)
 }
 
 /// Whether the app's settings already name this helper.

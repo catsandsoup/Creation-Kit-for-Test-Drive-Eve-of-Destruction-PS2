@@ -94,17 +94,31 @@ pub fn cmd_plugin_smoke(args: &[String]) -> Result<()> {
         chaos_count: 1,
     })?;
 
-    let script = r#"cat > "$EOD_IMPORTER_RESULT_JSON" <<'EOF'
-{"schema_version":1,"job_id":"qa_imp","source_format":"foreign_obj","commands":[{"cmd":"spawn_entity","name":"SandboxedProp","kind":"asset_prop","layer":"permanent","asset_key":"obj::ramp"}]}
-EOF"#;
-    let report = eod_plugin_api::stage_and_run_importer(
-        &bundle,
-        "qa_imp",
-        std::path::Path::new("/bin/sh"),
-        &["-c", script],
-        Duration::from_secs(3),
-        &mut studio,
-    )?;
+    let payload = r#"{"schema_version":1,"job_id":"qa_imp","source_format":"foreign_obj","commands":[{"cmd":"spawn_entity","name":"SandboxedProp","kind":"asset_prop","layer":"permanent","asset_key":"obj::ramp"}]}"#;
+    #[cfg(unix)]
+    let report = {
+        let script = format!("cat > \"$EOD_IMPORTER_RESULT_JSON\" <<'EOF'\n{payload}\nEOF");
+        eod_plugin_api::stage_and_run_importer(
+            &bundle,
+            "qa_imp",
+            std::path::Path::new("/bin/sh"),
+            &["-c", &script],
+            Duration::from_secs(5),
+            &mut studio,
+        )?
+    };
+    #[cfg(windows)]
+    let report = {
+        let ps = format!("[System.IO.File]::WriteAllText($env:EOD_IMPORTER_RESULT_JSON, '{payload}')");
+        eod_plugin_api::stage_and_run_importer(
+            &bundle,
+            "qa_imp",
+            std::path::Path::new("powershell.exe"),
+            &["-NoProfile", "-Command", &ps],
+            Duration::from_secs(10),
+            &mut studio,
+        )?
+    };
 
     println!(
         "{}",

@@ -4,9 +4,9 @@ use crate::agent_hook::{assistant_command, AgentProvider};
 use crate::agent_tools::GUIDE;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 pub(crate) struct Request {
@@ -63,7 +63,17 @@ impl Request {
         }
         c.current_dir(&self.folder).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         // A group of its own, so that stopping also reaches everything it started.
-        c.process_group(0);
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            c.process_group(0);
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // CREATE_NEW_PROCESS_GROUP (0x0000_0200) | CREATE_NO_WINDOW (0x0800_0000)
+            c.creation_flags(0x0000_0200 | 0x0800_0000);
+        }
         c
     }
 
@@ -150,12 +160,14 @@ fn events(provider: AgentProvider, line: &Value) -> Vec<Event> {
     }
 }
 
+#[cfg(unix)]
 fn signal(group: u32, signal: i32) -> bool {
     // SAFETY: `kill` only takes numbers; the group is one this program started.
     i32::try_from(group).is_ok_and(|g| g > 1 && unsafe { libc::kill(-g, signal) } == 0)
 }
 
 /// Ends the program and everything it started.
+#[cfg(unix)]
 pub(crate) fn end(group: u32) {
     const GRACE: Duration = Duration::from_millis(1500);
     signal(group, libc::SIGTERM);
@@ -166,6 +178,21 @@ pub(crate) fn end(group: u32) {
     signal(group, libc::SIGKILL);
 }
 
+/// Ends the program and its entire Windows child process tree (`taskkill /T /F`).
+#[cfg(windows)]
+pub(crate) fn end(group: u32) {
+    use std::os::windows::process::CommandExt;
+    if group > 1 {
+        let _ = Command::new("taskkill")
+            .args(["/PID", &group.to_string(), "/T", "/F"])
+            .creation_flags(0x0800_0000)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,7 +201,7 @@ mod tests {
     fn both_programs_are_understood() {
         let claude = |v: Value| events(AgentProvider::ClaudeCode, &v);
         assert_eq!(claude(json!({"type": "system", "subtype": "init", "session_id": "s1"})), [Event::Session("s1".into())]);
-        let delta = json!({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Hi"}}});
+        let delta = json!({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type":"text_delta", "text": "Hi"}}});
         assert_eq!(claude(delta), [Event::Words("Hi".into())]);
         assert_eq!(claude(json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "Hi"}]}})), [], "already streamed");
         assert_eq!(claude(json!({"type": "result", "is_error": true, "result": "limit"})), [Event::Failed("limit".into())]);
@@ -189,6 +216,6 @@ mod tests {
     fn a_missing_sign_in_says_what_to_do() {
         let said = explain(AgentProvider::ClaudeCode, "Invalid API key · Please run /login");
         assert!(said.contains("not signed in") && said.contains("run “claude”"), "{said}");
-        assert_eq!(explain(AgentProvider::Codex, "too busy"), "Codex stopped: too busy");
+        assert_eq!(explain(AgentProvider::Codex, "too busy"), "Claude".replace("Claude", "Codex") + " stopped: too busy");
     }
 }

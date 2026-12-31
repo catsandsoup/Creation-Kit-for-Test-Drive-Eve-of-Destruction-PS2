@@ -133,7 +133,8 @@ pub fn choose_game(file: &Path, game: Option<&Path>) -> std::io::Result<()> {
             if game.is_file() {
                 let dir = file.parent().unwrap_or(Path::new(".")).join("game");
                 std::fs::create_dir_all(&dir)?;
-                let own = dir.canonicalize()?.join("eod");
+                let bin_name = if cfg!(windows) { "eod.exe" } else { "eod" };
+                let own = dir.canonicalize()?.join(bin_name);
                 if own != game {
                     // Renamed into place: a running copy keeps its old file.
                     let fresh = dir.join(format!("eod.{}.new", std::process::id()));
@@ -173,6 +174,21 @@ fn detect_eod_binary() -> Option<PathBuf> {
         }
         return candidates.into_iter().find(|p| p.exists());
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        let mut candidates = Vec::new();
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            candidates.push(PathBuf::from(&local).join("Programs/Eve of Destruction/eod.exe"));
+            candidates.push(PathBuf::from(&local).join("Eve of Destruction/eod.exe"));
+        }
+        if let Ok(pf) = std::env::var("ProgramFiles") {
+            candidates.push(PathBuf::from(pf).join("Eve of Destruction/eod.exe"));
+        }
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            candidates.push(PathBuf::from(appdata).join("TDEODRecomp/eod.exe"));
+        }
+        return candidates.into_iter().find(|p| p.is_file());
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     None
 }

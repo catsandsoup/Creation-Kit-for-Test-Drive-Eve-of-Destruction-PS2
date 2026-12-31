@@ -96,14 +96,17 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// The bundled `eod-kit-mcp`, beside the running program.
 fn helper() -> Result<PathBuf, String> {
-    let beside = || std::env::current_exe().ok().map(|exe| exe.with_file_name("eod-kit-mcp"));
+    let name = if cfg!(windows) { "eod-kit-mcp.exe" } else { "eod-kit-mcp" };
+    let beside = || std::env::current_exe().ok().map(|exe| exe.with_file_name(name));
     let found = std::env::var_os("EOD_KIT_MCP").map(PathBuf::from).or_else(beside).filter(|p| p.is_file());
-    found.ok_or_else(|| "Part of the app is missing (eod-kit-mcp). Install EOD Creation Kit again.".into())
+    found.ok_or_else(|| format!("Part of the app is missing ({name}). Install EOD Creation Kit again."))
 }
 
 impl AgentChat {
     pub fn new(desk: AgentDesk) -> Self {
-        let home = std::env::var_os("EOD_ASSISTANT_HOME").or_else(|| std::env::var_os("HOME"));
+        let home = std::env::var_os("EOD_ASSISTANT_HOME")
+            .or_else(|| std::env::var_os("HOME"))
+            .or_else(|| std::env::var_os("USERPROFILE"));
         let folder = default_kit_cache_dir().with_file_name("assistant");
         Self::at(desk, home.map(PathBuf::from).unwrap_or_default(), folder, studio_socket())
     }

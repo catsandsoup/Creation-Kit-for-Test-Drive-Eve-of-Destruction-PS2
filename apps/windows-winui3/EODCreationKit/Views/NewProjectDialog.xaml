@@ -1,0 +1,136 @@
+<ContentDialog
+    x:Class="EODCreationKit.Views.NewProjectDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="New project"
+    PrimaryButtonText="Create project"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ScrollViewer MaxHeight="560" Width="480" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16" Padding="0,4,12,4">
+            <RadioButtons x:Name="OriginRadios"
+                          Header="Origin"
+                          MaxColumns="2"
+                          AutomationProperties.AutomationId="NewProjOriginRadios"
+                          SelectionChanged="OnOriginChanged">
+                <x:String>Blank track</x:String>
+                <x:String>From template</x:String>
+            </RadioButtons>
+
+            <Border Padding="14"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Project settings" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBox x:Name="ProjectNameBox"
+                             Header="Project name"
+                             PlaceholderText="e.g. Forest Rally"
+                             AutomationProperties.AutomationId="NewProjNameBox"
+                             TextChanged="OnNamesChanged" />
+                    <TextBox x:Name="DescriptionBox"
+                             Header="Description"
+                             PlaceholderText="Short summary shown to other players..."
+                             AcceptsReturn="True"
+                             MinHeight="64"
+                             AutomationProperties.AutomationId="NewProjDescriptionBox" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="140" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="AuthorBox"
+                                 Grid.Column="0"
+                                 Header="Author"
+                                 AutomationProperties.AutomationId="NewProjAuthorBox" />
+                        <TextBox x:Name="VersionBox"
+                                 Grid.Column="1"
+                                 Header="Version"
+                                 Text="1.0.0"
+                                 AutomationProperties.AutomationId="NewProjVersionBox" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Padding="14"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="First track" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBox x:Name="TrackNameBox"
+                             Header="Track name"
+                             Text="Track 1"
+                             AutomationProperties.AutomationId="NewProjTrackNameBox"
+                             TextChanged="OnNamesChanged" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Track ID:"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Style="{StaticResource CaptionTextBlockStyle}" />
+                        <TextBlock x:Name="TrackIdPreview"
+                                   FontFamily="{StaticResource TabularMonoFontFamily}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Style="{StaticResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="BlankPanel" Spacing="6">
+                        <ComboBox x:Name="GroundPresetCombo"
+                                  Header="Initial ground plane"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.AutomationId="NewProjGroundPresetCombo"
+                                  SelectedIndex="1">
+                            <ComboBoxItem Content="1 km" Tag="km1" />
+                            <ComboBoxItem Content="5 km" Tag="km5" />
+                            <ComboBoxItem Content="10 km" Tag="km10" />
+                        </ComboBox>
+                        <TextBlock Text="Starting ground plane only — world placement and expansion are unbounded."
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="TemplatePanel" Spacing="8" Visibility="Collapsed">
+                        <ComboBox x:Name="TemplateCombo"
+                                  Header="Retail template"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.AutomationId="NewProjTemplateCombo" />
+                        <ToggleSwitch x:Name="CopyPlacedToggle"
+                                      Header="Copy placed objects"
+                                      IsOn="True"
+                                      AutomationProperties.AutomationId="NewProjCopyPlacedToggle" />
+                        <ToggleSwitch x:Name="CopyFoliageToggle"
+                                      Header="Copy foliage paint objects"
+                                      IsOn="True"
+                                      AutomationProperties.AutomationId="NewProjCopyFoliageToggle" />
+                    </StackPanel>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="GameModeCombo"
+                                  Grid.Column="0"
+                                  Header="Game mode"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.AutomationId="NewProjGameModeCombo"
+                                  SelectedIndex="0">
+                            <ComboBoxItem Content="Racing" Tag="racing" />
+                            <ComboBoxItem Content="Derby" Tag="derby" />
+                        </ComboBox>
+                        <ComboBox x:Name="WeatherCombo"
+                                  Grid.Column="1"
+                                  Header="Weather"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.AutomationId="NewProjWeatherCombo"
+                                  SelectedIndex="0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

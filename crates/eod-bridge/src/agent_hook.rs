@@ -39,12 +39,44 @@ impl AgentProvider {
     }
 }
 
-/// Where programs live that a Finder-started app does not find by itself.
+fn user_home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+}
+
+/// Where programs live that a Finder/Explorer-started app does not find by itself.
 fn program_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
-    dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].map(PathBuf::from));
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-        dirs.extend([".local/bin", ".claude/local", ".cargo/bin", ".npm-global/bin", ".volta/bin", ".bun/bin"].map(|d| home.join(d)));
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    #[cfg(unix)]
+    dirs.extend(
+        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+            .map(PathBuf::from),
+    );
+    #[cfg(windows)]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
+            dirs.push(appdata.join("npm"));
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+            dirs.extend([
+                local.join("Programs/Antigravity/bin"),
+                local.join("Programs/claude"),
+                local.join("Microsoft/WinGet/Links"),
+            ]);
+        }
+        if let Some(sys) = std::env::var_os("SystemRoot").map(PathBuf::from) {
+            dirs.push(sys.join("System32"));
+            dirs.push(sys);
+        }
+    }
+    if let Some(home) = user_home_dir() {
+        dirs.extend(
+            [".local/bin", ".claude/local", ".cargo/bin", ".npm-global/bin", ".volta/bin", ".bun/bin"]
+                .map(|d| home.join(d)),
+        );
         let nodes = std::fs::read_dir(home.join(".nvm/versions/node")).into_iter().flatten().flatten();
         dirs.extend(nodes.map(|n| n.path().join("bin")));
     }
@@ -54,11 +86,37 @@ fn program_dirs() -> Vec<PathBuf> {
 }
 
 pub fn find_program(provider: AgentProvider) -> Option<PathBuf> {
-    program_dirs().into_iter().map(|d| d.join(provider.program())).find(|p| p.is_file())
+    let stem = provider.program();
+    #[cfg(windows)]
+    let candidates: [&str; 4] = ["exe", "cmd", "bat", ""];
+    #[cfg(not(windows))]
+    let candidates: [&str; 1] = [""];
+
+    for dir in program_dirs() {
+        for ext in candidates {
+            let file_name = if ext.is_empty() {
+                stem.to_string()
+            } else {
+                format!("{stem}.{ext}")
+            };
+            let full = dir.join(file_name);
+            if full.is_file() {
+                return Some(full);
+            }
+        }
+    }
+    None
 }
 
 fn is_private(name: &str) -> bool {
-    const FAMILIES: [&str; 6] = ["ANTHROPIC_", "OPENAI_", "GEMINI_", "GOOGLE_API", "CLAUDE_CODE_", "CODEX_API"];
+    const FAMILIES: [&str; 6] = [
+        "ANTHROPIC_",
+        "OPENAI_",
+        "GEMINI_",
+        "GOOGLE_API",
+        "CLAUDE_CODE_",
+        "CODEX_API",
+    ];
     name == "CLAUDECODE" || FAMILIES.iter().any(|f| name.starts_with(f))
 }
 
@@ -69,7 +127,13 @@ pub fn assistant_command(program: &Path) -> Command {
         command.env_remove(name);
     }
     let own = program.parent().map(Path::to_path_buf);
-    let path = std::env::join_paths(own.into_iter().chain(program_dirs())).unwrap_or_else(|_| OsString::from("/usr/bin:/bin"));
+    let default_path = if cfg!(windows) {
+        r"C:\Windows\System32;C:\Windows"
+    } else {
+        "/usr/bin:/bin"
+    };
+    let path = std::env::join_paths(own.into_iter().chain(program_dirs()))
+        .unwrap_or_else(|_| OsString::from(default_path));
     command.env("PATH", path);
     command
 }
@@ -80,13 +144,30 @@ mod tests {
 
     #[test]
     fn keys_that_cost_extra_are_never_passed_on() {
-        for name in ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CLAUDECODE"] {
+        for name in [
+            "ANTHROPIC_API_KEY",
+            "ANTHROPIC_AUTH_TOKEN",
+            "OPENAI_API_KEY",
+            "GEMINI_API_KEY",
+            "GOOGLE_API_KEY",
+            "CLAUDECODE",
+        ] {
             assert!(is_private(name), "{name}");
         }
         assert!(!is_private("HOME") && !is_private("PATH") && !is_private("CLAUDE_CONFIG_DIR"));
         std::env::set_var("ANTHROPIC_API_KEY", "must-not-leak");
+        #[cfg(unix)]
         let seen = assistant_command(Path::new("/usr/bin/env")).output().unwrap();
+        #[cfg(windows)]
+        let seen = {
+            let mut c = assistant_command(Path::new("cmd.exe"));
+            c.args(["/C", "set"]);
+            c.output().unwrap()
+        };
         let seen = String::from_utf8_lossy(&seen.stdout).into_owned();
-        assert!(seen.contains("PATH=") && !seen.contains("must-not-leak"), "{seen}");
+        assert!(
+            seen.to_ascii_uppercase().contains("PATH=") && !seen.contains("must-not-leak"),
+            "{seen}"
+        );
     }
 }

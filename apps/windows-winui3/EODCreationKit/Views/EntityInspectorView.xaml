@@ -1,0 +1,119 @@
+<UserControl
+    x:Class="EODCreationKit.Views.EntityInspectorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="12" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="12">
+            <Border Padding="12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Entity" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBox x:Name="NameBox"
+                             Header="Name"
+                             AutomationProperties.AutomationId="InspectorEntityNameBox"
+                             KeyDown="OnNameKeyDown" />
+                    <Grid>
+                        <TextBlock Text="Type"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Style="{StaticResource CaptionTextBlockStyle}" />
+                        <TextBlock x:Name="TypeValueText"
+                                   HorizontalAlignment="Right"
+                                   Style="{StaticResource CaptionTextBlockStyle}" />
+                    </Grid>
+                    <ComboBox x:Name="LayerCombo"
+                              Header="Layer"
+                              HorizontalAlignment="Stretch"
+                              AutomationProperties.AutomationId="InspectorEntityLayerCombo"
+                              SelectionChanged="OnLayerChanged">
+                        <ComboBoxItem Content="Permanent" Tag="Permanent" />
+                        <ComboBoxItem Content="Chaos" Tag="Chaos" />
+                    </ComboBox>
+                    <ToggleSwitch x:Name="VisibleToggle"
+                                  Header="Visible"
+                                  AutomationProperties.AutomationId="InspectorEntityVisibleToggle"
+                                  Toggled="OnVisibleToggled" />
+                    <ToggleSwitch x:Name="FrozenToggle"
+                                  Header="Frozen"
+                                  AutomationProperties.AutomationId="InspectorEntityFrozenToggle"
+                                  Toggled="OnFrozenToggled" />
+                </StackPanel>
+            </Border>
+
+            <Border Padding="12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                <StackPanel x:Name="TransformPanel" Spacing="10">
+                    <TextBlock Text="Transform (affine matrix)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+                    <TextBlock Text="Position" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <NumberBox x:Name="PosX" Grid.Column="0" Header="X" AutomationProperties.AutomationId="TrsPosX" />
+                        <NumberBox x:Name="PosY" Grid.Column="1" Header="Y" AutomationProperties.AutomationId="TrsPosY" />
+                        <NumberBox x:Name="PosZ" Grid.Column="2" Header="Z" AutomationProperties.AutomationId="TrsPosZ" />
+                    </Grid>
+
+                    <TextBlock Text="Rotation°" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <NumberBox x:Name="RotX" Grid.Column="0" Header="X" AutomationProperties.AutomationId="TrsRotX" />
+                        <NumberBox x:Name="RotY" Grid.Column="1" Header="Y" AutomationProperties.AutomationId="TrsRotY" />
+                        <NumberBox x:Name="RotZ" Grid.Column="2" Header="Z" AutomationProperties.AutomationId="TrsRotZ" />
+                    </Grid>
+
+                    <TextBlock Text="Scale" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <NumberBox x:Name="ScaleX" Grid.Column="0" Header="X" AutomationProperties.AutomationId="TrsScaleX" />
+                        <NumberBox x:Name="ScaleY" Grid.Column="1" Header="Y" AutomationProperties.AutomationId="TrsScaleY" />
+                        <NumberBox x:Name="ScaleZ" Grid.Column="2" Header="Z" AutomationProperties.AutomationId="TrsScaleZ" />
+                    </Grid>
+
+                    <TextBlock Text="Skew" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <NumberBox x:Name="SkewXY" Grid.Column="0" Header="XY" AutomationProperties.AutomationId="TrsSkewXY" />
+                        <NumberBox x:Name="SkewXZ" Grid.Column="1" Header="XZ" AutomationProperties.AutomationId="TrsSkewXZ" />
+                        <NumberBox x:Name="SkewYZ" Grid.Column="2" Header="YZ" AutomationProperties.AutomationId="TrsSkewYZ" />
+                    </Grid>
+
+                    <Grid>
+                        <Button x:Name="ApplyBtn"
+                                Content="Apply transform"
+                                Style="{StaticResource AccentButtonStyle}"
+                                AutomationProperties.AutomationId="InspectorApplyTransformBtn"
+                                Click="OnApplyClick" />
+                        <Button x:Name="ResetBtn"
+                                Content="Reset"
+                                HorizontalAlignment="Right"
+                                AutomationProperties.AutomationId="InspectorResetTransformBtn"
+                                Click="OnResetClick" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="AssetKeyCard"
+                    Padding="12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Retail asset" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Name="AssetKeyText"
+                               IsTextSelectionEnabled="True"
+                               FontFamily="{StaticResource TabularMonoFontFamily}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

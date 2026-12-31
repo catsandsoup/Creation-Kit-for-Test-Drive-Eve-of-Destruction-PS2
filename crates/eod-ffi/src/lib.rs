@@ -4,6 +4,7 @@
 
 use eod_bridge::{AgentChat, AgentDesk, AgentOp, Canvas, CanvasOp, EodSupervisor, FreecamHandle, GameLink, LobbyOp, SimMode};
 use eod_core::{execute_query, picture_query, StudioCommand, StudioQuery, StudioQueryResponse, StudioState};
+use {eod_plugin_api as _, eod_telemetry as _, eod_updater as _};
 use eod_viewport::{build_overlay_frame, FreecamPose};
 use serde::{Deserialize, Serialize};
 use std::ffi::{CStr, CString};

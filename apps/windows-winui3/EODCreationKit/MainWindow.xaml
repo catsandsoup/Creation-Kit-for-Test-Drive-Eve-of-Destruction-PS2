@@ -1,0 +1,146 @@
+<Window
+    x:Class="EODCreationKit.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:EODCreationKit.Views"
+    Title="EOD Creation Kit">
+
+    <Grid x:Name="RootGrid"
+          RequestedTheme="Dark"
+          KeyDown="OnRootKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <MenuBar Grid.Row="0"
+                 AutomationProperties.AutomationId="MainMenuBar"
+                 Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}">
+            <MenuBarItem Title="File" AutomationProperties.AutomationId="MenuFile">
+                <MenuFlyoutItem Text="New blank track project..."
+                                AutomationProperties.AutomationId="MenuNewBlankProject"
+                                Click="OnNewBlankProjectClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="N" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="New project from retail template..."
+                                AutomationProperties.AutomationId="MenuNewTemplateProject"
+                                Click="OnNewTemplateProjectClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="N" Modifiers="Control,Shift" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem x:Name="MenuSaveMode"
+                                Text="Save current mode"
+                                AutomationProperties.AutomationId="MenuSaveCurrentMode"
+                                Click="OnSaveCurrentModeClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="S" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem x:Name="MenuSaveAll"
+                                Text="Save all"
+                                AutomationProperties.AutomationId="MenuSaveAll"
+                                Click="OnSaveAllClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="S" Modifiers="Control,Shift" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Settings and privacy..."
+                                AutomationProperties.AutomationId="MenuSettings"
+                                Click="OnSettingsClick" />
+            </MenuBarItem>
+
+            <MenuBarItem Title="Edit" AutomationProperties.AutomationId="MenuEdit">
+                <MenuFlyoutItem Text="Undo"
+                                AutomationProperties.AutomationId="MenuUndo"
+                                Click="OnUndoClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Z" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Redo"
+                                AutomationProperties.AutomationId="MenuRedo"
+                                Click="OnRedoClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Y" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Cut"
+                                AutomationProperties.AutomationId="MenuCut"
+                                Click="OnCutClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="X" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Copy"
+                                AutomationProperties.AutomationId="MenuCopy"
+                                Click="OnCopyClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="C" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Paste"
+                                AutomationProperties.AutomationId="MenuPaste"
+                                Click="OnPasteClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="V" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem x:Name="MenuDuplicate"
+                                Text="Duplicate"
+                                AutomationProperties.AutomationId="MenuDuplicate"
+                                Click="OnDuplicateClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="D" Modifiers="Control" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem x:Name="MenuDelete"
+                                Text="Delete"
+                                AutomationProperties.AutomationId="MenuDelete"
+                                Click="OnDeleteClick" />
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Toggle inspector"
+                                AutomationProperties.AutomationId="MenuToggleInspector"
+                                Click="OnToggleInspectorClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="I" Modifiers="Control,Menu" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+            </MenuBarItem>
+
+            <MenuBarItem Title="Live" AutomationProperties.AutomationId="MenuLive">
+                <MenuFlyoutItem x:Name="MenuStartGame"
+                                Text="Start game"
+                                AutomationProperties.AutomationId="MenuStartGame"
+                                Click="OnStartGameClick" />
+                <MenuFlyoutItem x:Name="MenuToggleDrive"
+                                Text="Switch between Game View and Scene View"
+                                AutomationProperties.AutomationId="MenuToggleDrive"
+                                Click="OnToggleDriveClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="F4" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem x:Name="MenuRestartGame"
+                                Text="Restart game"
+                                AutomationProperties.AutomationId="MenuRestartGame"
+                                Click="OnRestartGameClick" />
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem x:Name="MenuStopGame"
+                                Text="Stop game"
+                                AutomationProperties.AutomationId="MenuStopGame"
+                                Click="OnStopGameClick" />
+            </MenuBarItem>
+        </MenuBar>
+
+        <ContentControl x:Name="ShellHost"
+                        Grid.Row="1"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+    </Grid>
+</Window>

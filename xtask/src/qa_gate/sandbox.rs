@@ -56,26 +56,60 @@ impl QaSandbox {
         Ok(port)
     }
 
-    /// Builds a `Command` simulating a real macOS Finder `.app` launch:
-    /// `cwd = "/"`, `env_clear()`, and only minimal launchd variables (no Homebrew/Vulkan/Cargo).
+    /// Builds a `Command` simulating a real macOS Finder / Windows Explorer app launch:
+    /// stripped environment (no Homebrew/Cargo/dev PATH leaks) and neutral working directory.
     pub fn finder_stripped_command(&self, exe: &Path, use_real_home: bool) -> Command {
         let mut cmd = Command::new(exe);
-        cmd.current_dir("/").env_clear();
+        #[cfg(unix)]
+        {
+            cmd.current_dir("/").env_clear();
+            let home = if use_real_home {
+                std::env::var("HOME").unwrap_or_else(|_| self.fake_home.display().to_string())
+            } else {
+                self.fake_home.display().to_string()
+            };
+            let user = std::env::var("USER").unwrap_or_else(|_| "qa".to_string());
+            let tmpdir = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".to_string());
 
-        let home = if use_real_home {
-            std::env::var("HOME").unwrap_or_else(|_| self.fake_home.display().to_string())
-        } else {
-            self.fake_home.display().to_string()
-        };
-        let user = std::env::var("USER").unwrap_or_else(|_| "qa".to_string());
-        let tmpdir = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".to_string());
-
-        cmd.env("HOME", home)
-            .env("USER", &user)
-            .env("LOGNAME", &user)
-            .env("TMPDIR", tmpdir)
-            .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
-            .env("LANG", "en_US.UTF-8");
+            cmd.env("HOME", home)
+                .env("USER", &user)
+                .env("LOGNAME", &user)
+                .env("TMPDIR", tmpdir)
+                .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+                .env("LANG", "en_US.UTF-8");
+        }
+        #[cfg(windows)]
+        {
+            let sys_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+            cmd.current_dir(&sys_root).env_clear();
+            let profile = if use_real_home {
+                std::env::var("USERPROFILE").unwrap_or_else(|_| self.fake_home.display().to_string())
+            } else {
+                self.fake_home.display().to_string()
+            };
+            let appdata = if use_real_home {
+                std::env::var("APPDATA")
+                    .unwrap_or_else(|_| Path::new(&profile).join("AppData/Roaming").display().to_string())
+            } else {
+                self.fake_home.join("AppData/Roaming").display().to_string()
+            };
+            let local_appdata = if use_real_home {
+                std::env::var("LOCALAPPDATA")
+                    .unwrap_or_else(|_| Path::new(&profile).join("AppData/Local").display().to_string())
+            } else {
+                self.fake_home.join("AppData/Local").display().to_string()
+            };
+            let temp = std::env::temp_dir().display().to_string();
+            cmd.env("SystemRoot", &sys_root)
+                .env("WINDIR", &sys_root)
+                .env("USERPROFILE", &profile)
+                .env("HOME", &profile)
+                .env("APPDATA", appdata)
+                .env("LOCALAPPDATA", local_appdata)
+                .env("TEMP", &temp)
+                .env("TMP", &temp)
+                .env("PATH", format!(r"{sys_root}\System32;{sys_root}"));
+        }
         cmd
     }
 }
@@ -149,6 +183,15 @@ impl ProcessGroupGuard {
             unsafe {
                 let _ = kill(-self.pgid, 9); // SIGKILL
             }
+        }
+        #[cfg(windows)]
+        if self.pgid > 0 {
+            let _ = Command::new("taskkill")
+                .args(["/PID", &self.pgid.to_string(), "/T", "/F"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
         }
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
