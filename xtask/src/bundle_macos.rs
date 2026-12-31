@@ -3,6 +3,39 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+/// The app's version is the workspace version.
+const PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>EOD Creation Kit</string>
+    <key>CFBundleExecutable</key>
+    <string>EODCreationKit</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.eod.creation-kit</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>EOD Creation Kit</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>
+"#;
+
 /// Builds `eod-ffi` (release) + Swift 6 `EODCreationKit` (release) and packages
 /// `target/macos/EOD Creation Kit.app` in pure Rust.
 pub fn run(root: &Path) -> Result<()> {
@@ -46,37 +79,7 @@ pub fn run(root: &Path) -> Result<()> {
         fs::copy(&from, &to).with_context(|| format!("copying {} -> {}", from.display(), to.display()))?;
     }
 
-    let plist = r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>en</string>
-    <key>CFBundleDisplayName</key>
-    <string>EOD Creation Kit</string>
-    <key>CFBundleExecutable</key>
-    <string>EODCreationKit</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.eod.creation-kit</string>
-    <key>CFBundleInfoDictionaryVersion</key>
-    <string>6.0</string>
-    <key>CFBundleName</key>
-    <string>EOD Creation Kit</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
-    <key>CFBundleVersion</key>
-    <string>1</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>15.0</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSPrincipalClass</key>
-    <string>NSApplication</string>
-</dict>
-</plist>
-"#;
+    let plist = PLIST.replace("@VERSION@", env!("CARGO_PKG_VERSION"));
     fs::write(contents_dir.join("Info.plist"), plist)?;
 
     let _ = Command::new("/usr/bin/xattr")

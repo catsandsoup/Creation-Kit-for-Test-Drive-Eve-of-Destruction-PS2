@@ -280,7 +280,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "eod-bridge"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "base64 0.22.1",
  "eod-cooker",
@@ -296,7 +296,7 @@ dependencies = [
 
 [[package]]
 name = "eod-cli"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "eod-bridge",
@@ -309,7 +309,7 @@ dependencies = [
 
 [[package]]
 name = "eod-cooker"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "eod-core",
  "eod-formats",
@@ -319,7 +319,7 @@ dependencies = [
 
 [[package]]
 name = "eod-core"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "eod-formats",
  "schemars",
@@ -331,7 +331,7 @@ dependencies = [
 
 [[package]]
 name = "eod-crash-reporter"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "eod-telemetry",
  "serde_json",
@@ -339,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "eod-ffi"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "eod-bridge",
  "eod-cooker",
@@ -354,7 +354,7 @@ dependencies = [
 
 [[package]]
 name = "eod-formats"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "hex",
  "image",
@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "eod-kit-mcp"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "eod-bridge",
  "serde_json",
@@ -378,7 +378,7 @@ dependencies = [
 
 [[package]]
 name = "eod-plugin-api"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "eod-core",
  "eod-formats",
@@ -390,7 +390,7 @@ dependencies = [
 
 [[package]]
 name = "eod-telemetry"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -400,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "eod-updater"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "ring",
  "serde",
@@ -411,7 +411,7 @@ dependencies = [
 
 [[package]]
 name = "eod-viewport"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "eod-core",
  "serde",
@@ -2210,7 +2210,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "hex",
